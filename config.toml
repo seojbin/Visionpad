@@ -1,0 +1,60 @@
+[server]
+host = "127.0.0.1"
+port = 8766
+
+[camera]
+index = 0
+width = 1280
+height = 720
+fps = 30
+backend = "dshow"
+
+[pad]
+width = 60
+height = 40
+
+[tracking]
+max_hands = 2
+preferred_hand = "right"
+model_path = "models/hand_landmarker.task"
+min_detection_confidence = 0.5
+min_tracking_confidence = 0.5
+min_handedness_score = 0.7
+swap_handedness = false
+
+[calibration]
+dictionary = "DICT_4X4_50"
+# top-left, top-right, bottom-left, bottom-right
+marker_ids = [0, 1, 2, 3]
+stable_frames = 5
+stability_px = 3.0
+movement_px = 12.0
+# active pad bounds within the inner-marker quadrilateral
+active_bounds = [0.0, 0.0, 1.0, 1.0]
+# Saved by the browser's actual-array calibration; relative to this TOML file.
+profile_path = "calibration.local.json"
+
+[swipe]
+enabled = true
+min_distance_dots = 8.0
+min_duration_ms = 80
+max_duration_ms = 650
+min_speed_dots_sec = 18.0
+max_speed_dots_sec = 300.0
+direction_ratio = 1.8
+min_straightness = 0.8
+min_samples = 4
+max_gap_ms = 180
+cooldown_ms = 400
+rearm_still_ms = 180
+still_radius_dots = 1.5
+
+[fist]
+enabled = true
+hold_ms = 150
+max_cycle_ms = 2500
+max_gap_ms = 180
+max_unknown_ms = 400
+curled_angle_deg = 115.0
+extended_angle_deg = 155.0
+compact_span_ratio = 0.55

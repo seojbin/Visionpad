@@ -1,0 +1,139 @@
+from pathlib import Path
+import cv2
+import mediapipe as mp
+import numpy as np
+
+from .geometry import PadMapper
+from .settings import Settings
+from .fist import classify_hand
+
+
+class VisionTracker:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        dictionary = cv2.aruco.getPredefinedDictionary(
+            getattr(cv2.aruco, settings.calibration.dictionary)
+        )
+        self.detector = cv2.aruco.ArucoDetector(
+            dictionary, cv2.aruco.DetectorParameters()
+        )
+        self.mapper = PadMapper(settings.calibration, settings.pad)
+        model = Path(settings.tracking.model_path)
+        if not model.is_file():
+            raise FileNotFoundError(
+                f"Hand model not found: {model}. Run python -m hand_input.setup_assets"
+            )
+        self.landmarker = mp.tasks.vision.HandLandmarker.create_from_options(
+            mp.tasks.vision.HandLandmarkerOptions(
+                base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
+                running_mode=mp.tasks.vision.RunningMode.VIDEO,
+                num_hands=settings.tracking.max_hands,
+                min_hand_detection_confidence=settings.tracking.min_detection_confidence,
+                min_tracking_confidence=settings.tracking.min_tracking_confidence,
+            )
+        )
+        self.last_timestamp = -1
+
+    def close(self):
+        self.landmarker.close()
+
+    def process(self, frame, timestamp_ms: int):
+        # Detectors see the original, unannotated and unmirrored frame.
+        corners, ids, _ = self.detector.detectMarkers(frame)
+        markers = (
+            {}
+            if ids is None
+            else {int(i): c.reshape(4, 2) for i, c in zip(ids.flatten(), corners)}
+        )
+        self.mapper.update(markers)
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        timestamp_ms = max(timestamp_ms, self.last_timestamp + 1)
+        self.last_timestamp = timestamp_ms
+        result = self.landmarker.detect_for_video(
+            mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), timestamp_ms
+        )
+        display = frame.copy()
+        if ids is not None:
+            cv2.aruco.drawDetectedMarkers(display, corners, ids)
+        quad = self.mapper.active_quad()
+        if quad is not None:
+            cv2.polylines(display, [np.int32(quad)], True, (0, 220, 0), 2)
+        height, width = frame.shape[:2]
+        candidates, labels = [], []
+        for hand_index, (landmarks, categories) in enumerate(
+            zip(result.hand_landmarks, result.handedness)
+        ):
+            category = categories[0]
+            label = category.category_name
+            if self.settings.tracking.swap_handedness:
+                label = {"Left": "Right", "Right": "Left"}.get(label, label)
+            tip = (landmarks[8].x * width, landmarks[8].y * height)
+            labels.append({"label": label, "score": float(category.score)})
+            if np.isfinite(tip).all():
+                p = tuple(int(round(a)) for a in tip)
+                cv2.circle(display, p, 7, (255, 180, 0), -1)
+                cv2.putText(
+                    display,
+                    f"{label} {category.score:.2f}",
+                    (p[0] + 10, p[1] - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (255, 180, 0),
+                    2,
+                )
+                if (
+                    label.lower() == self.settings.tracking.preferred_hand
+                    and category.score >= self.settings.tracking.min_handedness_score
+                ):
+                    world = getattr(result, "hand_world_landmarks", [])
+                    if hand_index < len(world):
+                        points = [(p.x, p.y, p.z) for p in world[hand_index]]
+                    else:
+                        points = [
+                            (p.x * width, p.y * height, p.z * width) for p in landmarks
+                        ]
+                    palm = tuple(
+                        sum(getattr(landmarks[i], axis) for i in (0, 5, 9, 13, 17))
+                        / 5
+                        * scale
+                        for axis, scale in [("x", width), ("y", height)]
+                    )
+                    candidates.append(
+                        (tip, palm, classify_hand(points, self.settings.fist))
+                    )
+        tip, palm, pose = (
+            candidates[0] if len(candidates) == 1 else (None, None, "unknown")
+        )
+        position = self.mapper.map_point(tip)
+        if self.mapper.matrix is None:
+            reason = self.mapper.reason
+        elif len(candidates) > 1:
+            reason = "ambiguous_hands"
+        elif tip is None:
+            reason = "preferred_hand_not_found"
+        elif position is None:
+            reason = "outside_pad"
+        else:
+            reason = None
+        text = (
+            f"XY: {position['x']:.2f}, {position['y']:.2f}"
+            if position
+            else f"No position: {reason}"
+        )
+        cv2.putText(
+            display, text, (16, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2
+        )
+        return {
+            "position": position,
+            "camera_position": {"x": tip[0], "y": tip[1]} if tip else None,
+            "hand_detected": tip is not None,
+            "palm_position": self.mapper.map_point(palm),
+            "hand_pose": pose,
+            "detected_hands": labels,
+            "marker_ids": sorted(markers),
+            "calibrated": self.mapper.matrix is not None,
+            "calibration_status": self.mapper.reason,
+            "calibration_version": self.mapper.version,
+            "tracking": "valid" if position else "lost",
+            "reason": reason,
+        }, display

@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Hand Input</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #252525;
+        background: #f5f5f3;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 1360px;
+        margin: 0 auto;
+        padding: 28px 32px;
+        font-size: 14px;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 16px;
+      }
+      h1 {
+        font-size: 19px;
+        margin: 0;
+        font-weight: 650;
+      }
+      header span {
+        color: #737373;
+        font-size: 13px;
+      }
+      h2 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0 0 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      p {
+        color: #666;
+        line-height: 1.6;
+      }
+      button {
+        font: inherit;
+        padding: 7px 12px;
+        border: 1px solid #bbb;
+        border-radius: 3px;
+        background: #fff;
+        color: #333;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #efefed;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid #305f92;
+        outline-offset: 3px;
+      }
+      button[aria-pressed="true"] {
+        border-color: #888;
+        background: #e9e9e5;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 18px 0 12px;
+      }
+      .toolbar button:first-child {
+        background: #333;
+        color: #fff;
+        border-color: #333;
+      }
+      #state {
+        min-height: 22px;
+        margin: 0 0 18px;
+        font-size: 12px;
+        font-family: ui-monospace, Consolas, monospace;
+        overflow-wrap: anywhere;
+      }
+      .views {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 24px;
+      }
+      .panel {
+        min-width: 0;
+      }
+      img,
+      canvas {
+        width: 100%;
+        display: block;
+        aspect-ratio: 3/2;
+        object-fit: contain;
+        background: #e8e8e4;
+        border: 1px solid #d3d3cd;
+      }
+      .camera-frame {
+        background: #deded9;
+      }
+      #camera:not([src]) {
+        visibility: hidden;
+      }
+      .coordinates {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      #xy {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      #dot {
+        font-size: 12px;
+        margin: 0;
+      }
+      .gestures {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        border-top: 1px solid #ccc;
+        margin-top: 26px;
+        padding-top: 18px;
+      }
+      .gesture-result {
+        font-size: 18px;
+        min-height: 28px;
+        margin: 12px 0 4px;
+      }
+      .gesture-info {
+        margin: 0;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .hint {
+        margin: 0;
+        font-size: 12px;
+        color: #737373;
+      }
+      details {
+        border-top: 1px solid #ccc;
+        margin-top: 24px;
+        padding-top: 12px;
+      }
+      summary {
+        cursor: pointer;
+        color: #666;
+        font-size: 12px;
+      }
+      pre {
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: #efefeb;
+        padding: 14px;
+        max-height: 360px;
+        overflow-y: auto;
+      }
+      #region-panel {
+        border-top: 1px solid #ccc;
+        margin-top: 24px;
+        padding-top: 18px;
+      }
+      #region-panel button {
+        margin-top: 12px;
+        margin-right: 6px;
+      }
+      #region-canvas {
+        height: auto;
+        aspect-ratio: auto;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      @media (max-width: 640px) {
+        body {
+          padding: 20px 16px;
+        }
+        .views,
+        .gestures {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Hand Input</h1>
+      <span>닷패드 입력 테스트</span>
+    </header>
+    <div class="toolbar" aria-label="카메라 및 보정">
+      <button data-action="/camera/start">카메라 시작</button>
+      <button data-action="/camera/stop">중지</button>
+      <button data-action="/calibration/reset">다시 보정</button>
+      <button id="region-start">배열 영역 설정</button>
+    </div>
+    <p id="state" role="status">연결 중…</p>
+    <main>
+      <div class="views">
+        <section class="panel">
+          <h2>카메라 <span class="hint">원본 방향</span></h2>
+          <div class="camera-frame">
+            <img id="camera" alt="마커와 손이 표시되는 카메라 영상" />
+          </div>
+        </section>
+        <section class="panel">
+          <h2>촉각 배열 <span class="hint">왼쪽 위 (0, 0)</span></h2>
+          <canvas
+            id="pad"
+            width="900"
+            height="600"
+            aria-label="촉각 배열에서의 검지 위치"
+          ></canvas>
+          <div class="coordinates">
+            <div id="xy">좌표 없음</div>
+            <p id="dot">—</p>
+          </div>
+        </section>
+      </div>
+      <div class="gestures">
+        <section class="panel">
+          <h2>
+            스와이프 <button id="swipe-toggle" aria-pressed="true">켜짐</button>
+          </h2>
+          <p class="hint">검지를 빠르게 이동한 뒤 잠시 멈추세요.</p>
+          <div id="swipe-result" class="gesture-result" role="status">대기</div>
+          <p id="swipe-info" class="gesture-info">기록 없음</p>
+        </section>
+        <section class="panel">
+          <h2>
+            주먹 → 펴기
+            <button id="fist-toggle" aria-pressed="true">켜짐</button>
+          </h2>
+          <p class="hint">배열 위에서 주먹을 쥐고 2.5초 안에 펴세요.</p>
+          <div id="fist-result" class="gesture-result" role="status">대기</div>
+          <p id="fist-info" class="gesture-info">자세 확인 중</p>
+        </section>
+      </div>
+      <section id="region-panel" class="panel" hidden>
+        <h2>배열 영역 설정</h2>
+        <p>
+          첫·마지막 도트 중심을 왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래
+          순으로 선택하세요.<br />설정 중에는 카메라와 패드를 고정하세요. 외함과
+          상단 점자 줄은 제외합니다.
+        </p>
+        <p id="region-state" role="status"></p>
+        <canvas
+          id="region-canvas"
+          aria-label="실제 도트 배열의 네 모서리를 클릭할 정지 영상"
+        ></canvas>
+        <button id="region-undo">한 점 취소</button
+        ><button id="region-save" disabled>저장</button
+        ><button id="region-cancel">닫기</button>
+      </section>
+      <details>
+        <summary>설치 안내</summary>
+        <p>
+          마커 배치: 0 왼쪽 위 · 1 오른쪽 위 · 2 왼쪽 아래 · 3 오른쪽 아래. 모두
+          같은 방향으로 부착하세요. 마커 보정 후 배열 영역을 설정하세요.
+        </p>
+        <p>
+          손가락의 영상상 위치를 추적합니다. 실제 접촉은 판정하지 않으며,
+          손가락이 가려지면 인식이 불안정할 수 있습니다.
+        </p>
+      </details>
+      <details>
+        <summary>수신 데이터</summary>
+        <pre id="data"></pre>
+      </details>
+    </main>
+    <script>
+      const state = document.querySelector("#state"),
+        ctx = document.querySelector("#pad").getContext("2d");
+      let swipeEnabled = true,
+        swipeSession = null,
+        swipeId = 0,
+        swipeHighlightUntil = 0;
+      const directionLabels = {
+        up: "↑ 위",
+        down: "↓ 아래",
+        left: "← 왼쪽",
+        right: "→ 오른쪽",
+      };
+      function drawSwipe(data) {
+        swipeEnabled = data.swipe_enabled;
+        const toggle = document.querySelector("#swipe-toggle");
+        toggle.textContent = swipeEnabled ? "켜짐" : "꺼짐";
+        toggle.setAttribute("aria-pressed", String(swipeEnabled));
+        if (swipeSession !== data.session_id) {
+          swipeSession = data.session_id;
+          swipeId = 0;
+          swipeHighlightUntil = 0;
+          document.querySelector("#swipe-result").textContent = "대기";
+          document.querySelector("#swipe-info").textContent = "기록 없음";
+        }
+        const gesture = [...(data.gesture_history || [])]
+          .reverse()
+          .find((e) => e.type === "swipe");
+        if (gesture && gesture.id !== swipeId) {
+          swipeId = gesture.id;
+          swipeHighlightUntil = performance.now() + 650;
+          document.querySelector("#swipe-result").textContent =
+            directionLabels[gesture.direction];
+          document.querySelector("#swipe-info").textContent =
+            `최근 인식 #${gesture.id} · 이동 ${gesture.distance_dots.toFixed(1)}도트 · ${Math.round(gesture.duration_ms)}ms`;
+        }
+        if (!swipeEnabled)
+          document.querySelector("#swipe-result").textContent = "인식 꺼짐";
+        else if (performance.now() > swipeHighlightUntil)
+          document.querySelector("#swipe-result").textContent = gesture
+            ? `최근: ${directionLabels[gesture.direction]}`
+            : "대기";
+      }
+      let fistEnabled = true,
+        fistSession = null,
+        fistId = 0;
+      function drawFist(data) {
+        fistEnabled = data.fist_enabled;
+        const toggle = document.querySelector("#fist-toggle");
+        toggle.textContent = fistEnabled ? "켜짐" : "꺼짐";
+        toggle.setAttribute("aria-pressed", String(fistEnabled));
+        if (fistSession !== data.session_id) {
+          fistSession = data.session_id;
+          fistId = 0;
+          document.querySelector("#fist-result").textContent = "대기";
+        }
+        const pose = data.hand_detected
+          ? { open: "펴짐", fist: "주먹", unknown: "전환 중 / 불확실" }[
+              data.hand_pose
+            ] || "확인 중"
+          : "손 미검출";
+        const gesture = [...(data.gesture_history || [])]
+          .reverse()
+          .find((e) => e.type === "fist_open");
+        document.querySelector("#fist-info").textContent =
+          `현재 자세: ${pose}` +
+          (gesture
+            ? ` · 최근 인식 #${gesture.id} · ${Math.round(gesture.duration_ms)}ms`
+            : "");
+        if (!fistEnabled)
+          document.querySelector("#fist-result").textContent = "인식 꺼짐";
+        else if (data.fist_state === "waiting_open")
+          document.querySelector("#fist-result").textContent =
+            "주먹 확인 · 펴기 대기";
+        else if (gesture) {
+          fistId = gesture.id;
+          document.querySelector("#fist-result").textContent = "주먹 → 펴기";
+        } else document.querySelector("#fist-result").textContent = "대기";
+      }
+      function draw(data) {
+        const w = data?.pad?.width || 60,
+          h = data?.pad?.height || 40,
+          p = data?.position;
+        ctx.clearRect(0, 0, 900, 600);
+        const xy = (x, y) => [
+          20 + (x / (w - 1)) * 860,
+          20 + (y / (h - 1)) * 560,
+        ];
+        for (let y = 0; y < h; y++)
+          for (let x = 0; x < w; x++) {
+            const [a, b] = xy(x, y);
+            ctx.fillStyle = "#b7b7ae";
+            ctx.beginPath();
+            ctx.arc(a, b, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        if (p) {
+          const [a, b] = xy(p.x, p.y);
+          ctx.fillStyle = "#2d6093";
+          ctx.beginPath();
+          ctx.arc(a, b, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        document.querySelector("#xy").textContent = p
+          ? `(${p.x.toFixed(2)}, ${p.y.toFixed(2)})`
+          : "좌표 없음";
+        document.querySelector("#dot").textContent = p
+          ? `가장 가까운 도트: (${p.dot_x}, ${p.dot_y}) · ${w} × ${h}`
+          : `${w} × ${h} · 유효한 위치를 기다립니다`;
+      }
+      async function poll() {
+        try {
+          const response = await fetch("/tracking", { cache: "no-store" });
+          if (!response.ok) throw Error(response.status);
+          const current = await response.json();
+          draw(current);
+          drawSwipe(current);
+          drawFist(current);
+          state.textContent =
+            current.error ||
+            `${current.camera} · 보정: ${current.calibration_status} · 마커: ${current.marker_ids.join(", ")} · ${current.reason || "추적 중"}`;
+          document.querySelector("#data").textContent = JSON.stringify(
+            current,
+            null,
+            2,
+          );
+        } catch (e) {
+          draw(null);
+          state.textContent = "서버 연결이 끊겼습니다";
+        }
+        setTimeout(poll, 80);
+      }
+      async function preview() {
+        try {
+          const r = await fetch("/preview.jpg", { cache: "no-store" });
+          if (r.status === 200) {
+            const url = URL.createObjectURL(await r.blob()),
+              img = document.querySelector("#camera"),
+              old = img.dataset.url;
+            img.src = url;
+            img.dataset.url = url;
+            if (old) URL.revokeObjectURL(old);
+          } else {
+            document.querySelector("#camera").removeAttribute("src");
+          }
+        } catch {}
+        setTimeout(preview, 120);
+      }
+      for (const b of document.querySelectorAll("[data-action]"))
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const r = await fetch(b.dataset.action, { method: "POST" });
+            if (!r.ok) throw Error(r.status);
+          } catch (e) {
+            state.textContent = String(e);
+          } finally {
+            b.disabled = false;
+          }
+        };
+      draw(null);
+      poll();
+      preview();
+      document.querySelector("#swipe-toggle").onclick = async () => {
+        try {
+          const r = await fetch("/gestures/swipe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: !swipeEnabled }),
+          });
+          if (!r.ok) throw Error(r.status);
+          drawSwipe(await r.json());
+        } catch (e) {
+          state.textContent = String(e);
+        }
+      };
+      document.querySelector("#fist-toggle").onclick = async () => {
+        try {
+          const r = await fetch("/gestures/fist", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: !fistEnabled }),
+          });
+          if (!r.ok) throw Error(r.status);
+          drawFist(await r.json());
+        } catch (e) {
+          state.textContent = String(e);
+        }
+      };
+      let regionCapture = null,
+        regionImage = null,
+        regionPoints = [];
+      const regionPanel = document.querySelector("#region-panel"),
+        regionCanvas = document.querySelector("#region-canvas"),
+        regionCtx = regionCanvas.getContext("2d"),
+        regionState = document.querySelector("#region-state"),
+        regionSave = document.querySelector("#region-save");
+      const cornerNames = ["왼쪽 위", "오른쪽 위", "오른쪽 아래", "왼쪽 아래"];
+      function drawRegion() {
+        regionCtx.drawImage(regionImage, 0, 0);
+        regionCtx.lineWidth = 3;
+        regionCtx.strokeStyle = "#2d6093";
+        regionCtx.fillStyle = "#2d6093";
+        regionCtx.font = `bold ${Math.max(18, regionCanvas.width / 55)}px sans-serif`;
+        regionCtx.beginPath();
+        regionPoints.forEach((p, i) => {
+          if (i === 0) regionCtx.moveTo(...p);
+          else regionCtx.lineTo(...p);
+        });
+        if (regionPoints.length === 4) regionCtx.closePath();
+        regionCtx.stroke();
+        regionPoints.forEach((p, i) => {
+          regionCtx.beginPath();
+          regionCtx.arc(p[0], p[1], 6, 0, Math.PI * 2);
+          regionCtx.fill();
+          regionCtx.fillText(`${i + 1}`, p[0] + 10, p[1] - 10);
+        });
+        regionState.textContent =
+          regionPoints.length < 4
+            ? `${regionPoints.length}/4 · 다음: ${cornerNames[regionPoints.length]}`
+            : "4/4 · 초록 선이 실제 도트 배열을 둘러싸는지 확인하고 저장하세요.";
+        regionSave.disabled = regionPoints.length !== 4;
+      }
+      document.querySelector("#region-start").onclick = async () => {
+        try {
+          const r = await fetch("/calibration/capture", { method: "POST" }),
+            data = await r.json();
+          if (!r.ok)
+            throw Error(
+              typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail),
+            );
+          const img = new Image();
+          img.src = `data:image/jpeg;base64,${data.image}`;
+          await img.decode();
+          regionCapture = data;
+          regionImage = img;
+          regionPoints = [];
+          regionCanvas.width = data.width;
+          regionCanvas.height = data.height;
+          regionPanel.hidden = false;
+          drawRegion();
+          regionPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (e) {
+          state.textContent = e.message;
+        }
+      };
+      regionCanvas.onclick = (e) => {
+        if (!regionCapture || regionPoints.length >= 4) return;
+        const rect = regionCanvas.getBoundingClientRect();
+        regionPoints.push([
+          ((e.clientX - rect.left) / rect.width) * regionCanvas.width,
+          ((e.clientY - rect.top) / rect.height) * regionCanvas.height,
+        ]);
+        drawRegion();
+      };
+      document.querySelector("#region-undo").onclick = () => {
+        regionPoints.pop();
+        drawRegion();
+      };
+      document.querySelector("#region-cancel").onclick = () => {
+        regionPanel.hidden = true;
+        regionCapture = null;
+      };
+      regionSave.onclick = async () => {
+        regionSave.disabled = true;
+        try {
+          const r = await fetch("/calibration/region", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                token: regionCapture.token,
+                points: regionPoints,
+              }),
+            }),
+            data = await r.json();
+          if (!r.ok)
+            throw Error(
+              typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail),
+            );
+          regionPanel.hidden = true;
+          regionCapture = null;
+          state.textContent =
+            "실제 배열 영역을 저장했습니다. 초록 선과 검지 위치를 확인하세요.";
+        } catch (e) {
+          regionState.textContent = e.message;
+          regionSave.disabled = false;
+        }
+      };
+    </script>
+  </body>
+</html>
