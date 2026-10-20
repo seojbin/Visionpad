@@ -76,6 +76,8 @@ class TrackingSettings(StrictModel):
     max_hands: int = Field(default=2, ge=1, le=2)
     preferred_hand: Literal["left", "right"] = "right"
     model_path: str = "models/hand_landmarker.task"
+    gesture_model_path: str = "models/gesture_recognizer.task"
+    min_gesture_score: float = Field(default=0.6, ge=0, le=1)
     min_detection_confidence: float = Field(default=0.5, ge=0, le=1)
     min_tracking_confidence: float = Field(default=0.5, ge=0, le=1)
     min_handedness_score: float = Field(default=0.7, ge=0, le=1)
@@ -145,6 +147,11 @@ def load_settings(path: Path | None = None) -> Settings:
     model_path = Path(settings.tracking.model_path)
     if not model_path.is_absolute():
         settings.tracking.model_path = str((path.parent / model_path).resolve())
+    gesture_path = Path(settings.tracking.gesture_model_path)
+    if not gesture_path.is_absolute():
+        settings.tracking.gesture_model_path = str(
+            (path.parent / gesture_path).resolve()
+        )
     profile = Path(settings.calibration.profile_path)
     if not profile.is_absolute():
         profile = (path.parent / profile).resolve()

@@ -33,7 +33,7 @@ def test_pose_geometry_rotation_and_scale(pose):
 def test_pointing_degenerate_and_nonfinite_are_not_fist_or_open():
     points = hand("fist")
     points[5:9] = hand("open")[5:9]
-    assert classify_hand(points, FistSettings()) == "unknown"
+    assert classify_hand(points, FistSettings()) == "pointing"
     assert classify_hand([(0, 0, 0)] * 21, FistSettings()) == "unknown"
     points[8] = (math.nan, 0, 0)
     assert classify_hand(points, FistSettings()) == "unknown"
@@ -53,7 +53,7 @@ def test_dorsal_fist_with_uncertain_pip_angles(uncertain_fingers):
     for transformed in [points, [(2 * z + 1, -2 * y + 3, 2 * x) for x, y, z in points]]:
         assert classify_hand(transformed, FistSettings()) == "fist"
     points[5:9] = hand("open")[5:9]
-    assert classify_hand(points, FistSettings()) == "unknown"
+    assert classify_hand(points, FistSettings()) == "pointing"
 
 
 def test_dorsal_fallback_cycle_and_partial_hand_rejection():
@@ -184,3 +184,27 @@ def test_fist_motion_cannot_generate_swipe():
         data["position"] = {"x": 10 + 3 * i, "y": 20}
         s._update_swipe(data, 40 * i)
     assert s.data["last_gesture"] is None
+
+
+@pytest.mark.parametrize("finger", [5, 9, 13, 17])
+def test_only_index_extension_is_pointing(finger):
+    points = hand("fist")
+    points[finger : finger + 4] = hand("open")[finger : finger + 4]
+    expected = "pointing" if finger == 5 else "unknown"
+    for transformed in [
+        points,
+        [(3 * z + 1, 3 * y - 2, -3 * x + 0.5) for x, y, z in points],
+    ]:
+        assert classify_hand(transformed, FistSettings()) == expected
+
+
+def test_pointing_is_reported_by_api_without_completing_fist():
+    app = create_app()
+    s = app.state.tracker
+    s.data["hand_pose"] = "pointing"
+    with TestClient(app) as client:
+        assert client.get("/tracking").json()["hand_pose"] == "pointing"
+    d = FistOpenDetector(FistSettings())
+    feed(d, cycle()[:4])
+    assert not feed(d, [(t, "pointing") for t in range(200, 800, 50)])
+    assert d.phase == "waiting_fist"

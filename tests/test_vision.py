@@ -25,12 +25,13 @@ def test_right_index_only_and_hand_loss():
 
     result = SimpleNamespace(
         hand_landmarks=[hand(0.2), hand(0.5)],
+        gestures=[[SimpleNamespace(category_name="None", score=0.9)]] * 2,
         handedness=[
             [SimpleNamespace(category_name="Left", score=0.99)],
             [SimpleNamespace(category_name="Right", score=0.99)],
         ],
     )
-    tracker.landmarker = SimpleNamespace(detect_for_video=lambda image, t: result)
+    tracker.landmarker = SimpleNamespace(recognize_for_video=lambda image, t: result)
     image = np.zeros((600, 800, 3), np.uint8)
     data, _ = tracker.process(image, 1)
     assert abs(data["position"]["x"] - 29.5) < 1e-5

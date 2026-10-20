@@ -5,7 +5,7 @@ import numpy as np
 
 from .geometry import PadMapper
 from .settings import Settings
-from .fist import classify_hand
+from .pose import classify_gesture, classify_overhead
 
 
 class VisionTracker:
@@ -18,13 +18,13 @@ class VisionTracker:
             dictionary, cv2.aruco.DetectorParameters()
         )
         self.mapper = PadMapper(settings.calibration, settings.pad)
-        model = Path(settings.tracking.model_path)
+        model = Path(settings.tracking.gesture_model_path)
         if not model.is_file():
             raise FileNotFoundError(
                 f"Hand model not found: {model}. Run python -m hand_input.setup_assets"
             )
-        self.landmarker = mp.tasks.vision.HandLandmarker.create_from_options(
-            mp.tasks.vision.HandLandmarkerOptions(
+        self.landmarker = mp.tasks.vision.GestureRecognizer.create_from_options(
+            mp.tasks.vision.GestureRecognizerOptions(
                 base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
                 running_mode=mp.tasks.vision.RunningMode.VIDEO,
                 num_hands=settings.tracking.max_hands,
@@ -49,7 +49,7 @@ class VisionTracker:
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         timestamp_ms = max(timestamp_ms, self.last_timestamp + 1)
         self.last_timestamp = timestamp_ms
-        result = self.landmarker.detect_for_video(
+        result = self.landmarker.recognize_for_video(
             mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), timestamp_ms
         )
         display = frame.copy()
@@ -68,13 +68,35 @@ class VisionTracker:
             if self.settings.tracking.swap_handedness:
                 label = {"Left": "Right", "Right": "Left"}.get(label, label)
             tip = (landmarks[8].x * width, landmarks[8].y * height)
-            labels.append({"label": label, "score": float(category.score)})
+            gestures = (
+                result.gestures[hand_index] if hand_index < len(result.gestures) else []
+            )
+            pose, gesture_name, gesture_score = classify_gesture(
+                gestures, self.settings.tracking.min_gesture_score
+            )
+            overhead_pose, metrics = classify_overhead(
+                [(p.x * width, p.y * height) for p in landmarks]
+            )
+            source = "overhead" if overhead_pose != "unknown" else "model"
+            if overhead_pose != "unknown":
+                pose = overhead_pose
+            labels.append(
+                {
+                    "label": label,
+                    "score": float(category.score),
+                    "gesture": gesture_name,
+                    "gesture_score": gesture_score,
+                    "pose": pose,
+                    "pose_source": source,
+                    "finger_metrics": metrics,
+                }
+            )
             if np.isfinite(tip).all():
                 p = tuple(int(round(a)) for a in tip)
                 cv2.circle(display, p, 7, (255, 180, 0), -1)
                 cv2.putText(
                     display,
-                    f"{label} {category.score:.2f}",
+                    f"{label} / {pose} ({source})",
                     (p[0] + 10, p[1] - 10),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,
@@ -85,22 +107,13 @@ class VisionTracker:
                     label.lower() == self.settings.tracking.preferred_hand
                     and category.score >= self.settings.tracking.min_handedness_score
                 ):
-                    world = getattr(result, "hand_world_landmarks", [])
-                    if hand_index < len(world):
-                        points = [(p.x, p.y, p.z) for p in world[hand_index]]
-                    else:
-                        points = [
-                            (p.x * width, p.y * height, p.z * width) for p in landmarks
-                        ]
                     palm = tuple(
                         sum(getattr(landmarks[i], axis) for i in (0, 5, 9, 13, 17))
                         / 5
                         * scale
                         for axis, scale in [("x", width), ("y", height)]
                     )
-                    candidates.append(
-                        (tip, palm, classify_hand(points, self.settings.fist))
-                    )
+                    candidates.append((tip, palm, pose))
         tip, palm, pose = (
             candidates[0] if len(candidates) == 1 else (None, None, "unknown")
         )

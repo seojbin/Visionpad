@@ -4,6 +4,8 @@ import argparse
 from pathlib import Path
 import urllib.request
 
+GESTURE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"
+
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 
 
@@ -15,16 +17,20 @@ def main():
     import numpy as np
 
     if not args.markers_only:
-        model = Path("models/hand_landmarker.task")
-        model.parent.mkdir(exist_ok=True)
-        if not model.exists():
-            temporary = model.with_suffix(".download")
-            try:
-                urllib.request.urlretrieve(MODEL_URL, temporary)
-                temporary.replace(model)
-            finally:
-                temporary.unlink(missing_ok=True)
-        print(f"Model ready: {model.resolve()}")
+        for filename, url in [
+            ("hand_landmarker.task", MODEL_URL),
+            ("gesture_recognizer.task", GESTURE_MODEL_URL),
+        ]:
+            model = Path("models") / filename
+            model.parent.mkdir(exist_ok=True)
+            if not model.exists():
+                temporary = model.with_suffix(".download")
+                try:
+                    urllib.request.urlretrieve(url, temporary)
+                    temporary.replace(model)
+                finally:
+                    temporary.unlink(missing_ok=True)
+            print(f"Model ready: {model.resolve()}")
     output = Path("markers")
     output.mkdir(exist_ok=True)
     dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)

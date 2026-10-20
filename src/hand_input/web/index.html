@@ -85,6 +85,9 @@
         color: #fff;
         border-color: #333;
       }
+      .current-pose { display: flex; align-items: baseline; gap: 16px; padding: 12px 0 18px; margin-bottom: 18px; border-bottom: 1px solid #ccc; }
+      .current-pose span { font-size: 12px; color: #666; }
+      .current-pose strong { font-size: 24px; font-weight: 600; }
       #state {
         min-height: 22px;
         margin: 0 0 18px;
@@ -212,6 +215,7 @@
       <button id="region-start">배열 영역 설정</button>
     </div>
     <p id="state" role="status">연결 중…</p>
+    <div class="current-pose"><span>현재 손 자세</span><strong id="hand-pose" role="status">손 미검출</strong></div>
     <main>
       <div class="views">
         <section class="panel">
@@ -232,9 +236,16 @@
             <div id="xy">좌표 없음</div>
             <p id="dot">—</p>
           </div>
+          <p id="pose-diagnostics" class="hint"></p>
         </section>
       </div>
       <div class="gestures">
+        <section class="panel">
+          <h2>검지 포인팅</h2>
+          <p class="hint">검지만 펴고 나머지 세 손가락을 접으세요. 엄지는 무관합니다.</p>
+          <div id="pointing-result" class="gesture-result" role="status">손 미검출</div>
+          <p id="pointing-info" class="gesture-info">현재 자세를 표시합니다.</p>
+        </section>
         <section class="panel">
           <h2>
             스와이프 <button id="swipe-toggle" aria-pressed="true">켜짐</button>
@@ -342,7 +353,7 @@
           document.querySelector("#fist-result").textContent = "대기";
         }
         const pose = data.hand_detected
-          ? { open: "펴짐", fist: "주먹", unknown: "전환 중 / 불확실" }[
+          ? { open: "펴짐", fist: "주먹", pointing: "검지 포인팅", unknown: "전환 중 / 불확실" }[
               data.hand_pose
             ] || "확인 중"
           : "손 미검출";
@@ -365,6 +376,17 @@
         } else document.querySelector("#fist-result").textContent = "대기";
       }
       function draw(data) {
+        const diagnostics = (data?.detected_hands || []).map(h => `${h.label}: ${h.pose || "unknown"} (${h.pose_source || "—"}), model ${h.gesture || "None"} ${Math.round((h.gesture_score || 0)*100)}%`).join(" · ");
+        document.querySelector("#pose-diagnostics").textContent = diagnostics || "손 미검출";
+        const pointing = data?.hand_detected && data.hand_pose === "pointing";
+        document.querySelector("#pointing-result").textContent = !data?.hand_detected
+          ? "손 미검출" : pointing ? "포인팅 검출" : "포인팅 아님";
+        document.querySelector("#pointing-info").textContent = pointing && data.position
+          ? `검지 위치: (${data.position.x.toFixed(2)}, ${data.position.y.toFixed(2)})`
+          : `현재 자세: ${{ pointing: "검지 포인팅", open: "손 펴짐", fist: "주먹", unknown: "불확실" }[data?.hand_pose] || "미검출"}`;
+        document.querySelector("#hand-pose").textContent = data?.hand_detected
+          ? ({ pointing: "검지 포인팅", open: "손 펴짐", fist: "주먹", unknown: "자세 불확실" }[data.hand_pose] || "자세 불확실")
+          : "손 미검출";
         const w = data?.pad?.width || 60,
           h = data?.pad?.height || 40,
           p = data?.position;

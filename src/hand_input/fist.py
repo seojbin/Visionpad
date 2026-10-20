@@ -27,6 +27,7 @@ def classify_hand(points, config: FistSettings) -> str:
     if _distance(points[5], points[17]) < 1e-9:
         return "unknown"
     curled = extended = compact = supported = 0
+    extended_fingers, folded_fingers = [], []
     for mcp, pip, dip, tip in [
         (5, 6, 7, 8),
         (9, 10, 11, 12),
@@ -57,12 +58,20 @@ def classify_hand(points, config: FistSettings) -> str:
         is_curled = pip_angle <= config.curled_angle_deg and ratio < 1.1
         curled += int(is_curled)
         supported += int(is_curled or is_compact)
-        if (
+        is_extended = (
             pip_angle >= config.extended_angle_deg
             and dip_angle >= config.extended_angle_deg
             and ratio > 1.15
-        ):
-            extended += 1
+        )
+        extended += int(is_extended)
+        extended_fingers.append(is_extended)
+        folded_fingers.append(is_curled or is_compact)
+    if (
+        extended_fingers[0]
+        and all(folded_fingers[1:])
+        and not any(extended_fingers[1:])
+    ):
+        return "pointing"
     # Reject pointing poses; each finger must have evidence of folding.
     if curled == 4 or (
         extended == 0 and supported == 4 and (compact == 4 or curled >= 3)
