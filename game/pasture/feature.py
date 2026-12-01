@@ -171,12 +171,10 @@ class Pasture(Feature):
         reg.contribute('inventory.items', self.inventory)
         reg.contribute('shop.buy_items', self.buy_rows)
         reg.contribute('shop.sell_items', self.sell_rows)
-        reg.icon_alias('animal_feed', 'tool')
-        reg.icon_alias('animal_product', 'material')
         reg.icon_alias('animal', 'tool')
         reg.shop_item('animal', self.buy_animal)
-        reg.shop_item('animal_feed', self.buy_feed)
-        reg.shop_item('animal_product', lambda _:None, sell=self.sell_product)
+        reg.shop_item('animal_feed', self.buy_feed, category=Category.SUPPLY)
+        reg.shop_item('animal_product', lambda _:None, sell=self.sell_product, category=Category.PRODUCT)
 
     @staticmethod
     def migrate(state, fresh):

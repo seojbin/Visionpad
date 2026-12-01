@@ -68,7 +68,6 @@ class Flowers(Feature):
         reg.action("flower:", self.action, before_night_guard=True)
         reg.renderer("flower_pot", self.draw_pot)
         reg.icon("flower_pot", pattern=self.icon_pattern, skip=lambda obj: obj.get('width', 12) > 12, layout_order=3)
-        reg.icon_alias("flower_seed", "seed")
         reg.state("flowers", self.public_state)
         reg.on("reset", self.reset, order=order.Reset.FLOWERS)
         reg.on("end_of_day", self.advance, order=order.EndOfDay.FLOWERS)
@@ -80,7 +79,7 @@ class Flowers(Feature):
         reg.contribute("home.scene", self.draw_home_pot, order=order.HomeScene.FLOWERS)
         reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FLOWERS)
         reg.contribute("shop.buy_items", self.shop_buy_items, order=order.ShopBuyItems.FLOWERS)
-        reg.shop_item("flower_seed", self.buy_seed, market_price=False)
+        reg.shop_item("flower_seed", self.buy_seed, market_price=False, category=Category.SEED)
         reg.contribute("harvest.bonus", self.harvest_bonus, order=order.HarvestBonus.FLOWERS)
 
     def config(self):

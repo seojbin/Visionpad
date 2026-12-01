@@ -27,8 +27,8 @@ class Fishing(Feature):
                  arrival=self.arrival, detail=self.detail)
         reg.state("fishing", self.public_state)
         reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FISHING)
-        reg.shop_item("fishing_rod", self.buy_rod)
-        reg.shop_item("fish", sell=self.sell_fish)
+        reg.shop_item("fishing_rod", self.buy_rod, category=Category.TOOL)
+        reg.shop_item("fish", sell=self.sell_fish, category=Category.FISH)
         reg.contribute("shop.buy_items", lambda: [("fishing_rod", "fishing_rod", "Fishing rod", self.engine.resources.get("fishing_rod",0), self.rod_price())],
                        order=order.ShopBuyItems.FISHING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.FISHING)

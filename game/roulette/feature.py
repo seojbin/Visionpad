@@ -2,7 +2,7 @@
 import random
 from .sequence import generate
 from engine.core.registry import Feature
-from engine.items import Action, Category, ItemDef, Store
+from engine.items import Action, Category, Frame, ItemDef, Store
 
 LABELS={'special_feed':'Special feed','plant_nutrient':'Plant nutrient','medicine':'Pet medicine','gold_pickaxe':'Gold pickaxe kit','gold_rod':'Gold fishing rod kit','dog_voucher':'Dog adoption voucher','cat_voucher':'Cat adoption voucher'}
 class Roulette(Feature):
@@ -13,7 +13,9 @@ class Roulette(Feature):
         for i,k in enumerate(usable):
             r.item(ItemDef(k,LABELS[k],Category.USABLE,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=i))
         for i,k in enumerate(('special_feed','plant_nutrient','medicine')):
-            r.item(ItemDef(k,LABELS[k],Category.SUPPLY,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=30+i))
+            # Drawn with the double frame and no symbol, as these were before categories existed.
+            r.item(ItemDef(k,LABELS[k],Category.SUPPLY,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=30+i,
+                           frame=Frame.DOUBLE,symbol=''))
     def register(self,r):
         self.register_items(r)
         r.owns('roulette_goods','gold_tools','roulette_last_result','roulette_queue')
@@ -21,12 +23,14 @@ class Roulette(Feature):
         r.save_fields(defaults=('roulette_goods','gold_tools','roulette_last_result','roulette_queue'),migrate=self.migrate)
         r.action('prize:',self.use)
         r.shop_item('roulette',self.buy,market_price=False)
-        r.shop_item('pet_medicine',self.buy_medicine)
+        r.shop_item('pet_medicine',self.buy_medicine,category=Category.SUPPLY)
         r.shop_item('pet_voucher',sell=self.sell_voucher,market_price=False)
         r.contribute('shop.buy_items',self.buy_rows)
         r.contribute('shop.sell_items',self.sell_rows)
         r.contribute('inventory.items',self.inventory)
-        r.icon_alias('pet_voucher','tool');r.icon_alias('roulette','tool');r.icon_alias('pet_medicine','tool')
+        # Not item categories: the draw row has its own pattern, and voucher sell rows keep the tool symbol they
+        # always had in the shop (in the inventory vouchers are USABLE, a double frame).
+        r.icon_alias('pet_voucher','tool');r.icon_alias('roulette','tool')
         r.state('roulette',lambda:dict(last_result=self.engine.roulette_last_result,gold_tools=self.engine.gold_tools))
     @staticmethod
     def migrate(state,fresh):

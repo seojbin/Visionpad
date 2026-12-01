@@ -49,8 +49,10 @@ class Cooking(Feature):
         reg.action("toggle_ingredient:", lambda arg, obj: self.toggle_ingredient(arg))
         reg.action("start_cooking", lambda arg, obj: self.open_minigame())
         reg.action("use_food:", lambda arg, obj: self.use_food(arg))
-        reg.icon("recipe", symbol=lambda obj: 'food')
-        reg.icon("ingredient", symbol=lambda obj: 'check' if obj.get('selected') else self.engine.icons.category(obj.get('item_kind','crop')))
+        reg.icon("recipe", style=lambda obj: Category.FOOD)
+        # item_kind is a Category value (crop, fish, ...); a selected ingredient shows the check instead.
+        reg.icon("ingredient", style=lambda obj: None if obj.get('selected') else Category(obj.get('item_kind', 'crop')),
+                 symbol=lambda obj: 'check')
         reg.icon("cooking_start", symbol=lambda obj: 'start')
         reg.hover_sfx("recipe", "hover_recipe")
         reg.hover_sfx("ingredient", "hover_ingredient")
@@ -60,7 +62,7 @@ class Cooking(Feature):
         reg.spectator("path", self.spectator_path)
         reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.COOKING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.COOKING)
-        reg.shop_item("food", sell=self.sell_food)
+        reg.shop_item("food", sell=self.sell_food, category=Category.FOOD)
         reg.on("reset", self.reset, order=order.Reset.COOKING)
         reg.on("leave_activity", self.clear, order=order.LeaveActivity.COOKING)
         reg.on("release_drag", self.release)

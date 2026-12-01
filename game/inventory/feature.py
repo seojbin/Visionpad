@@ -30,12 +30,17 @@ class Inventory(Feature):
                  panel=lambda: (self.engine.inventory_page, self.engine.inventory_page_count, None),
                  detail=lambda: "Inventory. Select an item to use.")
         reg.action("inventory_page:", self.turn_page)
-        reg.icon("resource", symbol=lambda obj: self.engine.icons.category(obj.get('resource_kind')))
+        reg.icon("resource", style=self.icon_style)
         reg.hover_sfx("resource", "hover_resource")
         reg.state("inventory", lambda: {"page": self.engine.inventory_page + 1, "pages": self.engine.inventory_page_count})
         reg.on("reset", self.reset, order=order.Reset.INVENTORY)
         reg.expose("open_inventory", self.open)
         reg.expose("get_inventory_objects", self.page_objects)
+
+    def icon_style(self, obj):
+        """The item behind an inventory entry; other resource icons (flower seed choice) name a category."""
+        item = self.engine.registry.items.get(obj['id'].removeprefix('inventory_'))
+        return item or obj.get('resource_kind')
 
     def reset(self):
         e = self.engine

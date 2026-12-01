@@ -1,6 +1,8 @@
 """Rowan's later tutorials and one saved request per game day."""
 import random
 
+from engine.items import Category
+
 # One item per submission. Rewards and gifts are granted only by stage transitions.
 QUESTS = [
     ('cooking', 'food:vegetable_fritters',
@@ -19,6 +21,11 @@ QUESTS = [
      "My coat is wearing thin. Could you bring me one bundle of wool? Buy a sheep from the Tools counter and visit it in the pasture. Feed it and gently stroke it as its fleece grows. When wool is ready, choose Shear wool and sweep across the fleece to collect it.",
      "Now I can patch my coat. Here are 20 portions of animal feed. There's always something to do around here. Come back for a daily request.", ('animal_feed', 20)),
 ]
+
+
+# Request token kind (saved in rowan_daily and in rowan_submit:<token>) -> item category.
+QUEST_CATEGORY = {'crop': Category.CROP, 'fish': Category.FISH, 'mineral': Category.MINERAL,
+                  'animal_product': Category.PRODUCT, 'food': Category.FOOD}
 
 
 class RowanQuests:
@@ -109,7 +116,7 @@ class RowanQuests:
             if count < 1: continue
             result.append(dict(id='rowan_item_'+item['key'], type='ingredient', ingredient_id=item['key'],
                          recipe_id=item['key'] if item['kind']=='food' else None,
-                         item_kind=item['kind'], x=8+14*len(result),y=6,width=12,height=9,hit_width=12,hit_height=9,
+                         item_kind=QUEST_CATEGORY[item['kind']], x=8+14*len(result),y=6,width=12,height=9,hit_width=12,hit_height=9,
                          label=item['label'],count=count,required_count=1,selected=False,
                          tts=f"{item['label']}. Stock {count}. Give one to Rowan.",action='rowan_submit:'+token))
         return result

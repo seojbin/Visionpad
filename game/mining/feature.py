@@ -33,8 +33,9 @@ class Mining(Feature):
                                                 for r in self.engine.mine_rocks])
         reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.MINING)
         reg.shop_item("pickaxe", lambda item_id: self.buy_item("pickaxe", item_id),
-                      owned_text=lambda count: "Pickaxe owned. Limit one." if count else None)
-        reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral)
+                      owned_text=lambda count: "Pickaxe owned. Limit one." if count else None, category=Category.TOOL)
+        reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral,
+                      category=Category.MINERAL)
         reg.contribute("shop.buy_items", self.shop_buy_rows, order=order.ShopBuyItems.MINING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.MINING)
         reg.on("reset", self.reset, order=order.Reset.MINING)

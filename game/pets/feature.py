@@ -5,6 +5,7 @@ import math
 import random
 import time
 from engine.core.registry import Feature
+from engine.items import Category
 from .patterns import ICON_PATTERNS, SCENE_PATTERNS, DETAIL_PATTERNS
 
 class Pets(Feature):
@@ -25,7 +26,8 @@ class Pets(Feature):
         r.page('pet_names',name='Choose a name',objects=self.name_objects,icon_grid=True)
         r.action('pet:',self.action)
         r.icon('pet_icon',pattern=lambda o:ICON_PATTERNS[o['species']])
-        r.icon('pet_button',symbol=lambda o:self.engine.icons.category(o.get('symbol','tool')),layout_order=3)
+        r.icon('pet_button',style=lambda o:Category.FOOD if o.get('symbol')=='food' else None,
+               symbol=lambda o:self.engine.icons.category(o.get('symbol','tool')),layout_order=3)
         r.renderer('pet_body',lambda o:None)
         r.object_tts('pet_icon',lambda o:o['short'])
         r.object_tts('pet_body',lambda o:o['short'])
@@ -72,7 +74,7 @@ class Pets(Feature):
         return buttons+[body,self.back('care')]
     def give_objects(self):
         a=self.selected()
-        rows=[self.button('feed','Animal feed',0,'pet:feed','fertilizer'),self.button('treat','Special feed',1,'pet:treat','fertilizer')]
+        rows=[self.button('feed','Animal feed',0,'pet:feed','tool'),self.button('treat','Special feed',1,'pet:treat','tool')]
         if a and a['sick']:rows.append(self.button('medicine','Medicine',2,'pet:medicine','chest'))
         return rows+[self.back('detail')]
     def name_objects(self):

@@ -29,7 +29,7 @@ Hotspots (the places every feature had to edit in the old single-file engine) an
     7 get_state keys, 15 spectator keys                                       -> state(), spectator()
     9 reset, 10 day change, 11 navigation cleanup                             -> on()
     12 save format                                                            -> save_fields()
-    13 icon policy                                                            -> icon(), icon_alias()
+    13 icon policy                                                            -> icon(), item(), icon_alias()
     14 shop catalogue                                                         -> shop_item() + contribute("shop.buy_items")
     item definitions (id, label, category, where the count is stored)         -> item()
     shared page contents (home, inventory, harvest yield)                     -> slot(), contribute()
@@ -107,8 +107,10 @@ class Registry:
         self.shop_sellers = {}
         self.shop_owned_texts = {}
         self.fixed_price_kinds = set()
+        self.shop_categories = {}
         self.icon_patterns = {}
         self.icon_symbols = {}
+        self.icon_styles = {}
         self.icon_skips = {}
         self.icon_layout_order = {}
         self.icon_aliases = {}
@@ -236,8 +238,9 @@ class Registry:
                 raise ValueError(f"Attribute {name!r} is owned by both {self.owners[name]} and {self._current}")
             self.owners[name] = self._current
 
-    def shop_item(self, kind, buy=None, *, sell=None, market_price=True, owned_text=None):
-        """Handle one kind of shop item.
+    def shop_item(self, kind, buy=None, *, sell=None, market_price=True, owned_text=None, category=None):
+        """Handle one kind of shop item. category (engine.items.Category) draws its rows with that
+        category's frame and symbol; kinds that are not items leave it out.
         buy(item_id) -> response, or None when this feature does not sell that item.
         sell(item_id) -> (base_price, label) after removing one item, a response to refuse, or None when
         the item is unknown; the shop applies the market price, pays and responds.
@@ -250,15 +253,20 @@ class Registry:
             self._claim(self.shop_owned_texts, kind, owned_text, "Shop owned text")
         if not market_price:
             self.fixed_price_kinds.add(kind)
+        if category is not None:
+            self._claim(self.shop_categories, kind, category, "Shop kind (category)")
 
-    def icon(self, object_type, *, pattern=None, symbol=None, skip=None, layout_order=None):
-        """Draw object_type with the shared icon frame. symbol(obj) -> a symbol name from
-        IconRenderer.PATTERNS (default: the type; 'food' uses the double frame without a pattern);
+    def icon(self, object_type, *, pattern=None, symbol=None, style=None, skip=None, layout_order=None):
+        """Draw object_type with the shared icon frame. style(obj) -> an item (ItemDef or item id) or a
+        Category whose frame and symbol to use (engine/items CATEGORY_STYLE), or None to fall back to
+        symbol(obj) -> a symbol name from IconRenderer.PATTERNS in a single frame (default: the type);
         pattern(obj) -> explicit rows; skip(obj) -> True leaves the object to its renderer();
         layout_order places it on home/town icon grids."""
         self._claim(self.icon_patterns, object_type, pattern, "Icon")
         if symbol:
             self.icon_symbols[object_type] = symbol
+        if style:
+            self.icon_styles[object_type] = style
         if skip:
             self.icon_skips[object_type] = skip
         if layout_order is not None:
@@ -279,6 +287,7 @@ class Registry:
         self.items.add(item, owner=self._current)
 
     def icon_alias(self, kind, symbol):
+        """Symbol for a non-item kind (items take theirs from their category)."""
         self._claim(self.icon_aliases, kind, symbol, "Icon alias")
 
     def save_fields(self, *, transient=None, defaults=(), migrate=None, clock=(), clock_maps=()):

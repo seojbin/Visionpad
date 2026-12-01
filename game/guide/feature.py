@@ -11,6 +11,7 @@ Declares no slot; contributes the "Guide" button to the minimap's minimap.object
 """
 from engine.core.registry import Feature
 from engine.display.icons import SYMBOLS
+from engine.items import Category
 
 # (id, label, short hover text, full text read on selection)
 TOPICS = (
@@ -111,7 +112,8 @@ class Guide(Feature):
         reg.icon("guide_button", symbol=lambda obj: "page")
         reg.icon("guide_topic", symbol=lambda obj: "check" if obj.get("topic") == "symbols" else "material")
         reg.icon("guide_symbol", pattern=self.symbol_rows,
-                 symbol=lambda obj: "food" if obj.get("symbol") == "food" else obj.get("symbol"))
+                 style=lambda obj: Category.FOOD if obj.get("symbol") == "food" else None,
+                 symbol=lambda obj: obj.get("symbol"))
         reg.object_tts("guide_button", lambda obj: obj.get("tts", "Guide."))
         reg.object_tts("guide_topic", lambda obj: obj.get("tts", ""))
         reg.object_tts("guide_symbol", lambda obj: obj.get("tts", ""))
