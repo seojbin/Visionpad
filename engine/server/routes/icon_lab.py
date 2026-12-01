@@ -1,23 +1,27 @@
 """Icon lab for user testing: the pattern catalog and frames composed with the game's own drawing code.
 
-GET /icon-lab serves the page; it never touches the running game's state.
+GET /icon-lab serves the page; it never touches the running game's state. Items and inventory pages
+are drawn by a separate scratch engine in a temporary save folder (lab_engine()).
 """
 import inspect
 import pkgutil
 import re
+import tempfile
 from importlib import import_module
 from types import SimpleNamespace
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
 import game
 from engine.config import load_config
+from engine.core.engine import GameEngine
 from engine.core.render import Rendering
 from engine.display.dotpad import DotPad
-from engine.display.icons import IconGrid, IconRenderer
+from engine.display.icons import FRAMES, IconGrid, IconRenderer
+from engine.items import Category, style_of
 from engine.paths import WEB_DIR
 
 
@@ -124,39 +128,111 @@ def catalog():
     return entries
 
 
+_lab = None
+
+
+def lab_engine():
+    """A scratch GameEngine (temporary save folder) holding the registered items, one of each stocked.
+
+    It is separate from the game the server is running, so drawing items and inventory pages here never
+    changes the player's game or saves."""
+    global _lab
+    if _lab is None:
+        folder = tempfile.TemporaryDirectory(prefix="icon-lab-")
+        engine = GameEngine(load_config("game"), save_dir=folder.name)
+        for item in engine.registry.items.all():
+            if item.store.get(engine) < 1:
+                item.store.add(engine, 1)
+        engine.set_page("inventory")
+        _lab = (engine, folder)
+    return _lab[0]
+
+
+def item_symbol(item):
+    """(frame, rows) the game draws for an item: style_of() picks the frame and the shared symbol."""
+    frame, symbol = style_of(item)
+    return frame, tuple(IconRenderer.PATTERNS.get(symbol, ())) if symbol else ()
+
+
+def item_catalog():
+    """Every registered item, grouped by Category in inventory order, with the frame and symbol it shows."""
+    items = lab_engine().registry.items
+    entries = []
+    for category in Category:
+        for item in items.by_category(category):
+            frame, rows = item_symbol(item)
+            owner = items.owners.get(item.id) or "?"
+            entries.append({"group": f"items · {category}", "name": item.label, "item": item.id,
+                            "frame": str(frame), "symbol": style_of(item)[1] or "", "rows": list(rows),
+                            "frame_only": not rows, "source": f"game/{owner}/feature.py"})
+    return entries
+
+
 class Item(BaseModel):
     name: str = ""
-    rows: list[str]
+    rows: list[str] = Field(default_factory=list)
+    item: str = ""          # a registered item id: drawn with its own frame and symbol, rows are ignored
 
     @field_validator("rows")
     @classmethod
     def check_rows(cls, rows):
-        if not is_rows(rows):
+        if rows and not is_rows(rows):
             raise ValueError(f"rows must be 1-{HEIGHT} strings of 0/1, at most {WIDTH} long")
         return rows
 
 
 class RenderRequest(BaseModel):
-    layout: Literal["grid", "single"] = "single"
+    layout: Literal["grid", "single", "inventory"] = "single"
     frame: bool = True
     items: list[Item] = Field(default_factory=list, max_length=12)
+    page: int = Field(default=0, ge=0)      # inventory layout: page index
+
+
+def inventory_page(page):
+    """The real inventory page (game/inventory page code) with every registered item stocked."""
+    engine = lab_engine()
+    engine.set_page("inventory")
+    engine.inventory_page = page
+    engine.render()
+    slots = [{"x": o["x"], "y": o["y"], "name": o.get("label", ""), "item": o["id"].removeprefix("inventory_")}
+             for o in engine.get_objects() if o.get("type") == "resource"]
+    return {
+        "dots": engine.dotpad.to_list(), "width": WIDTH, "height": HEIGHT,
+        "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
+        "slots": slots, "page": engine.inventory_page, "pages": engine.inventory_page_count,
+    }
 
 
 def compose(req):
-    """Draw like IconRenderer: a 12x10 slot frame plus the pattern centred in it."""
+    """Draw like IconRenderer: a 12x10 slot frame plus the pattern centred in it. Registered items use
+    their own frame and symbol (style_of, FRAMES); the inventory layout is the game's own page."""
+    if req.layout == "inventory":
+        return inventory_page(req.page)
     pad = DotPad(WIDTH, HEIGHT)
     host = SimpleNamespace(dotpad=pad)
     icons = IconRenderer(host)
+    registry = lab_engine().registry.items if any(item.item for item in req.items) else None
+    for item in req.items:
+        if item.item:
+            found = registry.get(item.item)
+            if found is None:
+                raise HTTPException(404, f"No registered item {item.item!r}")
+            item.name = item.name or found.label
     if req.layout == "grid":
         objects = IconGrid().place([{"id": str(i)} for i in range(len(req.items))], WIDTH, HEIGHT)
     else:
         objects = [{"x": WIDTH // 2, "y": HEIGHT // 2,
-                    "width": max(12, len(max(item.rows, key=len)) + 4),
+                    "width": max(12, max(map(len, item.rows), default=0) + 4),
                     "height": max(10, len(item.rows) + 4)} for item in req.items[:1]]
     for obj, item in zip(objects, req.items):
-        if req.frame:
-            icons.frame(obj)
-        Rendering.draw_icon_pattern(host, obj["x"], obj["y"], item.rows)
+        if item.item:
+            frame, rows = item_symbol(registry.get(item.item))
+            FRAMES[frame](pad, obj)
+        else:
+            rows = item.rows
+            if req.frame:
+                icons.frame(obj)
+        Rendering.draw_icon_pattern(host, obj["x"], obj["y"], rows)
     return {
         "dots": pad.to_list(), "width": WIDTH, "height": HEIGHT,
         "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
@@ -172,6 +248,11 @@ async def icon_lab_page():
 @router.get("/api/icon-lab/patterns")
 async def icon_lab_patterns():
     return catalog()
+
+
+@router.get("/api/icon-lab/items")
+async def icon_lab_items():
+    return item_catalog()
 
 
 @router.post("/api/icon-lab/render")

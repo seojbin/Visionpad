@@ -20,7 +20,7 @@ textarea{width:100%;min-height:120px;font-family:ui-monospace,Consolas,monospace
 table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:3px;text-align:left}
 #hardware-status,#lab-status{font-size:12px;color:var(--muted)}
 </style></head><body><div class="container">
-<header><div><h1>Icon lab</h1><p>Draw and test tactile icons on the 60 × 40 pad. Frames are drawn by the game's own code, so what you see matches the game. Nothing here changes a saved game.</p></div><a href="/" style="color:var(--mint)">Back to the game</a></header>
+<header><div><h1>Icon lab</h1><p>Draw and test tactile icons on the 60 × 40 pad. Frames are drawn by the game's own code, so what you see matches the game. Items (library groups "items · …") use their own frame and symbol, and the inventory layout is the game's own page with every item stocked. Nothing here changes a saved game.</p></div><a href="/" style="color:var(--mint)">Back to the game</a></header>
 <div class="layout">
 <aside class="card"><h2>Library</h2><input id="search" placeholder="Search icons" aria-label="Search icons" style="width:100%"><div id="library" aria-label="Icon library"></div></aside>
 <main class="card"><h2>Editor</h2>
@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px
 <p id="lab-status" role="status"></p>
 </main>
 <section class="card"><h2>Pad output</h2>
-<div class="toolbar"><label>Show <select id="source"><option value="editor">Editor pattern</option><option value="set">Test set</option></select></label><label>Layout <select id="layout"><option value="single">One icon, centred</option><option value="grid">3 × 4 game grid</option></select></label><label><input id="frame" type="checkbox" checked> Frame</label></div>
+<div class="toolbar"><label>Show <select id="source"><option value="editor">Editor pattern</option><option value="set">Test set</option></select></label><label>Layout <select id="layout"><option value="single">One icon, centred</option><option value="grid">3 × 4 game grid</option><option value="inventory">Inventory page (game)</option></select></label><label id="inv-page-label" hidden>Page <input id="inv-page" type="number" min="1" value="1" style="width:56px"> <span id="inv-pages"></span></label><label><input id="frame" type="checkbox" checked> Frame</label></div>
 <canvas id="preview" width="600" height="400" aria-label="Pad output preview"></canvas>
 <div class="toolbar"><button id="usb-button">Connect USB pad</button><button id="ble-button">Connect Bluetooth pad</button></div>
 <p id="hardware-status">Web preview · USB not connected</p>
@@ -47,5 +47,5 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px
 <div hidden><input id="tracking-url" value="ws://127.0.0.1:8765"><button id="tracking-button"></button><button id="tracking-hold" disabled></button><p id="tracking-status"></p></div>
 </section>
 </div></div>
-<script src="/static/core/icon-lab.js?v=1"></script><script type="module" src="/static/core/pad/hardware.mjs?v=20261020-bluetooth-tracking"></script>
+<script src="/static/core/icon-lab.js?v=2"></script><script type="module" src="/static/core/pad/hardware.mjs?v=20261020-bluetooth-tracking"></script>
 </body></html>

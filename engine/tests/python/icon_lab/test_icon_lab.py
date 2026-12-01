@@ -1,10 +1,13 @@
 """The icon lab lists every pattern table and draws frames exactly as the game's icon code does."""
+import tempfile
 import unittest
 
 from pydantic import ValidationError
 
+from engine.config import load_config
+from engine.core.engine import GameEngine
 from engine.display.dotpad import DotPad
-from engine.display.icons import IconRenderer
+from engine.display.icons import IconGrid, IconRenderer
 from engine.server.routes import icon_lab
 
 
@@ -81,6 +84,71 @@ class RenderTests(unittest.TestCase):
             icon_lab.RenderRequest(items=[{"rows": ["0120"]}])
         with self.assertRaises(ValidationError):
             icon_lab.RenderRequest(items=[{"rows": ["1"]}] * 13)
+
+
+
+class ItemTests(unittest.TestCase):
+    """Items are drawn by the game's own code path: a fresh engine's IconRenderer and inventory page."""
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.engine = GameEngine(load_config("game"), save_dir=self.folder.name)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def game_icon(self, item_id, x, y):
+        self.engine.dotpad.clear()
+        drawn = self.engine.icons.draw({"type": "resource", "id": f"inventory_{item_id}",
+                                        "x": x, "y": y, "width": 12, "height": 10})
+        self.assertTrue(drawn, item_id)
+        return self.engine.dotpad.to_list()
+
+    def test_lists_every_registered_item_by_category(self):
+        entries = icon_lab.item_catalog()
+        registered = self.engine.registry.items
+        self.assertEqual(sorted(e["item"] for e in entries), sorted(item.id for item in registered.all()))
+        for entry in entries:
+            item = registered.get(entry["item"])
+            self.assertEqual(entry["group"], f"items · {item.category}")
+            self.assertEqual(entry["name"], item.label)
+
+    def test_lab_output_equals_icon_renderer_for_every_item(self):
+        for item in self.engine.registry.items.all():
+            with self.subTest(item=item.id):
+                lab = icon_lab.compose(icon_lab.RenderRequest(layout="single", items=[{"item": item.id}]))
+                self.assertEqual(lab["dots"], self.game_icon(item.id, 30, 20))
+                self.assertEqual(lab["slots"][0]["name"], item.label)
+
+    def test_item_grid_equals_icon_renderer(self):
+        ids = [item.id for item in self.engine.registry.items.all()][:12]
+        lab = icon_lab.compose(icon_lab.RenderRequest(layout="grid", items=[{"item": i} for i in ids]))
+        self.engine.dotpad.clear()
+        for obj, item_id in zip(IconGrid().place([{"id": i} for i in ids]), ids):
+            self.engine.icons.draw({**obj, "type": "resource", "id": f"inventory_{item_id}"})
+        self.assertEqual(lab["dots"], self.engine.dotpad.to_list())
+
+    def test_unknown_item_is_refused(self):
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException):
+            icon_lab.compose(icon_lab.RenderRequest(items=[{"item": "no_such_item"}]))
+
+    def test_inventory_layout_renders_every_page_with_all_items_stocked(self):
+        e = self.engine
+        for item in e.registry.items.all():
+            if item.store.get(e) < 1:
+                item.store.add(e, 1)
+        e.set_page("inventory")
+        inventory = e.registry.features["inventory"]
+        pages = inventory.pages()
+        shown = []
+        for index in range(len(pages)):
+            lab = icon_lab.compose(icon_lab.RenderRequest(layout="inventory", page=index))
+            e.inventory_page = index
+            e.render()
+            self.assertEqual(lab["dots"], e.dotpad.to_list(), f"page {index + 1}")
+            self.assertEqual((lab["page"], lab["pages"]), (index, len(pages)))
+            shown += [slot["item"] for slot in lab["slots"]]
+        self.assertEqual(sorted(shown), sorted(item.id for item in e.registry.items.all()))
 
 
 if __name__ == "__main__":

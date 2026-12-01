@@ -17,6 +17,8 @@
     let set = saved.set || [];                   // [{name, rows}]
     let index = Math.min(saved.index || 0, Math.max(0, set.length - 1));
     let catalog = [];
+    let itemCatalog = [];                        // registered items: {group, name, item, frame, symbol, rows}
+    let currentItem = null;                      // item id while the editor shows an unedited item
     let width = 7, height = 5;
     let cells = blank(width, height);
     let frame = null;
@@ -24,7 +26,8 @@
 
     function blank(w, h) { return Array.from({length: h}, () => Array(w).fill(0)); }
     function rows() { return cells.map(row => row.join('')); }
-    function setRows(list, name) {
+    function setRows(list, name, item = null) {
+        currentItem = item;
         const h = Math.min(MAX_H, list.length), w = Math.min(MAX_W, Math.max(...list.map(r => r.length)));
         width = w; height = h;
         cells = list.slice(0, h).map(r => Array.from({length: w}, (_, x) => r[x] === '1' ? 1 : 0));
@@ -36,6 +39,10 @@
         let found = [...text.matchAll(/['"]([01]+)['"]/g)].map(m => m[1]);
         if (!found.length) found = text.split(/\r?\n/).map(l => l.trim()).filter(l => /^[01]+$/.test(l));
         return found;
+    }
+    function size(entry) {
+        if (entry.item) return 'item';
+        return entry.rows.length ? `${entry.rows[0].length}×${entry.rows.length}` : 'frame only';
     }
     function python(name, list) {
         return `'${name}': (\n${list.map(r => `    '${r}',`).join('\n')}\n),`;
@@ -66,11 +73,11 @@
     grid.addEventListener('pointerdown', e => {
         const at = cellAt(e); if (!at) return;
         grid.setPointerCapture(e.pointerId);
-        paint = cells[at[1]][at[0]] ? 0 : 1; cells[at[1]][at[0]] = paint; changed();
+        paint = cells[at[1]][at[0]] ? 0 : 1; cells[at[1]][at[0]] = paint; currentItem = null; changed();
     });
     grid.addEventListener('pointermove', e => {
         if (paint === null) return; const at = cellAt(e);
-        if (at && cells[at[1]][at[0]] !== paint) { cells[at[1]][at[0]] = paint; changed(); }
+        if (at && cells[at[1]][at[0]] !== paint) { cells[at[1]][at[0]] = paint; currentItem = null; changed(); }
     });
     grid.addEventListener('pointerup', () => { paint = null; });
     grid.addEventListener('pointercancel', () => { paint = null; });
@@ -80,11 +87,11 @@
         // Keep the drawing centred when the size changes.
         const ox = Math.floor((w - width) / 2), oy = Math.floor((h - height) / 2);
         cells = Array.from({length: h}, (_, y) => Array.from({length: w}, (_, x) => cells[y - oy]?.[x - ox] || 0));
-        width = w; height = h; changed();
+        width = w; height = h; currentItem = null; changed();
     }
     $('w').addEventListener('change', resize); $('h').addEventListener('change', resize);
-    $('clear').addEventListener('click', () => { cells = blank(width, height); changed(); });
-    $('invert').addEventListener('click', () => { cells = cells.map(r => r.map(v => 1 - v)); changed(); });
+    $('clear').addEventListener('click', () => { cells = blank(width, height); currentItem = null; changed(); });
+    $('invert').addEventListener('click', () => { cells = cells.map(r => r.map(v => 1 - v)); currentItem = null; changed(); });
     $('code').addEventListener('input', () => {
         const list = parse($('code').value);
         if (list.length) { setRows(list); }
@@ -124,11 +131,12 @@
     function renderLibrary() {
         const query = $('search').value.trim().toLowerCase();
         const groups = {};
-        const add = (group, name, list, source, frameOnly) => {
-            if (query && !`${group} ${name}`.toLowerCase().includes(query)) return;
-            (groups[group] ||= []).push({name, rows: list, source, frameOnly});
+        const add = (group, name, list, source, frameOnly, item) => {
+            if (query && !`${group} ${name} ${item ? item.item + ' ' + item.symbol : ''}`.toLowerCase().includes(query)) return;
+            (groups[group] ||= []).push({name, rows: list, source, frameOnly, item});
         };
         for (const [name, list] of Object.entries(mine)) add('My icons (this browser)', name, list, 'saved here');
+        for (const e of itemCatalog) add(e.group, e.name, e.rows, e.source, e.frame_only, e);
         for (const e of catalog) add(e.group, e.name, e.rows, e.source, !!e.frame_only);
         const root = $('library'); root.replaceChildren();
         for (const [group, items] of Object.entries(groups)) {
@@ -136,11 +144,17 @@
             for (const item of items) {
                 const b = document.createElement('button');
                 // A frame-only symbol ("material") has no dots: load an empty pattern so only the frame shows.
-                b.textContent = item.frameOnly ? `${item.name}  frame only` : `${item.name}  ${item.rows[0].length}×${item.rows.length}`;
-                b.title = item.source;
+                const frameName = item.item && item.item.frame === 'double_rectangle' ? 'double frame' : 'frame';
+                b.textContent = item.item ? `${item.name} · ${item.item.symbol || 'no symbol'}, ${frameName}`
+                    : item.frameOnly ? `${item.name}  frame only` : `${item.name}  ${item.rows[0].length}×${item.rows.length}`;
+                b.title = item.item ? `${item.item.item} · ${item.source}` : item.source;
                 b.addEventListener('click', () => {
-                    setRows(item.frameOnly ? Array(5).fill('0000000') : item.rows, item.name);
-                    status(item.frameOnly ? `${item.name} is the frame alone (no symbol).` : `Loaded ${item.name} from ${item.source}.`);
+                    const list = item.frameOnly ? Array(5).fill('0000000') : item.rows;
+                    setRows(list, item.name, item.item ? item.item.item : null);
+                    if (item.item && $('source').value !== 'editor') $('source').value = 'editor';
+                    if (item.item) status(`${item.name}: drawn as the game does (${item.item.symbol || 'no symbol'}, ${frameName}). Editing a dot turns it into a plain pattern.`);
+                    else status(item.frameOnly ? `${item.name} is the frame alone (no symbol).` : `Loaded ${item.name} from ${item.source}.`);
+                    requestRender();
                 });
                 root.append(b);
             }
@@ -154,7 +168,7 @@
         const list = $('set'); list.replaceChildren();
         set.forEach((item, i) => {
             const li = document.createElement('li'); if (i === index) li.className = 'current';
-            const label = document.createElement('span'); label.textContent = `${item.name} (${item.rows[0].length}×${item.rows.length})`;
+            const label = document.createElement('span'); label.textContent = `${item.name} (${size(item)})`;
             label.addEventListener('click', () => { index = i; changedSet(); });
             const remove = document.createElement('button'); remove.textContent = '✕'; remove.setAttribute('aria-label', `Remove ${item.name}`);
             remove.addEventListener('click', () => { set.splice(i, 1); index = Math.min(index, Math.max(0, set.length - 1)); changedSet(); });
@@ -168,13 +182,18 @@
         changedSet();
     }
     function changedSet() { persist(); renderSet(); requestRender(); }
-    $('add-set').addEventListener('click', () => { set.push({name: $('name').value.trim() || 'icon', rows: rows()}); index = set.length - 1; changedSet(); });
+    $('add-set').addEventListener('click', () => {
+        set.push(currentItem ? {name: $('name').value.trim() || currentItem, rows: [], item: currentItem}
+                             : {name: $('name').value.trim() || 'icon', rows: rows()});
+        index = set.length - 1; changedSet();
+    });
     $('clear-set').addEventListener('click', () => { set = []; index = 0; changedSet(); });
     $('prev').addEventListener('click', () => step(-1));
     $('next').addEventListener('click', () => step(1));
 
     // Responses
     function shown() {
+        if ($('layout').value === 'inventory') return `inventory page ${(frame?.page ?? 0) + 1}`;
         if ($('source').value === 'editor') return $('name').value;
         return $('layout').value === 'grid' ? set.slice(0, 12).map(i => i.name).join(' | ') : set[index]?.name || '';
     }
@@ -197,7 +216,8 @@
     const preview = $('preview'), pctx = preview.getContext('2d');
     let pending = null, sequence = 0;
     function items() {
-        if ($('source').value === 'editor') return [{name: $('name').value, rows: rows()}];
+        if ($('layout').value === 'inventory') return [];
+        if ($('source').value === 'editor') return [currentItem ? {name: $('name').value, item: currentItem} : {name: $('name').value, rows: rows()}];
         return $('layout').value === 'grid' ? set.slice(0, 12) : set.slice(index, index + 1);
     }
     function requestRender() { clearTimeout(pending); pending = setTimeout(renderFrame, 60); }
@@ -205,11 +225,12 @@
         const id = ++sequence;
         try {
             const response = await fetch('/api/icon-lab/render', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({layout: $('layout').value, frame: $('frame').checked, items: items()})});
+                body: JSON.stringify({layout: $('layout').value, frame: $('frame').checked, items: items(),
+                                      page: Math.max(0, (+$('inv-page').value || 1) - 1)})});
             if (!response.ok) throw new Error(`server answered ${response.status}`);
             const next = await response.json();
             if (id !== sequence) return;
-            frame = next; drawPreview();
+            frame = next; drawPreview(); showPages();
             window.dispatchEvent(new CustomEvent('dotdew-state', {detail: frame}));
         } catch (error) { status('Could not render: ' + error.message); }
     }
@@ -221,7 +242,18 @@
             pctx.beginPath(); pctx.arc((x + .5) * cw, (y + .5) * ch, Math.min(cw, ch) * .36, 0, Math.PI * 2); pctx.fill();
         }
     }
-    for (const id of ['source', 'layout', 'frame']) $(id).addEventListener('change', requestRender);
+    // The inventory layout is the game's own page: it ignores the source and the frame choice.
+    function showLayout() {
+        const inventory = $('layout').value === 'inventory';
+        $('inv-page-label').hidden = !inventory;
+        $('source').disabled = $('frame').disabled = inventory;
+    }
+    function showPages() {      // after a render: the page the server drew (it clamps to the last page)
+        if (!frame?.pages) return;
+        $('inv-page').max = frame.pages; $('inv-page').value = frame.page + 1;
+        $('inv-pages').textContent = `of ${frame.pages}`;
+    }
+    for (const id of ['source', 'layout', 'frame', 'inv-page']) $(id).addEventListener('change', () => { showLayout(); requestRender(); });
     $('name').addEventListener('input', () => { $('code').value = python($('name').value, rows()); });
 
     function changed() {
@@ -242,5 +274,7 @@
 
     fetch('/api/icon-lab/patterns').then(r => r.json()).then(list => { catalog = list; renderLibrary(); })
         .catch(error => { $('library').textContent = 'Could not load the catalog: ' + error.message; });
-    renderLibrary(); renderSet(); changed(); requestRender();
+    fetch('/api/icon-lab/items').then(r => r.json()).then(list => { itemCatalog = list; renderLibrary(); })
+        .catch(error => status('Could not load the items: ' + error.message));
+    renderLibrary(); renderSet(); showLayout(); changed(); requestRender();
 })();
