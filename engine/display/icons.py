@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 import math
 
+from engine.items import Category, Frame, ItemDef, style_of
+
 
 @dataclass(frozen=True)
 class IconGrid:
@@ -156,9 +158,30 @@ SYMBOL_ALIASES = {
 }
 
 
+def draw_single(dotpad, obj):
+    """One outline just inside the object box (11x9 pins on the 12x10 icon grid)."""
+    x, y = round(obj['x']), round(obj['y'])
+    rx = max(2, int(obj.get('width', 12)) // 2 - 1)
+    ry = max(2, int(obj.get('height', 10)) // 2 - 1)
+    dotpad.draw_box(x, y, max(2, 2 * rx), max(2, 2 * ry))
+
+
+def draw_double(dotpad, obj):
+    """The single outline plus a second one two pins inside it."""
+    draw_single(dotpad, obj)
+    x, y = round(obj['x']), round(obj['y'])
+    rx = max(2, int(obj.get('width', 12)) // 2 - 1)
+    ry = max(2, int(obj.get('height', 10)) // 2 - 1)
+    dotpad.draw_box(x, y, max(2, 2 * (rx - 2)), max(2, 2 * (ry - 2)))
+
+
+# Frame style -> drawing; engine/items CATEGORY_STYLE picks the style per item category.
+FRAMES = {Frame.SINGLE: draw_single, Frame.DOUBLE: draw_double}
+
+
 @dataclass(frozen=True)
 class IconSpec:
-    frame: str = 'rectangle'
+    frame: Frame = Frame.SINGLE
     symbol: str = 'material'
     pattern: tuple = ()
 
@@ -176,8 +199,6 @@ class IconRenderer:
     # outline with a lowered interior. Old names (bed's "chest", "rowan", "nav_up" ...) are aliases.
     PATTERNS = SymbolTable(SYMBOLS, SYMBOL_ALIASES)
 
-    ALIASES = dict.fromkeys(('stone','copper','iron','diamond'), 'mineral') | dict.fromkeys(('pickaxe','fertilizer','fishing_rod'), 'tool')
-
     def __init__(self, engine):
         self.engine = engine
         self.dotpad = engine.dotpad
@@ -188,48 +209,51 @@ class IconRenderer:
         return self.TYPES | self.engine.registry.icon_patterns.keys()
 
     def category(self, kind):
+        """Symbol name for a non-item kind: a feature's reg.icon_alias, else the kind itself."""
         aliased = self.engine.registry.icon_aliases.get(kind)
-        return aliased if aliased else self.ALIASES.get(kind, kind or 'material')
+        return aliased if aliased else kind or 'material'
+
+    def style(self, ref):
+        """(frame, symbol) for an ItemDef, a Category, an item id or category value; else a symbol name
+        in a single frame. Items come from engine.registry.items, styles from CATEGORY_STYLE."""
+        if isinstance(ref, (ItemDef, Category)):
+            return style_of(ref)
+        item = self.engine.registry.items.get(ref)
+        if item is not None:
+            return style_of(item)
+        if ref in Category:
+            return style_of(Category(ref))
+        return Frame.SINGLE, self.category(ref)
 
     def spec(self, obj):
         kind = obj.get('type')
         symbol = kind
-        frame = 'rectangle'
+        frame = Frame.SINGLE
         pattern = ()
         registry = self.engine.registry
         if kind in registry.icon_patterns:
-            if kind in registry.icon_symbols:
+            styled = registry.icon_styles[kind](obj) if kind in registry.icon_styles else None
+            if styled is not None:
+                frame, symbol = self.style(styled)
+                symbol = symbol or 'material'
+            elif kind in registry.icon_symbols:
                 symbol = registry.icon_symbols[kind](obj)
             if registry.icon_patterns[kind]:
                 pattern = registry.icon_patterns[kind](obj)
         elif kind == 'save_slot': symbol = 'save'
-        if symbol == 'food': frame = 'double_rectangle'
-        # Rowan도 다른 아이콘과 동일하게 1칸 테두리(rectangle) 적용
         return IconSpec(frame, symbol, pattern)
 
-    def frame(self, obj, shape='rectangle'):
-        """Rowan 포함 모든 일반 버튼을 외곽 1줄 테두리(11x9)로 동일하게 렌더링."""
-        if shape == 'ellipse': shape = 'double_rectangle'
-        x, y = round(obj['x']), round(obj['y'])
-        rx = max(2, int(obj.get('width', 12)) // 2 - 1)
-        ry = max(2, int(obj.get('height', 10)) // 2 - 1)
-
-        if shape in ('rectangle', 'quest_rectangle', 'double_rectangle'):
-            insets = (0, 2) if shape == 'double_rectangle' else (0,)
-            for inset in insets:
-                w = max(2, 2 * (rx - inset))
-                h = max(2, 2 * (ry - inset))
-                self.dotpad.draw_box(x, y, w, h)
-            return
-        self.dotpad.draw_box(x, y, 2 * rx, 2 * ry)
+    def frame(self, obj, shape=Frame.SINGLE):
+        """Draw one of the FRAMES styles around the object."""
+        FRAMES[Frame(shape)](self.dotpad, obj)
 
     def pattern(self, x, y, rows):
         self.engine.draw_icon_pattern(x, y, rows)
 
     def catalog(self, obj, kind):
-        symbol = self.category(kind)
-        self.frame(obj, 'double_rectangle' if symbol == 'food' else 'rectangle')
-        if symbol != 'food':
+        frame, symbol = self.style(kind)
+        self.frame(obj, frame)
+        if symbol:
             self.pattern(obj['x'], obj['y'], self.PATTERNS.get(symbol, ()))
 
     def draw(self, obj):
@@ -239,8 +263,6 @@ class IconRenderer:
             return False
         spec = self.spec(obj)
         self.frame(obj, spec.frame)
-        if spec.frame == 'double_rectangle':
-            return True
         rows = spec.pattern or self.PATTERNS.get(spec.symbol, ())
         self.pattern(obj['x'], obj['y'], rows)
         return True

@@ -1,6 +1,8 @@
 """Rowan's later tutorials and one saved request per game day."""
 import random
 
+from engine.items import Category
+
 # One item per submission. Rewards and gifts are granted only by stage transitions.
 QUESTS = [
     ('cooking', 'food:vegetable_fritters',
@@ -21,33 +23,65 @@ QUESTS = [
 ]
 
 
+# Item categories Rowan asks for, in catalog order, with the token prefix each request is saved under
+# (rowan_daily["item"] and the rowan_submit:<token> action keep the old "<kind>:<key>" form).
+QUEST_CATEGORIES = {Category.CROP: 'crop', Category.FISH: 'fish', Category.MINERAL: 'mineral',
+                    Category.PRODUCT: 'animal_product', Category.FOOD: 'food'}
+MINERAL_GRADES = {'stone': 'low', 'copper': 'medium', 'iron': 'high'}  # diamonds are never requested
+
+
 class RowanQuests:
     def __init__(self, village):
         self.v = village
         self.e = village.engine
 
+    def wanted(self, item):
+        """Grade of an item Rowan may request, or None. Only normal obtainable products count."""
+        e = self.e
+        key = item.ref or item.store.path[-1]
+        if item.category == Category.CROP:
+            return 'low'
+        if item.category == Category.FISH:
+            return e.fishing_config()['fish'][key]['grade']
+        if item.category == Category.MINERAL:
+            return MINERAL_GRADES.get(key)
+        if item.category == Category.PRODUCT:
+            products = [cfg['product'] for cfg in e.config['pasture']['animals'].values()]
+            return None if key not in products else 'low' if key == 'egg' else 'medium'
+        if item.category == Category.FOOD:
+            cfg = e.config['recipes'][key]
+            if cfg.get('quest_only') or (cfg.get('seafood') and not cfg.get('fish_grade')):
+                return None
+            return 'high' if cfg.get('seafood') or key == 'fried_egg' else 'medium'
+        return None
+
+    def price(self, item):
+        e = self.e
+        key = item.ref or item.store.path[-1]
+        if item.category == Category.CROP:
+            return e.config['seeds'][key]['crop_price']
+        if item.category == Category.FISH:
+            return e.get_fish_price(key)
+        if item.category == Category.MINERAL:
+            return e.get_mineral_price(key)
+        if item.category == Category.PRODUCT:
+            return next(cfg['price'] for cfg in e.config['pasture']['animals'].values() if cfg['product'] == key)
+        return e.registry.features['cooking'].food_sell_price(key)
+
     def catalog(self):
         """Normal obtainable products, independent of current stock or market bonuses."""
         e = self.e
         result = {}
-        def add(kind, key, label, grade, price, bucket):
-            result[kind+':'+key] = dict(kind=kind, key=key, label=label, grade=grade,
-                                       price=int(price), bucket=bucket)
-        for key, cfg in e.config['seeds'].items():
-            add('crop', key, e.get_seed_label(key), 'low', cfg['crop_price'], e.resources['crops'])
-        for key, cfg in e.fishing_config()['fish'].items():
-            add('fish', key, cfg['label'], cfg['grade'], e.get_fish_price(key), e.resources['fish'])
-        for key, grade in [('stone','low'), ('copper','medium'), ('iron','high')]:
-            add('mineral', key, e.MINERAL_LABELS[key], grade, e.get_mineral_price(key), e.resources)
-        for cfg in e.config['pasture']['animals'].values():
-            key = cfg['product']
-            add('animal_product', key, key.title(), 'low' if key == 'egg' else 'medium', cfg['price'], e.pasture_goods)
-        for key, cfg in e.config['recipes'].items():
-            if cfg.get('quest_only') or (cfg.get('seafood') and not cfg.get('fish_grade')):
-                continue
-            grade = 'high' if cfg.get('seafood') or key == 'fried_egg' else 'medium'
-            price = e.registry.features['cooking'].food_sell_price(key)
-            add('food', key, e.get_recipe_label(key), grade, price, e.resources['foods'])
+        for category, prefix in QUEST_CATEGORIES.items():
+            for item in e.registry.items.by_category(category):
+                grade = self.wanted(item)
+                if grade is None:
+                    continue
+                bucket, key = item.store.location(e)
+                # Crops are asked for by plant name ("Tomato"), not the inventory label ("Tomato crops").
+                label = e.get_seed_label(key) if category == Category.CROP else item.label
+                result[prefix+':'+key] = dict(category=category, item=item, key=key, label=label, grade=grade,
+                                              price=int(self.price(item)), bucket=bucket)
         return result
 
     def refresh_daily(self):
@@ -70,7 +104,7 @@ class RowanQuests:
         token = self.request()
         if token == 'fish:low' and self.e.rowan_stage == 'sardine_requested':
             return [key for key, item in self.catalog().items()
-                    if item['kind'] == 'fish' and item['grade'] == 'low']
+                    if item['category'] == Category.FISH and item['grade'] == 'low']
         return [token] if token else []
 
     def talk(self):
@@ -105,11 +139,11 @@ class RowanQuests:
         for token in self.accepted_items():
             item = catalog.get(token)
             if not item: continue
-            count = item['bucket'].get(item['key'], 0)
+            count = item['item'].store.get(e)
             if count < 1: continue
             result.append(dict(id='rowan_item_'+item['key'], type='ingredient', ingredient_id=item['key'],
-                         recipe_id=item['key'] if item['kind']=='food' else None,
-                         item_kind=item['kind'], x=8+14*len(result),y=6,width=12,height=9,hit_width=12,hit_height=9,
+                         recipe_id=item['key'] if item['category'] == Category.FOOD else None,
+                         item_kind=item['category'], x=8+14*len(result),y=6,width=12,height=9,hit_width=12,hit_height=9,
                          label=item['label'],count=count,required_count=1,selected=False,
                          tts=f"{item['label']}. Stock {count}. Give one to Rowan.",action='rowan_submit:'+token))
         return result
@@ -118,9 +152,9 @@ class RowanQuests:
         e, v = self.e, self.v
         if token not in self.accepted_items(): return e.response(tts='That is not the requested item.')
         item = self.catalog().get(token)
-        if not item or item['bucket'].get(item['key'],0) < 1:
+        if not item or item['item'].store.get(e) < 1:
             return e.response(tts='You do not have the requested item.')
-        item['bucket'][item['key']] -= 1
+        item['item'].store.add(e, -1)
         events = []
         if e.rowan_stage == 'all_done':
             e.rowan_daily['completed'] = True
@@ -141,7 +175,7 @@ class RowanQuests:
                 kind, amount = reward
                 if kind == 'coin':
                     e.add_resource('coin',amount); events = [{'kind':'one_shot','sound':'coin'}]
-                else: e.pasture_goods[kind] = e.pasture_goods.get(kind,0)+amount
+                else: e.registry.items.get(kind).store.add(e, amount)
         return v.show_rowan(text, events=events, include_reaction=False)
 
     def prize(self, grade):
@@ -156,5 +190,5 @@ class RowanQuests:
             e.resources['foods'][key] = e.resources['foods'].get(key,0)+1
             return e.get_recipe_label(key)
         item = random.choice([v for v in self.catalog().values() if v['grade']==outcome])
-        item['bucket'][item['key']] = item['bucket'].get(item['key'],0)+1
+        item['item'].store.add(e, 1)
         return 'one '+item['label']

@@ -9,6 +9,7 @@ import time
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 FLOWER_STAGE_PATTERNS = {
@@ -53,14 +54,20 @@ FLOWER_STAGE_PATTERNS = {
 class Flowers(Feature):
     name = "flowers"
 
+    def register_items(self, reg):
+        """Morning glory seeds are counted in flower_seeds, the other species in flower_seed_stock."""
+        for index, (key, cfg) in enumerate(self.config()["species"].items()):
+            store = Store("flower_seeds") if key == "morning_glory" else Store("flower_seed_stock", key)
+            reg.item(ItemDef(f"seed_{key}", cfg["label"] + " seeds", Category.SEED, store, order=20 + index, ref=key))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("flower_seed_stock", "flower_seeds", "houseplant", "flower_watering", "flower_contact_at")
         reg.page("flower_detail", name="Flower pot", objects=self.page_objects,
                  pointer_move=self.pointer, pointer_drag=self.pointer)
         reg.action("flower:", self.action, before_night_guard=True)
         reg.renderer("flower_pot", self.draw_pot)
         reg.icon("flower_pot", pattern=self.icon_pattern, skip=lambda obj: obj.get('width', 12) > 12, layout_order=3)
-        reg.icon_alias("flower_seed", "seed")
         reg.state("flowers", self.public_state)
         reg.on("reset", self.reset, order=order.Reset.FLOWERS)
         reg.on("end_of_day", self.advance, order=order.EndOfDay.FLOWERS)
@@ -70,9 +77,8 @@ class Flowers(Feature):
         reg.page("flower_seeds", name="Choose flower seeds", objects=self.seed_objects, icon_grid=True)
         reg.contribute("home.scene_objects", self.home_scene_objects, order=order.HomeSceneObjects.FLOWERS)
         reg.contribute("home.scene", self.draw_home_pot, order=order.HomeScene.FLOWERS)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FLOWERS)
         reg.contribute("shop.buy_items", self.shop_buy_items, order=order.ShopBuyItems.FLOWERS)
-        reg.shop_item("flower_seed", self.buy_seed, market_price=False)
+        reg.shop_item("flower_seed", self.buy_seed, market_price=False, category=Category.SEED, tools_counter=True)
         reg.contribute("harvest.bonus", self.harvest_bonus, order=order.HarvestBonus.FLOWERS)
 
     def config(self):
@@ -245,9 +251,6 @@ class Flowers(Feature):
         return self.engine.response(tts='Flower seeds are available from the prize draw.')
 
     def shop_buy_items(self):return []
-
-    def inventory_items(self):
-        return [dict(id='seed_'+key,label=cfg['label']+' seeds',count=self.seed_count(key),kind='seed',seed_id=key,action='') for key,cfg in self.config()['species'].items()]
 
     def icon_pattern(self, obj):
         stage = self.engine.houseplant.get('stage', 'empty')

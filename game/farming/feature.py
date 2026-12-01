@@ -10,6 +10,7 @@ import copy
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 from game.farming.care import CareMinigame
 from game.farming.drawing import FarmDrawing
 from game.farming.market import FarmMarket
@@ -20,7 +21,20 @@ CARE_PAGES = ("water_minigame", "fertilizer_minigame")
 class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
     name = "farming"
 
+    def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
+        seeds = self.engine.config.get("seeds", {})
+        reg.item(ItemDef("fertilizer", "Fertilizer", Category.SUPPLY, Store("resources", "fertilizer"), order=10))
+        for index, (seed_id, seed) in enumerate(seeds.items()):
+            reg.item(ItemDef(f"seed_{seed_id}", f"{seed.get('label', seed_id)} seeds", Category.SEED,
+                             Store("resources", "seeds", seed_id), order=10 + index, ref=seed_id))
+        for index, (seed_id, seed) in enumerate(seeds.items()):
+            reg.item(ItemDef(f"crop_{seed_id}", f"{seed.get('label', seed_id)} crops", Category.CROP,
+                             Store("resources", "crops", seed_id), order=10 + index, ref=seed_id))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("farm_plots", "seed_select_plot_id", "detail_plot_id", "care_mode", "care_targets",
                  "care_dragging", "care_collected_ids", "care_visible_until")
         reg.page("farm", objects=self.farm_objects, scene=self.draw_farm_exits,
@@ -66,12 +80,11 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         reg.state("care", self.care_state)
         reg.spectator("plots", self.spectator_plots)
         reg.spectator("care_targets", self.spectator_care_targets)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FARMING)
         reg.contribute("shop.buy_items", self.shop_buy_rows, order=order.ShopBuyItems.FARMING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.FARMING)
-        reg.shop_item("seed", lambda item_id: self.buy_item("seed", item_id))
-        reg.shop_item("fertilizer", lambda item_id: self.buy_item("fertilizer", item_id))
-        reg.shop_item("crop", sell=self.sell_crop)
+        reg.shop_item("seed", lambda item_id: self.buy_item("seed", item_id), category=Category.SEED)
+        reg.shop_item("fertilizer", lambda item_id: self.buy_item("fertilizer", item_id), category=Category.SUPPLY)
+        reg.shop_item("crop", sell=self.sell_crop, category=Category.CROP)
         reg.on("reset", self.reset, order=order.Reset.FARMING)
         reg.on("end_of_day", self.grow, order=order.EndOfDay.FARMING)
         reg.on("leave_activity", self.clear_care, order=order.LeaveActivity.FARMING)

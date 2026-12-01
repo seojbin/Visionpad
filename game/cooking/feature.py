@@ -15,6 +15,7 @@ import time
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 STATE_FIELDS = ("selected_recipe_id", "selected_ingredients", "cooking_dragging", "cooking_path_samples",
                 "cooking_visible_until", "cooking_progress_index", "cooking_stage_index",
@@ -24,7 +25,16 @@ STATE_FIELDS = ("selected_recipe_id", "selected_ingredients", "cooking_dragging"
 class Cooking(Feature):
     name = "cooking"
 
+    def register_items(self, reg):
+        """Every recipe is a food item; selecting it in the inventory eats it (use_food:<recipe>)."""
+        for recipe_id, recipe in self.engine.config.get("recipes", {}).items():
+            reg.item(ItemDef(f"food_{recipe_id}", recipe.get("label", recipe_id), Category.FOOD,
+                             Store("resources", "foods", recipe_id), action=Action.EAT,
+                             select=f"use_food:{recipe_id}", ref=recipe_id,
+                             hint=lambda e, recipe=recipe: f"Use: {e.recipe_effect_text(recipe)}"))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns(*STATE_FIELDS)
         reg.page("recipe_select", objects=self.recipe_objects, icon_grid=True,
                  detail=lambda: "Recipes. Choose a recipe to cook.")
@@ -39,8 +49,10 @@ class Cooking(Feature):
         reg.action("toggle_ingredient:", lambda arg, obj: self.toggle_ingredient(arg))
         reg.action("start_cooking", lambda arg, obj: self.open_minigame())
         reg.action("use_food:", lambda arg, obj: self.use_food(arg))
-        reg.icon("recipe", symbol=lambda obj: 'food')
-        reg.icon("ingredient", symbol=lambda obj: 'check' if obj.get('selected') else self.engine.icons.category(obj.get('item_kind','crop')))
+        reg.icon("recipe", style=lambda obj: Category.FOOD)
+        # item_kind is a Category value (crop, fish, ...); a selected ingredient shows the check instead.
+        reg.icon("ingredient", style=lambda obj: None if obj.get('selected') else Category(obj.get('item_kind', 'crop')),
+                 symbol=lambda obj: 'check')
         reg.icon("cooking_start", symbol=lambda obj: 'start')
         reg.hover_sfx("recipe", "hover_recipe")
         reg.hover_sfx("ingredient", "hover_ingredient")
@@ -48,9 +60,8 @@ class Cooking(Feature):
         reg.visual_completion("cooking", self.complete_step)
         reg.state("cooking", self.public_state)
         reg.spectator("path", self.spectator_path)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.COOKING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.COOKING)
-        reg.shop_item("food", sell=self.sell_food)
+        reg.shop_item("food", sell=self.sell_food, category=Category.FOOD)
         reg.on("reset", self.reset, order=order.Reset.COOKING)
         reg.on("leave_activity", self.clear, order=order.LeaveActivity.COOKING)
         reg.on("release_drag", self.release)
@@ -117,20 +128,6 @@ class Cooking(Feature):
         return [dict(x=p[0], y=p[1], passed=i < e.cooking_progress_index,
                      visible=i >= e.cooking_progress_index or e.cooking_visible_until.get(i, 0) > now)
                 for i, p in enumerate(e.cooking_path_samples)]
-
-    def inventory_items(self):
-        e = self.engine
-        entries = []
-        for recipe_id, recipe in e.config.get("recipes", {}).items():
-            count = int(e.resources["foods"].get(recipe_id, 0))
-            if count <= 0 and e.inventory_hide_zero_items:
-                continue
-            entries.append({
-                "id": f"food_{recipe_id}", "label": recipe.get("label", recipe_id),
-                "count": count, "kind": "food", "recipe_id": recipe_id, "action": f"use_food:{recipe_id}",
-                "extra_tts": f"Use: {e.recipe_effect_text(recipe)}"
-            })
-        return entries
 
     def food_sell_price(self, recipe_id):
         e = self.engine

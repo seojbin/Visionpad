@@ -2,22 +2,34 @@
 import random
 from .sequence import generate
 from engine.core.registry import Feature
+from engine.items import Action, Category, Frame, ItemDef, Store
 
 LABELS={'special_feed':'Special feed','plant_nutrient':'Plant nutrient','medicine':'Pet medicine','gold_pickaxe':'Gold pickaxe kit','gold_rod':'Gold fishing rod kit','dog_voucher':'Dog adoption voucher','cat_voucher':'Cat adoption voucher'}
 class Roulette(Feature):
     name='roulette'
+    def register_items(self,r):
+        """Prize goods are all counted in roulette_goods; selecting one runs prize:<id>."""
+        usable=('dog_voucher','cat_voucher','gold_pickaxe','gold_rod')
+        for i,k in enumerate(usable):
+            r.item(ItemDef(k,LABELS[k],Category.USABLE,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=i))
+        for i,k in enumerate(('special_feed','plant_nutrient','medicine')):
+            # Drawn with the double frame and no symbol, as these were before categories existed.
+            r.item(ItemDef(k,LABELS[k],Category.SUPPLY,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=30+i,
+                           frame=Frame.DOUBLE,symbol=''))
     def register(self,r):
+        self.register_items(r)
         r.owns('roulette_goods','gold_tools','roulette_last_result','roulette_queue')
         r.on('reset',self.reset)
         r.save_fields(defaults=('roulette_goods','gold_tools','roulette_last_result','roulette_queue'),migrate=self.migrate)
         r.action('prize:',self.use)
         r.shop_item('roulette',self.buy,market_price=False)
-        r.shop_item('pet_medicine',self.buy_medicine)
+        r.shop_item('pet_medicine',self.buy_medicine,category=Category.SUPPLY)
         r.shop_item('pet_voucher',sell=self.sell_voucher,market_price=False)
         r.contribute('shop.buy_items',self.buy_rows)
         r.contribute('shop.sell_items',self.sell_rows)
-        r.contribute('inventory.items',self.inventory)
-        r.icon_alias('pet_voucher','tool');r.icon_alias('roulette','tool');r.icon_alias('pet_medicine','tool')
+        # Not item categories: the draw row has its own pattern, and voucher sell rows keep the tool symbol they
+        # always had in the shop (in the inventory vouchers are USABLE, a double frame).
+        r.icon_alias('pet_voucher','tool');r.icon_alias('roulette','tool')
         r.state('roulette',lambda:dict(last_result=self.engine.roulette_last_result,gold_tools=self.engine.gold_tools))
     @staticmethod
     def migrate(state,fresh):
@@ -58,7 +70,6 @@ class Roulette(Feature):
         # Voucher redemption value is exactly 300, independent of market offers.
         e.roulette_goods[item]-=1;e.add_resource('coin',self.cfg()['voucher_sell_price']);e.render()
         return e.response(tts=f'{LABELS[item]} sold. {self.cfg()["voucher_sell_price"]} gold.',sound_events=[dict(kind='one_shot',sound='coin')])
-    def inventory(self):return [dict(id=k,label=label,count=self.engine.roulette_goods[k],kind='food',action='prize:'+k) for k,label in LABELS.items()]
     def use(self,item,obj):
         e=self.engine
         if item not in LABELS or e.roulette_goods[item]<=0:return e.response(tts='Item unavailable.')

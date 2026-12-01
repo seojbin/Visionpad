@@ -9,6 +9,7 @@ import math
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Category
 
 
 class Shop(Feature):
@@ -36,7 +37,11 @@ class Shop(Feature):
         reg.action("sell:", lambda arg, obj: self.sell(*arg.split(":", 1)))
         reg.icon("shop_npc", layout_order=0)
         reg.icon("shop_choice", symbol=lambda obj: obj.get('choice'))
-        reg.icon("shop_item", pattern=self.item_pattern, symbol=lambda obj: self.engine.icons.category(obj.get('shop_kind')))
+        # A kind registered with a category is drawn in that category's style; other kinds (the draw, animals)
+        # use their icon_alias symbol or their own pattern.
+        reg.icon("shop_item", pattern=self.item_pattern,
+                 style=lambda obj: self.engine.registry.shop_categories.get(obj.get('shop_kind')),
+                 symbol=lambda obj: self.engine.icons.category(obj.get('shop_kind')))
         reg.object_tts("shop_item", self.item_tts)
         reg.object_tts("shop_hitbox", lambda obj: str(obj.get("label") or "Object").strip())
         reg.hover_sfx("shop_npc", "hover_shop")
@@ -242,9 +247,13 @@ class Shop(Feature):
         e.render()
         return e.response(tts=text, sfx="open_page")
 
+    def on_tools_counter(self, kind):
+        """TOOL kinds, and kinds registered with tools_counter=True (animals, flower seeds)."""
+        registry = self.engine.registry
+        return registry.shop_categories.get(kind) == Category.TOOL or kind in registry.shop_tool_counter
+
     def purchase_rows(self, tools):
-        kinds={'pickaxe','fishing_rod','animal','flower_seed'}
-        rows=[row for row in self.engine.registry.collect('shop.buy_items') if (row[0] in kinds)==tools]
+        rows=[row for row in self.engine.registry.collect('shop.buy_items') if self.on_tools_counter(row[0])==tools]
         return sorted(rows,key=lambda row:row[0]!='roulette')
 
     def build_objects(self, entries, mode):

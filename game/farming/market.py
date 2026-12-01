@@ -2,15 +2,6 @@
 
 
 class FarmMarket:
-    def inventory_items(self):
-        e = self.engine
-        entries = []
-        for seed_id, seed_config in e.config.get("seeds", {}).items():
-            entries.append({"id": f"seed_{seed_id}", "label": f"{seed_config.get('label', seed_id)} seeds", "count": int(e.resources["seeds"].get(seed_id, 0)), "kind": "seed", "seed_id": seed_id, "action": ""})
-        for seed_id, seed_config in e.config.get("seeds", {}).items():
-            entries.append({"id": f"crop_{seed_id}", "label": f"{seed_config.get('label', seed_id)} crops", "count": int(e.resources["crops"].get(seed_id, 0)), "kind": "crop", "seed_id": seed_id, "action": ""})
-        return entries
-
     def fertilizer_price(self):
         e = self.engine
         cfg = e.config.get("fertilizer", {})

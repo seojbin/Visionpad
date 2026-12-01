@@ -10,12 +10,21 @@ import random
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 class Mining(Feature):
     name = "mining"
 
+    def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
+        for item_id, label in (("stone", "Stone"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")):
+            reg.item(ItemDef(item_id, label, Category.MINERAL, Store("resources", item_id)))
+        reg.item(ItemDef("pickaxe", "Pickaxe", Category.TOOL, Store("resources", "pickaxe"), order=10))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("mine_rocks", "_pickaxe_hits")
         reg.page("mine", objects=self.page_objects, single_press=True, guidance=self.guidance,
                  arrival=self.arrival, detail=self.detail)
@@ -24,10 +33,10 @@ class Mining(Feature):
         reg.hit_test("mine_rock", self.rock_contains)
         reg.spectator("rocks", lambda objects: [{k: r[k] for k in ('id', 'left', 'top', 'width', 'height', 'hits')}
                                                 for r in self.engine.mine_rocks])
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.MINING)
         reg.shop_item("pickaxe", lambda item_id: self.buy_item("pickaxe", item_id),
-                      owned_text=lambda count: "Pickaxe owned. Limit one." if count else None)
-        reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral)
+                      owned_text=lambda count: "Pickaxe owned. Limit one." if count else None, category=Category.TOOL)
+        reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral,
+                      category=Category.MINERAL)
         reg.contribute("shop.buy_items", self.shop_buy_rows, order=order.ShopBuyItems.MINING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.MINING)
         reg.on("reset", self.reset, order=order.Reset.MINING)
@@ -50,11 +59,6 @@ class Mining(Feature):
         targets = [{"id": obj["id"], "x": obj["x"], "y": obj["y"]}
                    for obj in self.page_objects() if obj["type"] == "mine_rock"]
         return "mine", targets, 0, len(targets)
-
-    def inventory_items(self):
-        e = self.engine
-        return [{"id": item_id, "label": label, "count": e.resources[item_id], "kind": item_id, "action": ""}
-                for item_id, label in [("pickaxe", "Pickaxe"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")]]
 
     def pickaxe_price(self):
         e = self.engine

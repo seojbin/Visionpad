@@ -14,8 +14,9 @@ The three visible states are Indifferent, Recognizes you and Seems happy. The in
 | Object types | `animal_icon`, `animal_care`, `animal_hitbox`, `egg_target`; `pasture_exit` (the arrow on the east fence, to the farm). The woolly sheep's scene and detail objects carry `filled_by_design` (its filled drawing is intentional); the chicken and shorn sheep use `fur_rows` (the chicken after `close_gaps`) |
 | Owned engine attributes | `pasture_animals`, `pasture_goods`, `pasture_selected`, `pasture_sheared`, `pasture_move_at`, `pasture_stroke`, `pasture_morning_id` |
 | Shared attributes written/read | Page through `set_page`; gold through resource methods; pointer position; day, pause, sleep and night state |
+| Items | `animal_feed` (SUPPLY), `egg`, `wool` (PRODUCT), all in `pasture_goods`; registered with `reg.item` (`engine/items`) |
 | Events | reset, end_of_day, start_of_day, before_state, before_navigation, leave_activity, release_drag |
-| Slots | inventory.items, shop.buy_items, shop.sell_items |
+| Slots | shop.buy_items, shop.sell_items |
 | State keys | pasture: public animal status, positions, collection state, audio timing; no numeric affection |
 | Saves | Animals, production timers, queued feed bonus, goods, pet/feed dates and partial shearing persist. Pointer strokes and animation clocks reset. Old saves receive animals at their current day. |
 | Engine API provided/used | Provided: none. Used: back_arrow, set_page, clear_hover, render, response, resource, add_resource, market_price, point_to_segment_distance, draw_icon_pattern |

@@ -5,6 +5,7 @@ import random
 import math
 import time
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 # 1. UI 아이콘용 패턴 (프레임 안에 쏙 들어가도록 원래의 작은 사이즈 유지)
 ICON_PATTERNS = {
@@ -125,7 +126,15 @@ DETAIL_PATTERNS = {
 class Pasture(Feature):
     name = 'pasture'
 
+    def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
+        reg.item(ItemDef('animal_feed', 'Animal Feed', Category.SUPPLY, Store('pasture_goods', 'animal_feed'), order=20))
+        for index, key in enumerate(('egg', 'wool')):
+            reg.item(ItemDef(key, key.title(), Category.PRODUCT, Store('pasture_goods', key), order=20 + index))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns('pasture_animals', 'pasture_goods', 'pasture_selected', 'pasture_sheared',
                  'pasture_move_at', 'pasture_stroke', 'pasture_morning_id')
         reg.on('reset',self.reset)
@@ -161,15 +170,12 @@ class Pasture(Feature):
         reg.object_tts('animal_hitbox', lambda o:o['short'])
         reg.object_tts('pasture_exit', lambda o:o['tts'])
         reg.state('pasture', self.public)
-        reg.contribute('inventory.items', self.inventory)
         reg.contribute('shop.buy_items', self.buy_rows)
         reg.contribute('shop.sell_items', self.sell_rows)
-        reg.icon_alias('animal_feed', 'tool')
-        reg.icon_alias('animal_product', 'material')
         reg.icon_alias('animal', 'tool')
-        reg.shop_item('animal', self.buy_animal)
-        reg.shop_item('animal_feed', self.buy_feed)
-        reg.shop_item('animal_product', lambda _:None, sell=self.sell_product)
+        reg.shop_item('animal', self.buy_animal, tools_counter=True)
+        reg.shop_item('animal_feed', self.buy_feed, category=Category.SUPPLY)
+        reg.shop_item('animal_product', lambda _:None, sell=self.sell_product, category=Category.PRODUCT)
 
     @staticmethod
     def migrate(state, fresh):
@@ -499,8 +505,6 @@ class Pasture(Feature):
         e=self.engine;erased=set(e.pasture_sheared)
         for x,y in self.wool_dots():
             if y*e.dotpad.width+x not in erased:e.dotpad.set_dot(x,y)
-    def inventory(self):
-        return [dict(id=k,label=k.replace('_',' ').title(),kind='tool' if k=='animal_feed' else 'material',count=v,action='') for k,v in self.engine.pasture_goods.items()]
     def buy_rows(self):
         return [('animal_feed','animal_feed','Animal feed',self.engine.pasture_goods['animal_feed'],self.cfg()['feed_price'])] + [
             ('animal',k,k.title(),int(self.engine.pasture_animals[k]['owned']),cfg['buy_price']) for k,cfg in self.cfg()['animals'].items()]

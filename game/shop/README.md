@@ -21,7 +21,7 @@ The shop counter (sell, buy, calendar), paged buy and sell lists, weekly market 
 
 ## Purchase categories
 
-The counter order is Sell → General goods → Tools → Calendar. `shop_buy` lists general goods, including chicken and sheep feed. `shop_tools` lists pickaxes, fishing rods, chickens, sheep and flower seeds. Both purchase pages keep the tactile buy panel and item category frames; both return to the shop choice screen. Prices and ownership counts use the same shared shop renderer. The demo speech preparation flow now buys tools from `shop_mode:tools`.
+The counter order is Sell → General goods → Tools → Calendar. `shop_buy` lists general goods, including chicken and sheep feed. `shop_tools` lists pickaxes, fishing rods, chickens, sheep and flower seeds: kinds whose `reg.shop_item(category=)` is `Category.TOOL`, plus kinds registered with `tools_counter=True` (animals, flower seeds). Item rows are drawn in their category's style (`engine/items` `CATEGORY_STYLE`); the prize draw and animals keep their own patterns. Both purchase pages keep the tactile buy panel and item category frames; both return to the shop choice screen. Prices and ownership counts use the same shared shop renderer. The demo speech preparation flow now buys tools from `shop_mode:tools`.
 
 The lower shop graphic has three separate counter hit regions: Sell, General goods and Tools. Each hover label and click destination matches the corresponding upper choice. Animal cards use the registered pasture animal icon.
 
