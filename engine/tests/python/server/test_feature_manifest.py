@@ -1,4 +1,5 @@
-"""The game page gets each feature's sounds from the registry (reg.sound; engine/server/features.py)."""
+"""The game page gets each feature's sounds (reg.sound) and client scripts (game/<name>/client.js) from the
+server (engine/server/features.py) instead of hand-written tables."""
 import json
 import re
 import tempfile
@@ -7,7 +8,7 @@ import unittest
 from engine.config import load_config
 from engine.core.engine import GameEngine
 from engine.paths import GAME_DIR
-from engine.server.features import SOUNDS_PLACEHOLDER, game_html, sound_urls
+from engine.server.features import SCRIPTS_PLACEHOLDER, SOUNDS_PLACEHOLDER, client_scripts, game_html, sound_urls
 
 # The table engine/web/core/game-audio.js hard-coded before features registered their sounds.
 OLD_TABLE = {
@@ -26,6 +27,14 @@ OLD_TABLE = {
     **{name: f'/static/features/pets/audio/{name}.mp3' for name in ('dog_main', 'dog_routine', 'cat_main', 'cat_routine')},
     'roulette': '/static/features/roulette/audio/roulette.mp3',
 }
+
+# Every script the page loaded, in order, when game.html listed the feature scripts by hand.
+OLD_SCRIPTS = [
+    "/static/core/game-audio.js", "/static/core/game-speech.js", "/static/core/game-keys.js", "/static/core/pages.js",
+    *[f"/static/features/{name}/client.js" for name in ("farming", "harvest", "cooking", "inventory", "fishing", "mining",
+                                                        "home", "village", "shop", "npc", "flowers", "guide")],
+    "/static/core/game.js", "/static/core/pad/hardware.mjs", "/static/spectator/display.js",
+]
 
 
 class FeatureSoundTests(unittest.TestCase):
@@ -51,6 +60,30 @@ class FeatureSoundTests(unittest.TestCase):
         self.assertEqual(json.loads(match.group(1)), OLD_TABLE)
         self.assertLess(match.start(), page.index('src="/static/core/game-audio.js'))
         self.assertNotIn("FEATURE_SOUND_URLS = {'", (GAME_DIR.parent / "engine/web/core/game-audio.js").read_text(encoding="utf-8"))
+
+
+class ClientScriptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as tmp:
+            cls.page = game_html(GameEngine(load_config("game"), save_dir=tmp).registry)
+
+    def test_same_scripts_in_the_same_order_as_before(self):
+        sources = [src.split("?")[0] for src in re.findall(r'<script[^>]*\ssrc="([^"]+)"', self.page)]
+        self.assertEqual(sources, OLD_SCRIPTS)
+        self.assertNotIn(SCRIPTS_PLACEHOLDER, self.page)
+
+    def test_every_client_js_of_an_enabled_feature_is_loaded_once(self):
+        import game
+        expected = {f"/static/features/{name}/client.js" for name in game.ENABLED
+                    if (GAME_DIR / name / "client.js").is_file()}
+        urls = [url.split("?")[0] for url in client_scripts()]
+        self.assertEqual(sorted(urls), sorted(expected))
+        self.assertEqual(len(urls), len(set(urls)))
+
+    def test_version_changes_with_the_file_content(self):
+        for url in client_scripts():
+            self.assertRegex(url, r"\?v=[0-9a-f]{10}$")
 
 
 if __name__ == "__main__":
