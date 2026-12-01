@@ -196,6 +196,9 @@ def scenarios():
         ("pets", page("pets", _owned_animals)),
         ("pet detail", pet_detail),
         ("pasture", page("pasture", _owned_animals)),
+        # Grown wool and eggs ready: the woolly sheep is drawn filled on purpose (filled_by_design).
+        ("pasture (wool and eggs ready)", page("pasture", lambda e: (_owned_animals(e), *(
+            e.pasture_animals[kind].update(ready=True) for kind in ("chicken", "sheep"))))),
         ("animal detail", animal_detail),
         *[(f"flower pot ({stage})", flower(stage, "flower_detail")) for stage in ("sprout", "stem", "flower", "withered")],
         ("home with a flower", flower("flower", "home")),
@@ -260,18 +263,89 @@ def icon_symbols(e, objects):
     return found
 
 
+def page_problems(matrix, objects, icon_types, allow_solid, trace=None, symbols=(), shape_types=ISOLATED_TYPES):
+    """The rules check() applies to one rendered page; the icon lab (engine/server/routes/icon_lab.py)
+    calls it on its composed output so both report the same problems.
+
+    Selectable shapes (`shape_types`) must stand alone and not be drawn filled; framed icons
+    (`icon_types`) must stand alone (their frame is inside their box, so fill ratio does not apply).
+    Objects marked filled_by_design and pages with `allow_solid` may have solid areas."""
+    problems = tactile.audit(matrix, objects, shape_types | icon_types, allow_solid=allow_solid, fill_types=shape_types)
+    if trace is not None:
+        problems.extend(trace.contacts(matrix))
+    if len(symbols) > tactile.MAX_SYMBOLS_PER_PAGE:
+        problems.append(f"{len(symbols)} different icon symbols on one page (at most {tactile.MAX_SYMBOLS_PER_PAGE})")
+    return problems
+
+
 def check(e):
     with tactile.SymbolTrace(e) as trace:
         e.render()
     objects = e.get_objects()
-    allow_solid = e.current_page in SOLID_PAGES
-    problems = tactile.audit(e.dotpad.to_list(), objects, ISOLATED_TYPES | ICON_TYPES(e),
-                             allow_solid=allow_solid, fill_types=ISOLATED_TYPES)
-    problems.extend(trace.contacts(e.dotpad.to_list()))
-    symbols = icon_symbols(e, objects)
-    if len(symbols) > tactile.MAX_SYMBOLS_PER_PAGE:
-        problems.append(f"{len(symbols)} different icon symbols on one page (at most {tactile.MAX_SYMBOLS_PER_PAGE})")
-    return problems
+    return page_problems(e.dotpad.to_list(), objects, ICON_TYPES(e), e.current_page in SOLID_PAGES,
+                         trace=trace, symbols=icon_symbols(e, objects))
+
+
+def rendered_pages():
+    """(scenario name, page id, pins, objects) for every scenario, each in a fresh engine (temporary saves)."""
+    pages = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, setup in all_scenarios():
+            e = GameEngine(load_config("game"), save_dir=tmp)
+            try:
+                setup(e)
+            except PageMissing:
+                continue
+            e.render()
+            pages.append((name, e.current_page, e.dotpad.to_list(), e.get_objects()))
+    return pages
+
+
+def _found_at(matrix, rows):
+    """Top-left corners where `rows` is drawn exactly, with a lowered pin all around it (a drawing of its
+    own, not a piece of a larger raised area)."""
+    height, width = len(matrix), len(matrix[0]) if matrix else 0
+    h, w = len(rows), max(map(len, rows), default=0)
+    grid = [r.ljust(w, "0") for r in rows]
+    if not h or "1" not in "".join(grid):
+        return []
+
+    def raised(x, y):
+        return 0 <= x < width and 0 <= y < height and matrix[y][x]
+
+    found = []
+    for top in range(-1, height - h + 2):
+        for left in range(-1, width - w + 2):
+            if any(raised(left + x, top + y) != (grid[y][x] == "1") for y in range(h) for x in range(w)):
+                continue
+            ring = [(x, top - 1) for x in range(left - 1, left + w + 1)] + [(x, top + h) for x in range(left - 1, left + w + 1)] \
+                + [(left - 1, y) for y in range(top, top + h)] + [(left + w, y) for y in range(top, top + h)]
+            if not any(raised(x, y) for x, y in ring):
+                found.append((left, top))
+    return found
+
+
+def filled_exemption(rows, pages):
+    """Where the game draws `rows` (either facing) and whether check() lets it be filled there.
+
+    Returns [(scenario, reason)] with reason "<page> allows solid areas" (SOLID_PAGES), "<id> is
+    filled_by_design" (the drawing lies in that object's box), or None when the rules apply in full."""
+    found = []
+    for variant in {tuple(rows), tuple(r[::-1] for r in rows)}:
+        h, w = len(variant), max(map(len, variant), default=0)
+        for name, page, matrix, objects in pages:
+            for left, top in _found_at(matrix, variant):
+                reason = None
+                if page in SOLID_PAGES:
+                    reason = f"{page} allows solid areas"
+                for obj in objects:
+                    if reason or not obj.get("filled_by_design") or obj.get("x") is None:
+                        continue
+                    l, t, r, b = tactile.object_box(obj)
+                    if l - 1 <= left and t - 1 <= top and left + w - 1 <= r + 1 and top + h - 1 <= b + 1:
+                        reason = f"{obj.get('id')} is filled_by_design"
+                found.append((name, reason))
+    return found
 
 
 def ICON_TYPES(e):

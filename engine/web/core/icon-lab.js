@@ -191,7 +191,7 @@
     function changedSet() { persist(); renderSet(); requestRender(); }
     $('add-set').addEventListener('click', () => {
         set.push(currentItem ? {name: $('name').value.trim() || currentItem, rows: [], item: currentItem}
-                             : {name: $('name').value.trim() || 'icon', rows: rows()});
+                             : {name: $('name').value.trim() || 'icon', rows: rows(), entry: entry()});
         index = set.length - 1; changedSet();
     });
     $('clear-set').addEventListener('click', () => { set = []; index = 0; changedSet(); });
@@ -222,9 +222,12 @@
     // Pad output
     const preview = $('preview'), pctx = preview.getContext('2d');
     let pending = null, sequence = 0, sendNext = false;
+    // An unedited library drawing names its catalog entry, so the server applies the audit's exemption for
+    // where the game draws it (e.g. the woolly sheep, filled_by_design); edited or free patterns get none.
+    function entry() { return loaded ? [loaded.group, loaded.name] : null; }
     function items() {
         if ($('layout').value === 'inventory') return [];
-        if ($('source').value === 'editor') return [currentItem ? {name: $('name').value, item: currentItem} : {name: $('name').value, rows: rows()}];
+        if ($('source').value === 'editor') return [currentItem ? {name: $('name').value, item: currentItem} : {name: $('name').value, rows: rows(), entry: entry()}];
         return $('layout').value === 'grid' ? set.slice(0, 12) : set.slice(index, index + 1);
     }
     function requestRender() { clearTimeout(pending); pending = setTimeout(renderFrame, 60); }
@@ -249,7 +252,8 @@
             ? `${problems.length} rule problem${problems.length > 1 ? 's' : ''} (engine/display/tactile.py):`
             : 'No rule problems: gaps, solid blocks, fill ratio and symbols per page are fine.';
         $('rules-summary').className = problems.length ? 'hint' : 'hint ok';
-        $('rules-list').replaceChildren(...problems.map(text => Object.assign(document.createElement('li'), {textContent: text})));
+        $('rules-list').replaceChildren(...problems.map(text => Object.assign(document.createElement('li'), {textContent: text})),
+            ...(frame.exemptions || []).map(text => Object.assign(document.createElement('li'), {textContent: text, className: 'exempt'})));
     }
     function drawPreview() {
         const cw = preview.width / frame.width, ch = preview.height / frame.height;

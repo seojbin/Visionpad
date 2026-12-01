@@ -26,6 +26,7 @@ from engine.display import tactile
 from engine.display.dotpad import DotPad
 from engine.display.icons import FRAMES, IconGrid, IconRenderer
 from engine.items import Category, Frame, style_of
+from engine.tools import tactile_audit
 from engine.paths import WEB_DIR
 
 
@@ -158,10 +159,12 @@ def reload_game_code():
 
     The game the server is running keeps the code it started with; restart the server to play edited
     code. A module that fails to import raises here and the lab answers with the error."""
-    global _lab
+    global _lab, _game_pages
     if _lab is not None:
         _lab[1].cleanup()
         _lab = None
+    _game_pages = None
+    _exemptions.clear()
     for name in [name for name in sys.modules if name.startswith(game.__name__ + ".")]:
         module = sys.modules.pop(name)
         # A .pyc is trusted when the source's size and whole-second mtime match, so an edit saved within
@@ -199,6 +202,9 @@ class Item(BaseModel):
     name: str = ""
     rows: list[str] = Field(default_factory=list)
     item: str = ""          # a registered item id: drawn with its own frame and symbol, rows are ignored
+    # The catalog entry (group, name) the rows were loaded from, while unedited: the drawing then gets the
+    # audit's exemptions for where the game draws it (game_exemption()); free-editor patterns get none.
+    entry: tuple[str, str] | None = None
 
     @field_validator("rows")
     @classmethod
@@ -248,24 +254,39 @@ class LabHost:
     draw_triangle = draw_filled_square = draw_solid_pattern
 
 
+# Rule-check object types: a framed drawing is checked like the game's framed icons (tactile_audit
+# ICON_TYPES), a drawing without a frame like a selectable scene shape (tactile_audit ISOLATED_TYPES).
 LAB_ICON = "lab_icon"
+LAB_SHAPE = "lab_shape"
+
+_game_pages = None      # tactile_audit.rendered_pages(), rebuilt after a reload
+_exemptions = {}        # catalog (group, name) -> list of reasons, or None when the rules apply in full
 
 
-def rule_problems(matrix, objects, trace, symbols):
-    """The tactile design rules (engine/display/tactile.py) on composed icons: symbols touching a frame
-    or another symbol (SymbolTrace), filled areas, icons running into each other or drawn filled
-    (fill ratio), and more different symbols on the page than tactile.MAX_SYMBOLS_PER_PAGE."""
-    problems = tactile.audit(matrix, objects, isolated_types={LAB_ICON})
-    problems.extend(trace.contacts(matrix))
-    if len(symbols) > tactile.MAX_SYMBOLS_PER_PAGE:
-        problems.append(f"{len(symbols)} different icon symbols on one page (at most {tactile.MAX_SYMBOLS_PER_PAGE})")
-    return problems
+def game_exemption(entry, rows):
+    """Reasons tactile_audit lets this catalog drawing be filled, or None.
+
+    The drawing gets an exemption only when the game draws exactly these dots on at least one audit
+    page and the audit exempts it on every page where it appears (filled_by_design object or a
+    SOLID_PAGES page). A drawing the audit never sees, or sees without an exemption, gets none."""
+    global _game_pages
+    if entry not in _exemptions:
+        known = {(e["group"], e["name"]): e["rows"] for e in catalog()}.get(entry)
+        reasons = None
+        if known:
+            if _game_pages is None:
+                _game_pages = tactile_audit.rendered_pages()
+            found = tactile_audit.filled_exemption(known, _game_pages)
+            if found and all(reason for _, reason in found):
+                reasons = sorted({f"{reason} ({scenario})" for scenario, reason in found})
+        _exemptions[entry] = (known, reasons)
+    known, reasons = _exemptions[entry]
+    return reasons if known is not None and list(known) == list(rows) else None
 
 
 def inventory_page(page):
     """The real inventory page (game/inventory page code) with every registered item stocked, checked
     with the same rules engine/tools/tactile_audit.py applies to every game page."""
-    from engine.tools import tactile_audit
     engine = lab_engine()
     engine.set_page("inventory")
     engine.inventory_page = page
@@ -319,10 +340,23 @@ def compose(req):
                 symbols.add(tuple(rows))
             host.draw_icon_pattern(obj["x"], obj["y"], rows)
     matrix = pad.to_list()
-    checked = [{**obj, "type": LAB_ICON, "id": item.name or f"icon {i + 1}"}
-               for i, (obj, item) in enumerate(zip(objects, req.items))]
+    checked, exempt = [], []
+    for i, (obj, item) in enumerate(zip(objects, req.items)):
+        name = item.name or f"icon {i + 1}"
+        framed = bool(item.item) or req.frame != NO_FRAME
+        rows = () if item.item else item.rows
+        # Unframed: the drawing's own box, as a scene shape's object box is its drawing.
+        box = obj if framed else {"x": obj["x"], "y": obj["y"], "width": max(1, max(map(len, rows), default=1)),
+                                  "height": max(1, len(rows))}
+        reasons = game_exemption(tuple(item.entry), item.rows) if item.entry and not item.item else None
+        if reasons:
+            exempt.append(f"{name}: may be filled, as in the game: {'; '.join(reasons)}")
+        checked.append({**box, "type": LAB_ICON if framed else LAB_SHAPE, "id": name,
+                        "filled_by_design": bool(reasons)})
     return {
-        "problems": rule_problems(matrix, checked, trace, symbols),
+        "problems": tactile_audit.page_problems(matrix, checked, icon_types={LAB_ICON}, allow_solid=False,
+                                                trace=trace, symbols=symbols, shape_types={LAB_SHAPE}),
+        "exemptions": exempt,
         "dots": matrix, "width": WIDTH, "height": HEIGHT,
         "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
         "slots": [{"x": o["x"], "y": o["y"], "name": item.name} for o, item in zip(objects, req.items)],

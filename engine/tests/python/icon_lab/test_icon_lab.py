@@ -111,7 +111,11 @@ class RenderTests(unittest.TestCase):
         problems = "\n".join(result["problems"])
         self.assertIn("filled area", problems)
         self.assertIn("touches a line or frame", problems)
-        self.assertIn("block: ", problems)      # fill ratio / isolation name the icon
+        # Without a frame it is checked like a scene shape: its own box, fill ratio included.
+        result = icon_lab.compose(icon_lab.RenderRequest(frame="none", items=[{"name": "block", "rows": ["1" * 10] * 8}]))
+        problems = "\n".join(result["problems"])
+        self.assertIn("filled area", problems)
+        self.assertIn("block: 100% of its interior is raised", problems)
 
     def test_single_frame_grows_with_a_large_drawing_and_keeps_a_gap(self):
         from game.pets import shapes
@@ -133,6 +137,51 @@ class RenderTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             icon_lab.RenderRequest(items=[{"rows": ["1"]}] * 13)
 
+
+
+class AuditAgreementTests(unittest.TestCase):
+    """The lab's rule check is tactile_audit's: same settings, same exemptions (tactile_audit.page_problems,
+    filled_exemption), and a drawing gets an exemption only where the game draws it with one."""
+    def setUp(self):
+        self.rows = {(e["group"], e["name"]): e["rows"] for e in icon_lab.catalog()}
+
+    def check(self, group, name, frame="none", entry=True, rows=None):
+        rows = rows or self.rows[(group, name)]
+        return icon_lab.compose(icon_lab.RenderRequest(frame=frame, items=[
+            {"name": name, "rows": rows, "entry": (group, name) if entry else None}]))
+
+    def test_refactored_check_still_passes_every_game_page(self):
+        from engine.tools import tactile_audit
+        self.assertEqual(tactile_audit.run(out=lambda line: None), 0)
+
+    def test_woolly_sheep_is_exempt_as_in_the_game_and_not_as_a_plain_pattern(self):
+        for group in ("pasture · SCENE_PATTERNS", "pasture · DETAIL_PATTERNS"):
+            for frame in ("none", "rectangle"):
+                with self.subTest(group=group, frame=frame):
+                    result = self.check(group, "sheep", frame)
+                    self.assertEqual(result["problems"], [])
+                    self.assertIn("is filled_by_design", result["exemptions"][0])
+            with self.subTest(group=group, plain=True):
+                plain = self.check(group, "sheep", entry=False)
+                self.assertIn("filled area", "\n".join(plain["problems"]))
+                self.assertEqual(plain["exemptions"], [])
+
+    def test_an_edited_catalog_drawing_loses_its_exemption(self):
+        rows = list(self.rows[("pasture · SCENE_PATTERNS", "sheep")])
+        rows[0] = ("1" if rows[0][0] == "0" else "0") + rows[0][1:]
+        result = self.check("pasture · SCENE_PATTERNS", "sheep", rows=rows)
+        self.assertEqual(result["exemptions"], [])
+        self.assertIn("filled area", "\n".join(result["problems"]))
+
+    def test_framed_icons_are_not_fill_checked_as_in_the_audit(self):
+        # tactile_audit checks framed icons for isolation only (fill_types=ISOLATED_TYPES).
+        for group, name in (("flowers · FLOWER_STAGE_PATTERNS", "flower"), ("pasture · ICON_PATTERNS", "sheep")):
+            with self.subTest(name=name):
+                self.assertEqual(self.check(group, name, frame="rectangle", entry=False)["problems"], [])
+
+    def test_a_bad_pattern_still_fails_with_a_catalog_name(self):
+        result = self.check("pasture · SCENE_PATTERNS", "sheep", rows=["1" * 9] * 7)
+        self.assertIn("filled area", "\n".join(result["problems"]))
 
 
 class ReloadTests(unittest.TestCase):
