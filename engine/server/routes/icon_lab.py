@@ -3,10 +3,13 @@
 GET /icon-lab serves the page; it never touches the running game's state. Items and inventory pages
 are drawn by a separate scratch engine in a temporary save folder (lab_engine()).
 """
+import importlib
 import inspect
 import pkgutil
 import re
+import sys
 import tempfile
+from pathlib import Path
 from importlib import import_module
 from types import SimpleNamespace
 from typing import Literal
@@ -147,6 +150,29 @@ def lab_engine():
         engine.set_page("inventory")
         _lab = (engine, folder)
     return _lab[0]
+
+
+def reload_game_code():
+    """Re-import the game/ package and its feature modules and rebuild the scratch engine, so edited
+    patterns, drawings and item definitions show without restarting the server.
+
+    The game the server is running keeps the code it started with; restart the server to play edited
+    code. A module that fails to import raises here and the lab answers with the error."""
+    global _lab
+    if _lab is not None:
+        _lab[1].cleanup()
+        _lab = None
+    for name in [name for name in sys.modules if name.startswith(game.__name__ + ".")]:
+        module = sys.modules.pop(name)
+        # A .pyc is trusted when the source's size and whole-second mtime match, so an edit saved within
+        # the same second at the same length would load the old code; drop the cached bytecode.
+        cached = getattr(module, "__cached__", None)
+        if cached:
+            Path(cached).unlink(missing_ok=True)
+    importlib.reload(game)              # in place: load_features() (engine/core/engine.py) sees the new ENABLED
+    entries = catalog()                 # imports every feature module again
+    items = item_catalog()              # a new scratch engine registers the items again
+    return {"patterns": len(entries), "items": len(items)}
 
 
 def item_symbol(item):
@@ -321,6 +347,14 @@ async def icon_lab_frames():
 @router.get("/api/icon-lab/items")
 async def icon_lab_items():
     return item_catalog()
+
+
+@router.post("/api/icon-lab/reload")
+async def icon_lab_reload():
+    try:
+        return reload_game_code()
+    except Exception as error:      # a syntax or import error in the edited code: show it in the lab
+        raise HTTPException(400, f"{type(error).__name__}: {error}") from error
 
 
 @router.post("/api/icon-lab/render")

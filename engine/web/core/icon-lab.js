@@ -19,6 +19,7 @@
     let catalog = [];
     let itemCatalog = [];                        // registered items: {group, name, item, frame, symbol, rows}
     let currentItem = null;                      // item id while the editor shows an unedited item
+    let loaded = null;                           // {group, name} of an unedited library pattern
     let width = 7, height = 5;
     let cells = blank(width, height);
     let frame = null;
@@ -26,8 +27,8 @@
 
     function blank(w, h) { return Array.from({length: h}, () => Array(w).fill(0)); }
     function rows() { return cells.map(row => row.join('')); }
-    function setRows(list, name, item = null) {
-        currentItem = item;
+    function setRows(list, name, item = null, from = null) {
+        currentItem = item; loaded = from;
         const h = Math.min(MAX_H, list.length), w = Math.min(MAX_W, Math.max(...list.map(r => r.length)));
         width = w; height = h;
         cells = list.slice(0, h).map(r => Array.from({length: w}, (_, x) => r[x] === '1' ? 1 : 0));
@@ -73,11 +74,11 @@
     grid.addEventListener('pointerdown', e => {
         const at = cellAt(e); if (!at) return;
         grid.setPointerCapture(e.pointerId);
-        paint = cells[at[1]][at[0]] ? 0 : 1; cells[at[1]][at[0]] = paint; currentItem = null; changed();
+        paint = cells[at[1]][at[0]] ? 0 : 1; cells[at[1]][at[0]] = paint; currentItem = loaded = null; changed();
     });
     grid.addEventListener('pointermove', e => {
         if (paint === null) return; const at = cellAt(e);
-        if (at && cells[at[1]][at[0]] !== paint) { cells[at[1]][at[0]] = paint; currentItem = null; changed(); }
+        if (at && cells[at[1]][at[0]] !== paint) { cells[at[1]][at[0]] = paint; currentItem = loaded = null; changed(); }
     });
     grid.addEventListener('pointerup', () => { paint = null; });
     grid.addEventListener('pointercancel', () => { paint = null; });
@@ -87,11 +88,11 @@
         // Keep the drawing centred when the size changes.
         const ox = Math.floor((w - width) / 2), oy = Math.floor((h - height) / 2);
         cells = Array.from({length: h}, (_, y) => Array.from({length: w}, (_, x) => cells[y - oy]?.[x - ox] || 0));
-        width = w; height = h; currentItem = null; changed();
+        width = w; height = h; currentItem = loaded = null; changed();
     }
     $('w').addEventListener('change', resize); $('h').addEventListener('change', resize);
-    $('clear').addEventListener('click', () => { cells = blank(width, height); currentItem = null; changed(); });
-    $('invert').addEventListener('click', () => { cells = cells.map(r => r.map(v => 1 - v)); currentItem = null; changed(); });
+    $('clear').addEventListener('click', () => { cells = blank(width, height); currentItem = loaded = null; changed(); });
+    $('invert').addEventListener('click', () => { cells = cells.map(r => r.map(v => 1 - v)); currentItem = loaded = null; changed(); });
     $('code').addEventListener('input', () => {
         const list = parse($('code').value);
         if (list.length) { setRows(list); }
@@ -150,7 +151,7 @@
                 b.title = item.item ? `${item.item.item} · ${item.source}` : item.source;
                 b.addEventListener('click', () => {
                     const list = item.frameOnly ? Array(5).fill('0000000') : item.rows;
-                    setRows(list, item.name, item.item ? item.item.item : null);
+                    setRows(list, item.name, item.item ? item.item.item : null, item.item ? null : {group, name: item.name});
                     if (item.item && $('source').value !== 'editor') $('source').value = 'editor';
                     if (item.item) status(`${item.name}: drawn as the game does (${item.item.symbol || 'no symbol'}, ${frameName}). Editing a dot turns it into a plain pattern.`);
                     else status(item.frameOnly ? `${item.name} is the frame alone (no symbol).` : `Loaded ${item.name} from ${item.source}.`);
@@ -176,7 +177,13 @@
         });
     }
     function step(delta) {
+        if ($('layout').value === 'inventory') {
+            const pages = frame?.pages || 1;
+            $('inv-page').value = ((+$('inv-page').value || 1) - 1 + delta + pages) % pages + 1;
+            sendNext = true; requestRender(); return;
+        }
         if (!set.length) return;
+        sendNext = true;
         index = (index + delta + set.length) % set.length;
         if ($('source').value !== 'set') $('source').value = 'set';
         changedSet();
@@ -214,7 +221,7 @@
 
     // Pad output
     const preview = $('preview'), pctx = preview.getContext('2d');
-    let pending = null, sequence = 0;
+    let pending = null, sequence = 0, sendNext = false;
     function items() {
         if ($('layout').value === 'inventory') return [];
         if ($('source').value === 'editor') return [currentItem ? {name: $('name').value, item: currentItem} : {name: $('name').value, rows: rows()}];
@@ -231,7 +238,8 @@
             const next = await response.json();
             if (id !== sequence) return;
             frame = next; drawPreview(); showPages(); showRules();
-            window.dispatchEvent(new CustomEvent('dotdew-state', {detail: frame}));
+            if ($('live').checked || sendNext) send();
+            sendNext = false;
         } catch (error) { status('Could not render: ' + error.message); }
     }
     // Tactile design rules (engine/display/tactile.py) checked by the server on the composed output.
@@ -271,6 +279,49 @@
         if ($('source').value === 'editor') requestRender();
     }
 
+    // The pad module (hardware.mjs) sends every dotdew-state frame to a connected USB or Bluetooth pad.
+    function send() {
+        if (!frame) return;
+        window.dispatchEvent(new CustomEvent('dotdew-state', {detail: frame}));
+        $('send').textContent = 'Sent ✓'; clearTimeout(send.timer);
+        send.timer = setTimeout(() => { $('send').textContent = 'Send to pad'; }, 700);
+    }
+    $('send').addEventListener('click', send);
+    $('live').addEventListener('change', () => { if ($('live').checked) send(); });
+
+    // Keyboard: [ and ] step (not while typing in a field), Ctrl+Enter sends the preview anywhere.
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); return; }
+        const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+        if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '[') { e.preventDefault(); step(-1); }
+        else if (e.key === ']') { e.preventDefault(); step(1); }
+    });
+
+    // Reload patterns: the server re-imports game/ and rebuilds the item registry (no restart).
+    function loadCatalogs() {
+        return Promise.all([
+            fetch('/api/icon-lab/patterns').then(r => r.json()).then(list => { catalog = list; }),
+            fetch('/api/icon-lab/items').then(r => r.json()).then(list => { itemCatalog = list; }),
+            loadFrames(),
+        ]).then(renderLibrary);
+    }
+    $('reload').addEventListener('click', async () => {
+        $('reload').disabled = true; status('Reloading game code…');
+        try {
+            const response = await fetch('/api/icon-lab/reload', {method: 'POST'});
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.detail || `server answered ${response.status}`);
+            await loadCatalogs();
+            // An unedited library pattern in the editor picks up its new dots; items redraw from the server.
+            const fresh = loaded && catalog.find(e => e.group === loaded.group && e.name === loaded.name);
+            if (fresh && !fresh.frame_only) setRows(fresh.rows, fresh.name, null, loaded);
+            requestRender();
+            status(`Reloaded: ${body.patterns} patterns, ${body.items} items.`);
+        } catch (error) { status('Reload failed: ' + error.message); }
+        finally { $('reload').disabled = false; }
+    });
+
     // The pad module reads frames from state() and forwards its keys here.
     const keyStep = {F1: -1, ArrowLeft: -1, F2: 1, ArrowRight: 1};
     window.DotdewInput = {
@@ -281,8 +332,6 @@
         move: () => {}, press: () => {}, release: () => {}, setDetailMode: () => {},
     };
 
-    fetch('/api/icon-lab/patterns').then(r => r.json()).then(list => { catalog = list; renderLibrary(); })
-        .catch(error => { $('library').textContent = 'Could not load the catalog: ' + error.message; });
     // Frame choices come from the Frame enum (engine/items), so a new frame style appears without editing the lab.
     function loadFrames() {
         return fetch('/api/icon-lab/frames').then(r => r.json()).then(list => {
@@ -291,8 +340,7 @@
             select.value = list.some(f => f.value === keep) ? keep : list[1]?.value || 'none';
         }).catch(error => status('Could not load the frames: ' + error.message));
     }
-    loadFrames();
-    fetch('/api/icon-lab/items').then(r => r.json()).then(list => { itemCatalog = list; renderLibrary(); })
-        .catch(error => status('Could not load the items: ' + error.message));
+
+    loadCatalogs().catch(error => { $('library').textContent = 'Could not load the catalog: ' + error.message; });
     renderLibrary(); renderSet(); showLayout(); changed(); requestRender();
 })();

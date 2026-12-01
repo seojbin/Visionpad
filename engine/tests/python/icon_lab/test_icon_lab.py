@@ -1,6 +1,8 @@
 """The icon lab lists every pattern table and draws frames exactly as the game's icon code does."""
+import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -131,6 +133,54 @@ class RenderTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             icon_lab.RenderRequest(items=[{"rows": ["1"]}] * 13)
 
+
+
+class ReloadTests(unittest.TestCase):
+    def tearDown(self):
+        icon_lab.reload_game_code()     # leave fresh modules for the other tests
+
+    def test_reload_picks_up_an_edited_pattern(self):
+        import importlib.util
+        from unittest import mock
+        from game.shop import feature as shop
+        # Reload re-reads the source files; stand in for an edit by compiling an edited copy of the
+        # shop module when it is imported again, so the test never writes to the repository.
+        spec = importlib.util.find_spec("game.shop.feature")
+        source = spec.loader.get_source(spec.name)
+        edited = source.replace(repr(shop.PRIZE_PATTERN), repr(("1",)), 1)
+        self.assertNotEqual(source, edited)
+        loader = type(spec.loader)
+        original = loader.get_code
+
+        def get_code(self, name):
+            return compile(edited, spec.origin, "exec") if name == spec.name else original(self, name)
+        with mock.patch.object(loader, "get_code", get_code):
+            result = icon_lab.reload_game_code()
+        self.assertGreater(result["items"], 0)
+        self.assertIsNot(sys.modules[spec.name], shop)
+        prize = [e["rows"] for e in icon_lab.catalog() if e["group"] == "shop · PRIZE_PATTERN"]
+        self.assertEqual(prize, [["1"]])
+
+    def test_reload_drops_cached_bytecode(self):
+        # An edit saved within the same second at the same size leaves a .pyc that still looks valid.
+        import types
+        with tempfile.TemporaryDirectory() as folder:
+            cached = Path(folder) / "probe.cpython.pyc"
+            cached.write_bytes(b"stale")
+            probe = types.ModuleType("game._icon_lab_probe")
+            probe.__cached__ = str(cached)
+            sys.modules[probe.__name__] = probe
+            icon_lab.reload_game_code()
+            self.assertNotIn(probe.__name__, sys.modules)
+            self.assertFalse(cached.exists())
+
+    def test_reload_rebuilds_the_item_registry(self):
+        before = icon_lab.lab_engine()
+        icon_lab.reload_game_code()
+        after = icon_lab.lab_engine()
+        self.assertIsNot(before, after)
+        self.assertEqual(sorted(e["item"] for e in icon_lab.item_catalog()),
+                         sorted(item.id for item in after.registry.items.all()))
 
 
 class ItemTests(unittest.TestCase):

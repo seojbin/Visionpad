@@ -23,7 +23,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px
 </style></head><body><div class="container">
 <header><div><h1>Icon lab</h1><p>Draw and test tactile icons on the 60 × 40 pad. Frames are drawn by the game's own code, so what you see matches the game. Items (library groups "items · …") use their own frame and symbol, and the inventory layout is the game's own page with every item stocked. Nothing here changes a saved game.</p></div><a href="/" style="color:var(--mint)">Back to the game</a></header>
 <div class="layout">
-<aside class="card"><h2>Library</h2><input id="search" placeholder="Search icons" aria-label="Search icons" style="width:100%"><div id="library" aria-label="Icon library"></div></aside>
+<aside class="card"><h2>Library</h2><div class="toolbar"><button id="reload" title="Re-import game/ and the item registry after editing code (no server restart)">Reload patterns</button></div><input id="search" placeholder="Search icons" aria-label="Search icons" style="width:100%"><div id="library" aria-label="Icon library"></div></aside>
 <main class="card"><h2>Editor</h2>
 <div class="toolbar"><label>Name <input id="name" size="14" value="new_icon"></label><label>W <input id="w" type="number" min="1" max="60" value="7" style="width:56px"></label><label>H <input id="h" type="number" min="1" max="40" value="5" style="width:56px"></label></div>
 <canvas id="editor-grid" width="520" height="372" aria-label="Pattern editor. Click or drag to raise and lower dots."></canvas>
@@ -37,11 +37,11 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px
 <div class="toolbar"><label>Show <select id="source"><option value="editor">Editor pattern</option><option value="set">Test set</option></select></label><label>Layout <select id="layout"><option value="single">One icon, centred</option><option value="grid">3 × 4 game grid</option><option value="inventory">Inventory page (game)</option></select></label><label id="inv-page-label" hidden>Page <input id="inv-page" type="number" min="1" value="1" style="width:56px"> <span id="inv-pages"></span></label><label>Frame <select id="frame"><option value="rectangle">single</option></select></label></div>
 <canvas id="preview" width="600" height="400" aria-label="Pad output preview"></canvas>
 <div id="rules" role="status" aria-live="polite"><h2 style="margin-top:10px">Rule check</h2><p id="rules-summary" class="hint">Not checked yet.</p><ul id="rules-list"></ul></div>
-<div class="toolbar"><button id="usb-button">Connect USB pad</button><button id="ble-button">Connect Bluetooth pad</button></div>
+<div class="toolbar"><button id="usb-button">Connect USB pad</button><button id="ble-button">Connect Bluetooth pad</button><button id="send" title="Ctrl+Enter">Send to pad</button><label title="Off: the pad changes only on Send to pad, Prev and Next, so a participant does not feel edits"><input id="live" type="checkbox" checked> Live</label></div>
 <p id="hardware-status">Web preview · USB not connected</p>
 <h2 style="margin-top:14px">Test set</h2>
-<p class="hint">Prev/Next steps through the set; on the pad F1/F2 or the panning keys do the same. The grid layout shows up to 12 icons at once.</p>
-<div class="toolbar"><button id="prev">◀ Prev</button><button id="next">Next ▶</button><button id="clear-set">Clear set</button></div>
+<p class="hint">Prev/Next steps through the set (in the inventory layout: through its pages); keys <kbd>[</kbd> / <kbd>]</kbd> when not typing, on the pad F1/F2 or the panning keys do the same. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends the preview to the pad. The grid layout shows up to 12 icons at once.</p>
+<div class="toolbar"><button id="prev" title="[">◀ Prev</button><button id="next" title="]">Next ▶</button><button id="clear-set">Clear set</button></div>
 <ol id="set"></ol>
 <h2 style="margin-top:14px">Responses</h2>
 <div class="toolbar"><input id="response" placeholder="Participant's answer, Enter to log" aria-label="Participant response" style="flex:1"><button id="csv">Download CSV</button></div>
@@ -49,5 +49,5 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{border-bottom:1px
 <div hidden><input id="tracking-url" value="ws://127.0.0.1:8765"><button id="tracking-button"></button><button id="tracking-hold" disabled></button><p id="tracking-status"></p></div>
 </section>
 </div></div>
-<script src="/static/core/icon-lab.js?v=4"></script><script type="module" src="/static/core/pad/hardware.mjs?v=20261020-bluetooth-tracking"></script>
+<script src="/static/core/icon-lab.js?v=5"></script><script type="module" src="/static/core/pad/hardware.mjs?v=20261020-bluetooth-tracking"></script>
 </body></html>
