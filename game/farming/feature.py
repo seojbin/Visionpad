@@ -22,6 +22,8 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
     name = "farming"
 
     def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
         seeds = self.engine.config.get("seeds", {})
         reg.item(ItemDef("fertilizer", "Fertilizer", Category.SUPPLY, Store("resources", "fertilizer"), order=10))
         for index, (seed_id, seed) in enumerate(seeds.items()):

@@ -17,6 +17,8 @@ class Mining(Feature):
     name = "mining"
 
     def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
         for item_id, label in (("stone", "Stone"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")):
             reg.item(ItemDef(item_id, label, Category.MINERAL, Store("resources", item_id)))
         reg.item(ItemDef("pickaxe", "Pickaxe", Category.TOOL, Store("resources", "pickaxe"), order=10))

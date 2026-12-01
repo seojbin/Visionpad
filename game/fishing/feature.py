@@ -16,6 +16,8 @@ class Fishing(Feature):
     name = "fishing"
 
     def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
         reg.item(ItemDef("fishing_rod", "Fishing rod", Category.TOOL, Store("resources", "fishing_rod"), order=20))
         for key, fish in self.config()["fish"].items():
             reg.item(ItemDef(key, fish["label"], Category.FISH, Store("resources", "fish", key)))

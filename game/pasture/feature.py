@@ -127,6 +127,8 @@ class Pasture(Feature):
     name = 'pasture'
 
     def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
         reg.item(ItemDef('animal_feed', 'Animal Feed', Category.SUPPLY, Store('pasture_goods', 'animal_feed'), order=20))
         for index, key in enumerate(('egg', 'wool')):
             reg.item(ItemDef(key, key.title(), Category.PRODUCT, Store('pasture_goods', key), order=20 + index))

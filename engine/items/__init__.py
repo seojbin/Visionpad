@@ -9,13 +9,36 @@ registry is `engine.registry.items` (`get(id)`, `by_category(category)`, `all()`
 
 How an item is drawn comes from its category (`CATEGORY_STYLE`, the one place to change frames,
 symbols and inventory pages per category); an item may override the frame or symbol.
+
+What each part does
+    Category, Action, Frame   Fixed vocabularies (enums) the other parts use.
+    Store                     Where an item's count lives; reads and changes it.
+    ItemDef                   One item: id, label, category, Store, and what selecting it does.
+    Style, CATEGORY_STYLE     Per category: frame, symbol and inventory page group.
+    style_of()                ItemDef or Category -> (frame, symbol), item overrides first.
+    ItemRegistry              All ItemDefs by id; filled by reg.item(), read by the users below.
+
+How they connect
+    game/<feature>/feature.py   register_items(): reg.item(ItemDef(..., store=Store(...)))
+        -> engine/core/registry.py  Registry.item() adds it to Registry.items (an ItemRegistry)
+    Users of engine.registry.items:
+        game/inventory/feature.py   pages: CATEGORY_STYLE page groups, counts from item.store,
+                                    speech from label and hint, selection from item.select
+        engine/display/icons.py     IconRenderer.style() -> style_of() -> FRAMES[frame] + symbol
+                                    (objects reach it through reg.icon(style=...))
+        game/shop/feature.py        rows of a kind declared with reg.shop_item(category=...) are
+                                    drawn in that category's style; TOOL kinds go on the Tools counter
+        game/village/quests.py      Rowan's request catalog by category; counts through item.store
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum, auto
 
 
 class Category(StrEnum):
-    """Declaration order is the inventory order within a page."""
+    """Kind of item. Decides its look and inventory page (CATEGORY_STYLE); declaration order is the
+    inventory order within a page. Values are lowercase names ("food"), so a Category compares equal
+    to its string."""
     GOLD = auto()
     USABLE = auto()
     SUPPLY = auto()
@@ -29,21 +52,26 @@ class Category(StrEnum):
 
 
 class Action(StrEnum):
-    """What selecting the item in the inventory does."""
+    """What selecting the item in the inventory does: nothing, eat (food) or use (prize goods).
+    The actual action string the inventory runs is ItemDef.select."""
     NONE = auto()
     EAT = auto()
     USE = auto()
 
 
 class Frame(StrEnum):
-    """Icon frame styles. The values are the frame names engine/display/icons.py always used."""
+    """Icon frame styles; engine/display/icons.py FRAMES maps each to its drawing function. The values
+    are the frame names icons.py always used, so older callers passing "rectangle" still work."""
     SINGLE = "rectangle"
     DOUBLE = "double_rectangle"
 
 
 @dataclass(frozen=True)
 class Store:
-    """Path into existing engine state: Store("resources", "seeds", "tomato"), Store("flower_seeds")."""
+    """Path into existing engine state: Store("resources", "seeds", "tomato"), Store("flower_seeds").
+
+    The first name is an engine attribute (a save key); further names are dict keys inside it. The
+    Store holds no count itself, so saves and old code that write the attribute directly stay valid."""
     path: tuple[str, ...]
 
     def __init__(self, *path):
@@ -61,6 +89,7 @@ class Store:
         return container, self.path[-1]
 
     def get(self, engine) -> int:
+        """The current count; a missing dict key counts as 0."""
         container, key = self.location(engine)
         if container is engine:
             return int(getattr(engine, key))
@@ -77,26 +106,32 @@ class Store:
 
 @dataclass(frozen=True)
 class ItemDef:
-    id: str
-    label: str
-    category: Category
-    store: Store
-    action: Action = Action.NONE
+    """One item the player can own. Created by the feature that owns the item and registered with
+    reg.item(); read by the inventory, icons, shop and Rowan's requests (see the module docstring)."""
+    id: str                           # unique; also the inventory object id "inventory_<id>" (kept from before)
+    label: str                        # spoken name in the inventory
+    category: Category                # look and inventory page, through CATEGORY_STYLE
+    store: Store                      # where the count lives
+    action: Action = Action.NONE      # kind of selection; the string that runs is `select`
     select: str = ""                  # the existing action string run on selection (use_food:<id>, prize:<id>)
     order: int = 0                    # position within its category; ties keep registration order
     frame: "Frame | None" = None      # per-item override of the category frame, rarely used
     symbol: "str | None" = None       # per-item override of the category symbol, rarely used; "" = frame only
     ref: str = ""                     # the config key the item belongs to (recipe, seed or species id)
-    hint: "object | None" = None      # hint(engine) -> extra hover speech after the count, or None
+    hint: "Callable | None" = None    # hint(engine) -> extra hover speech after the count, or None
 
 
 @dataclass(frozen=True)
 class Style:
+    """How one category looks and where it goes in the inventory (one row of CATEGORY_STYLE)."""
     frame: Frame
     symbol: "str | None"              # a symbol from engine/display/icons.py SYMBOLS; None = frame only
     page: int                         # inventory page group
 
 
+# The one place to change a category's frame, symbol or inventory page. Read through style_of() by
+# the icons and directly by the inventory for page groups. Categories sharing a page number share a
+# group of pages (e.g. seeds and crops); each group starts on a new page.
 CATEGORY_STYLE = {
     Category.GOLD:    Style(Frame.SINGLE, "coin", 1),
     Category.USABLE:  Style(Frame.DOUBLE, None, 1),
@@ -124,11 +159,14 @@ def style_of(item_or_category):
 
 
 class ItemRegistry:
+    """All registered items by id. One instance per engine, at engine.registry.items; filled while
+    features register and read-only afterwards."""
     def __init__(self):
         self._items = {}
-        self.owners = {}
+        self.owners = {}              # item id -> name of the feature that registered it
 
     def add(self, item, owner=None):
+        """Register an ItemDef (called by Registry.item). A second item with the same id raises."""
         if not isinstance(item, ItemDef):
             raise TypeError(f"Expected an ItemDef, got {type(item).__name__}")
         if item.id in self._items:
@@ -137,6 +175,7 @@ class ItemRegistry:
         self.owners[item.id] = owner
 
     def get(self, item_id, default=None):
+        """The ItemDef with this id, or default."""
         return self._items.get(item_id, default)
 
     def all(self):
