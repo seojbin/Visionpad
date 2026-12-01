@@ -31,7 +31,7 @@ class KeypadUI:
         all_arrows = [o for o in self.get_layout_objects() if o.get('type') == 'arrow']
         arrows = [o for o in all_arrows if ('left' if o.get('direction') == 'left' else 'right') == direction]
         if (not arrows and direction == 'right'
-                and self.current_page not in ('farm', 'home', 'town', 'mine', 'fishing', 'inventory')
+                and self.current_page not in ('farm', 'home', 'town', 'mine', 'fishing', 'inventory', 'pasture')
                 and all_arrows and all(o.get('direction') == 'left' for o in all_arrows)):
             arrows = all_arrows
         return arrows
@@ -58,7 +58,7 @@ class KeypadUI:
 
     def draw_category(self, x, y, kind):
         symbol = self.icons.category(kind)
-        self.icons.pattern(x,y,self.icons.PATTERNS.get(symbol,self.icons.PATTERNS['material']))
+        self.icons.pattern(x,y,self.icons.PATTERNS.get(symbol,()))
 
     def draw_catalog_item(self, obj, kind, recipe_id=None):
         self.icons.catalog(obj,kind)

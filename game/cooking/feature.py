@@ -1,3 +1,4 @@
+from game.cook.ingredients import bucket, label
 """Cooking: recipes, ingredient selection, the traced cutting/stirring minigame, and eating food.
 
 Engine attributes (save format): selected_recipe_id, selected_ingredients, cooking_dragging,
@@ -14,6 +15,7 @@ import time
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 STATE_FIELDS = ("selected_recipe_id", "selected_ingredients", "cooking_dragging", "cooking_path_samples",
                 "cooking_visible_until", "cooking_progress_index", "cooking_stage_index",
@@ -23,7 +25,16 @@ STATE_FIELDS = ("selected_recipe_id", "selected_ingredients", "cooking_dragging"
 class Cooking(Feature):
     name = "cooking"
 
+    def register_items(self, reg):
+        """Every recipe is a food item; selecting it in the inventory eats it (use_food:<recipe>)."""
+        for recipe_id, recipe in self.engine.config.get("recipes", {}).items():
+            reg.item(ItemDef(f"food_{recipe_id}", recipe.get("label", recipe_id), Category.FOOD,
+                             Store("resources", "foods", recipe_id), action=Action.EAT,
+                             select=f"use_food:{recipe_id}", ref=recipe_id,
+                             hint=lambda e, recipe=recipe: f"Use: {e.recipe_effect_text(recipe)}"))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns(*STATE_FIELDS)
         reg.page("recipe_select", objects=self.recipe_objects, icon_grid=True,
                  detail=lambda: "Recipes. Choose a recipe to cook.")
@@ -38,8 +49,10 @@ class Cooking(Feature):
         reg.action("toggle_ingredient:", lambda arg, obj: self.toggle_ingredient(arg))
         reg.action("start_cooking", lambda arg, obj: self.open_minigame())
         reg.action("use_food:", lambda arg, obj: self.use_food(arg))
-        reg.icon("recipe", symbol=lambda obj: 'food')
-        reg.icon("ingredient", symbol=lambda obj: 'check' if obj.get('selected') else self.engine.icons.category(obj.get('item_kind','crop')))
+        reg.icon("recipe", style=lambda obj: Category.FOOD)
+        # item_kind is a Category value (crop, fish, ...); a selected ingredient shows the check instead.
+        reg.icon("ingredient", style=lambda obj: None if obj.get('selected') else Category(obj.get('item_kind', 'crop')),
+                 symbol=lambda obj: 'check')
         reg.icon("cooking_start", symbol=lambda obj: 'start')
         reg.hover_sfx("recipe", "hover_recipe")
         reg.hover_sfx("ingredient", "hover_ingredient")
@@ -47,9 +60,8 @@ class Cooking(Feature):
         reg.visual_completion("cooking", self.complete_step)
         reg.state("cooking", self.public_state)
         reg.spectator("path", self.spectator_path)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.COOKING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.COOKING)
-        reg.shop_item("food", sell=self.sell_food)
+        reg.shop_item("food", sell=self.sell_food, category=Category.FOOD)
         reg.on("reset", self.reset, order=order.Reset.COOKING)
         reg.on("leave_activity", self.clear, order=order.LeaveActivity.COOKING)
         reg.on("release_drag", self.release)
@@ -117,20 +129,6 @@ class Cooking(Feature):
                      visible=i >= e.cooking_progress_index or e.cooking_visible_until.get(i, 0) > now)
                 for i, p in enumerate(e.cooking_path_samples)]
 
-    def inventory_items(self):
-        e = self.engine
-        entries = []
-        for recipe_id, recipe in e.config.get("recipes", {}).items():
-            count = int(e.resources["foods"].get(recipe_id, 0))
-            if count <= 0 and e.inventory_hide_zero_items:
-                continue
-            entries.append({
-                "id": f"food_{recipe_id}", "label": recipe.get("label", recipe_id),
-                "count": count, "kind": "food", "recipe_id": recipe_id, "action": f"use_food:{recipe_id}",
-                "extra_tts": f"Use: {e.recipe_effect_text(recipe)}"
-            })
-        return entries
-
     def food_sell_price(self, recipe_id):
         e = self.engine
         recipe = e.get_recipe_config(recipe_id)
@@ -183,7 +181,7 @@ class Cooking(Feature):
         if len(ingredients) < 2:
             return False
         for seed_id, needed in ingredients.items():
-            if int(e.resources["crops"].get(seed_id, 0)) < int(needed):
+            if int(bucket(e, seed_id).get(seed_id, 0)) < int(needed):
                 return False
         return True
 
@@ -217,14 +215,14 @@ class Cooking(Feature):
                 break
             x, y = positions[index]
             selected = seed_id in e.selected_ingredients
-            count = int(e.resources["crops"].get(seed_id, 0))
-            label = e.get_seed_label(seed_id)
+            count = int(bucket(e, seed_id).get(seed_id, 0))
+            ingredient_label = label(e, seed_id)
             status = "Selected" if selected else "Not selected"
             objects.append({
                 "id": f"ingredient_{seed_id}", "type": "ingredient", "ingredient_id": seed_id,
                 "count": count, "required_count": int(needed), "selected": selected, "x": x, "y": y, "width": 12, "height": 9,
-                "hit_width": 14, "hit_height": 11, "label": f"{label} ingredient",
-                "tts": f"{label}. Need {needed}, stock {count}. {status}",
+                "hit_width": 14, "hit_height": 11, "label": f"{ingredient_label} ingredient",
+                "tts": f"{ingredient_label}. Need {needed}, stock {count}. {status}",
                 "action": f"toggle_ingredient:{seed_id}"
             })
 
@@ -239,7 +237,7 @@ class Cooking(Feature):
         recipe = e.get_recipe_config(recipe_id)
         parts = []
         for seed_id, count in recipe.get("ingredients", {}).items():
-            parts.append(f"{e.get_seed_label(seed_id)} {count} ")
+            parts.append(f"{label(e, seed_id)} {count} ")
         if recipe.get("seafood"): parts.append("Choose one fish")
         return ", ".join(parts)
 
@@ -278,12 +276,21 @@ class Cooking(Feature):
                 round(start[0]), round(start[1]),
                 round(end[0]), round(end[1])
             )
+        # Markers (solid 4x4 squares) never sit on the path: the path pins under and around a marker are
+        # lowered first, so the line stops one pin short of it (tactile design rules, README.md).
+        markers = []
         if visible_progress == 0:
-            sx, sy = samples[0]
-            e.draw_filled_square(sx, sy)
+            markers.append(samples[0])
         resume = self.resume_point()
         if resume is not None:
-            e.draw_filled_square(*resume)
+            markers.append(resume)
+        for mx, my in markers:
+            left, top = round(mx) - 2, round(my) - 2
+            for y in range(top - 1, top + 5):
+                for x in range(left - 1, left + 5):
+                    e.dotpad.set_dot(x, y, 0)
+        for mx, my in markers:
+            e.draw_filled_square(mx, my)
 
     def open_recipes(self):
         e = self.engine
@@ -321,11 +328,11 @@ class Cooking(Feature):
             return e.response(tts="Ingredient not required.", sfx="error")
         if seed_id in e.selected_ingredients:
             e.selected_ingredients.remove(seed_id)
-            text = f"{e.get_seed_label(seed_id)} deselected."
+            text = f"{label(e, seed_id)} deselected."
         else:
             e.selected_ingredients.add(seed_id)
-            label = e.get_seed_label(seed_id)
-            text = f"{label} selected."
+            ingredient_label = label(e, seed_id)
+            text = f"{ingredient_label} selected."
         e.clear_hover()
         e.render()
         required = set(recipe.get("ingredients", {}).keys())
@@ -373,6 +380,7 @@ class Cooking(Feature):
         return gesture
 
     def kind(self):
+        if self.gesture().get("kind") == "crack": return "crack"
         return "stir" if self.gesture().get("kind") in ("stir", "grill", "fry") else "cut"
 
     def stage_label(self):
@@ -444,7 +452,7 @@ class Cooking(Feature):
         e.cooking_last_progress_at = time.monotonic()
         e.cooking_resume_marker = False
         e.render()
-        return e.response(sfx="tool_pickup", sound_events=[{"kind": "work_start", "sound": "cook" if self.kind() == "stir" else "cut"}])
+        return e.response(sfx="tool_pickup", sound_events=[{"kind": "work_start", "sound": "crack" if self.kind() == "crack" else "cook" if self.kind() == "stir" else "cut"}])
 
     def advance_trace(self, x1, y1, x2, y2):
         e = self.engine
@@ -497,7 +505,7 @@ class Cooking(Feature):
             e.render()
             return e.response(tts="Not enough ingredients.", sfx="error")
         for seed_id, count in recipe.get("ingredients", {}).items():
-            e.add_resource("crops", -int(count), item=seed_id)
+            bucket(e, seed_id)[seed_id] -= int(count)
         food_count = e.loot_amount(1)
         e.resources["foods"][recipe_id] = int(e.resources["foods"].get(recipe_id, 0)) + food_count
         label = e.get_recipe_label(recipe_id)

@@ -13,7 +13,9 @@ const SOUND_CUES = {
     morning: [[392,0,0.1,0.06],[523,0.13,0.16,0.055]]
 };
 // Feature sounds live next to their feature; shared sounds stay in engine/web/audio/.
-const FEATURE_SOUND_URLS = {'water':'/static/features/farming/audio/water.mp3', 'soil':'/static/features/farming/audio/soil.mp3', 'crop':'/static/features/harvest/audio/crop.mp3', 'cut':'/static/features/cooking/audio/cut.mp3', 'cook':'/static/features/cooking/audio/cook.mp3', 'pickaxe':'/static/features/mining/audio/pickaxe.mp3', 'break':'/static/features/mining/audio/break.mp3', 'splash':'/static/features/fishing/audio/splash.mp3'};
+const FEATURE_SOUND_URLS = {'feed':'/static/features/pasture/audio/feed.mp3','brush':'/static/features/pasture/audio/brush.mp3?v=2','shear':'/static/features/pasture/audio/cut.mp3','chicken_main':'/static/features/pasture/audio/chicken_main.mp3','chicken_routine':'/static/features/pasture/audio/chicken_routine.mp3','chicken_morning':'/static/features/pasture/audio/chicken_morning.mp3','sheep_main':'/static/features/pasture/audio/sheep_main.mp3','sheep_routine':'/static/features/pasture/audio/sheep_routine.mp3','crack':'/static/features/cook/audio/crack.mp3','water':'/static/features/farming/audio/water.mp3', 'soil':'/static/features/farming/audio/soil.mp3', 'crop':'/static/features/harvest/audio/crop.mp3', 'cut':'/static/features/cooking/audio/cut.mp3', 'cook':'/static/features/cooking/audio/cook.mp3', 'pickaxe':'/static/features/mining/audio/pickaxe.mp3', 'break':'/static/features/mining/audio/break.mp3', 'splash':'/static/features/fishing/audio/splash.mp3'};
+for (const name of ['dog_main','dog_routine','cat_main','cat_routine']) FEATURE_SOUND_URLS[name]=`/static/features/pets/audio/${name}.mp3`;
+FEATURE_SOUND_URLS.roulette='/static/features/roulette/audio/roulette.mp3';
 class GameAudio {
     constructor(options = {}) {
         this.contextFactory = options.contextFactory || (() => new (window.AudioContext || window.webkitAudioContext)());
@@ -32,12 +34,12 @@ class GameAudio {
             bgm_gain:{basic:0.30,minigame:0.20,shop:0.45},
             bgm_during_tts:0.25,
             one_shot_during_tts:0.65,hover_interval_ms:220,
-            one_shot_gain:{splash:0.85,sleep:0.8,door:0.7,coin:0.65,pickaxe:0.8,break:0.8,shine:3.0,destroy:0.8},
+            one_shot_gain:{feed:1.8,splash:0.85,sleep:0.8,door:0.7,coin:0.65,pickaxe:0.8,break:0.8,shine:3.0,destroy:0.8},
             one_shot_gain_links:{step:'door'},
             bgm_minigame_pages:['seed_select','water_minigame','fertilizer_minigame','harvest','recipe_select','ingredient_select','cooking'],
             bgm_shop_pages:['shop_choice','shop_buy','shop_sell'],
-            work_gain:{water:0.60,soil:0.35,crop:1.4,cut:0.45,cook:0.70},
-            work_gain_during_tts:{water:0.40,soil:0.25,crop:0.8,cut:0.30,cook:0.55},
+            work_gain:{brush:2.5,shear:0.8,crack:0.9,water:0.60,soil:0.35,crop:1.4,cut:0.45,cook:0.70},
+            work_gain_during_tts:{brush:2.5,shear:0.6,crack:0.7,water:0.40,soil:0.25,crop:0.8,cut:0.30,cook:0.55},
             reward_gain:0.42,reward_gain_during_tts:0.25,
             cooking_correct_interval_ms:650,other_correct_interval_ms:90,
             click_duration_ms:650,motion_idle_ms:450,motion_check_interval_ms:120,
@@ -56,6 +58,7 @@ class GameAudio {
         this.guidanceEnabled=true;this.guidancePosition=null;this.guidanceTargetId=null;
         this.guidanceSources=new Set();this.guidanceTimer=null;this.lastGuidanceAt=-Infinity;
         this.urls = Object.fromEntries(['water','soil','cut','cook','crop','correct','sleep','door','coin','background-basic','background-minigame','background-shop','step','pickaxe','break','shine','destroy','splash'].map(n => [n, FEATURE_SOUND_URLS[n] || `/static/audio/${n}.mp3`]));
+        Object.assign(this.urls, FEATURE_SOUND_URLS);
     }
     configure(settings = {}) {
         this.settings = {
@@ -249,7 +252,7 @@ class GameAudio {
     feedback(name, events=[]) {
         if (!name || !this.enabled || this.suspended) return;
         // Structured events own audible feedback; sfx is a legacy fallback only.
-        if (events.some(e => ['one_shot','one_shot_group','mining_loot','item_destroyed'].includes(e.kind) || (e.kind==='correct' && e.count>0))) return;
+        if (events.some(e => ['one_shot','one_shot_group','mining_loot','item_destroyed','pet_sound'].includes(e.kind) || (e.kind==='correct' && e.count>0))) return;
         if (name.startsWith('hover_')) {this.cue('hover');return;}
         const recorded = new Set(events.flatMap(event => event.kind==='one_shot' ? [event.sound] : event.kind==='one_shot_group' ? event.sounds || [] : []));
         if (name==='travel') {if (!recorded.has('step')) this.oneShot('step');return;}
@@ -296,8 +299,10 @@ class GameAudio {
     }
     inputUp() {this.held = false; if(!this.motionActive)this.stopWork();}
     move(x,y) {
-        if (!this.lastPosition || Math.hypot(x-this.lastPosition[0],y-this.lastPosition[1])>0.05) {this.motionActive=true;this.pulse();this.syncWork(this.latestState);}
+        const previous=this.lastPosition;
         this.lastPosition=[x,y];
+        if (!previous || Math.hypot(x-previous[0],y-previous[1])>0.05) {this.motionActive=true;this.pulse();this.syncWork(this.latestState);}
+        this.syncWork(this.latestState);
         this.updateTaskPosition();
         this.guidancePosition=[x,y];
         if (this.guidanceTimer) this.pulseGuidance();
@@ -309,7 +314,7 @@ class GameAudio {
         if (this.workGain) this.setDucked(this.ducked);
     }
     async startWork(name) {
-        if (!this.enabled || this.suspended || !(this.held || this.motionActive) || !['water','soil','cut','cook','crop'].includes(name)) return;
+        if (!this.enabled || this.suspended || !(this.held || this.motionActive) || !['water','soil','cut','cook','crop','crack','shear','brush'].includes(name)) return;
         if (this.workName === name) return;
         this.stopWork();this.workName=name;
         const token=this.workToken;
@@ -324,7 +329,7 @@ class GameAudio {
         const source=this.context.createBufferSource();source.buffer=buffer;source.loop=true;
         source.connect(this.workGain);this.work=source;this.setDucked(this.ducked);source.start();
         source.onended=()=>source.disconnect();
-        this.onStatus(({water:'Watering',soil:'Fertilizing',cut:'Chopping',cook:'Stirring',crop:'Harvesting'})[name]);
+        if(name!=='brush') this.onStatus(({water:'Watering',soil:'Fertilizing',cut:'Chopping',cook:'Stirring',crop:'Harvesting',crack:'Cracking eggs',shear:'Shearing wool'})[name]);
         // Cutting/stirring only remains audible while the pointer is moving.
         this.motionTimer=setInterval(()=>{
             if (this.now()-this.lastMotion>this.settings.motion_idle_ms) {
@@ -333,7 +338,7 @@ class GameAudio {
         },this.settings.motion_check_interval_ms);
     }
     stopWork() {
-        const wasWorking = !!this.workName;
+        const wasWorking = !!this.workName && this.workName!=='brush';
         this.workToken++;this.workName=null;clearInterval(this.motionTimer);
         if(wasWorking)this.onStatus(this.enabled?"Task and reward sounds ready":"Sound off");
         if (this.work) {try{this.work.stop();}catch{}this.work=null;}
@@ -342,8 +347,11 @@ class GameAudio {
         if (!this.enabled || this.suspended || count<=0) return;
         this.unlock();if(!this.context)return;
         const at=this.now(), token=this.effectToken;
-        // One cue per scoring response; dense checkpoints cannot build a queue.
-        if (at-this.lastCorrectAt<(cooking ? this.settings.cooking_correct_interval_ms : this.settings.other_correct_interval_ms)) return;
+        const isShearing = this.latestState?.page === 'shearing' || this.workName === 'shear';
+        const interval = (cooking || isShearing) ? this.settings.cooking_correct_interval_ms : this.settings.other_correct_interval_ms;
+        
+        if (at-this.lastCorrectAt < interval) return;
+        
         this.lastCorrectAt=at;
         const buffer=await this.load('correct');
         if (!buffer || !this.enabled || this.suspended || token!==this.effectToken || this.now()-at>this.settings.correct_max_load_age_ms) return;
@@ -364,6 +372,14 @@ class GameAudio {
             if (this.held || this.workName || this.clickSources.size || this.rewardSources.size) this.stopTasks();
             return;
         }
+        if(['animal_detail','pet_detail'].includes(state.page)) {
+            const region=state.page==='pet_detail'?state.pets?.brush_region:state.pasture?.brush_region, point=this.lastPosition;
+            const owned=state.page==='pet_detail'?state.pets?.animals?.some(a=>a.id===state.pets.selected):state.pasture?.animals?.[state.pasture?.selected]?.owned;
+            const inside=region && point && point[0]>=region.x && point[0]<region.x+region.width && point[1]>=region.y && point[1]<region.y+region.height;
+            if(owned && inside && this.motionActive && this.now()-this.lastMotion<=this.settings.motion_idle_ms) this.startWork('brush');
+            else this.stopWork();
+            return;
+        }
         if(state.page==='flower_detail') {
             if(state.flowers?.contact) {this.motionActive=true;this.lastMotion=this.now();this.startWork('water');}
             else this.stopWork();
@@ -371,9 +387,9 @@ class GameAudio {
         }
         const carePage = ['water_minigame','fertilizer_minigame','harvest'].includes(state.page);
         // The evaluation build performs work while moving, without a held press.
-        const active = (this.held || this.motionActive) && this.now()-this.lastMotion<=this.settings.motion_idle_ms && (carePage || (state.page==='cooking' && state.cooking?.dragging));
+        const active = (this.held || this.motionActive) && this.now()-this.lastMotion<=this.settings.motion_idle_ms && (carePage || state.page==='shearing' || (state.page==='cooking' && state.cooking?.dragging));
         if (!active) {this.stopWork();return;}
-        const desired=state.page==='water_minigame'?'water':state.page==='fertilizer_minigame'?'soil':state.page==='harvest'?'crop':state.cooking.gesture_kind==='stir'?'cook':'cut';
+        const desired=state.page==='shearing'?'shear':state.page==='water_minigame'?'water':state.page==='fertilizer_minigame'?'soil':state.page==='harvest'?'crop':state.cooking.gesture_kind==='crack'?'crack':state.cooking.gesture_kind==='stir'?'cook':'cut';
         if(this.workName!==desired)this.startWork(desired);
     }
     handle(state,events=[],feedback=null) {
@@ -385,13 +401,23 @@ class GameAudio {
         if (state) this.latestState = state;
         this.updateTaskPosition();
         if (this.suspended || state?.paused) { this.stopAll(); return; }
+        for (const [key,page] of [['pets','pet_detail'],['pasture','animal_detail']]) {
+            const cue=state?.[key]?.petting_feedback;
+            if(cue && state.page===page && this['lastPetting_'+key]!==cue.id){
+                this['lastPetting_'+key]=cue.id;
+                for(const event of cue.events||[])this.oneShot(event.sound,null,false,0,event.kind==='pet_sound'?{petId:event.pet_id,pitch:event.pitch}:{});
+            }
+        }
         this.syncWork(state);
+        this.syncAnimals(state,feedback);
+        this.syncPets(state);
         this.syncBackground(state);
         this.syncFishing(state);
         this.syncGuidance(state);
         const eventPosition=Number.isFinite(state?.pointer?.x) && Number.isFinite(state?.pointer?.y) ? [state.pointer.x,state.pointer.y] : this.lastPosition;
         // Layer 2 only: never stop, restart, pulse, or change gain of layer 1.
         for (const event of events) {
+            if(event.kind==='pet_sound') this.oneShot(event.sound,null,false,0,{petId:event.pet_id,pitch:event.pitch});
             if(event.kind==='item_destroyed') {
                 if (event.reward_sound) this.miningLoot({...event, sound:event.reward_sound, impact_sound:'destroy'},eventPosition);
                 else this.oneShot('destroy',eventPosition);
@@ -403,13 +429,86 @@ class GameAudio {
                     const w=this.latestState?.width||60,h=this.latestState?.height||40;
                     position=[event.direction==='left'?0:event.direction==='right'?w-1:(w-1)/2,(h-1)/2];
                 }
-                const spatial=event.sound!=='door' && !(event.sound==='coin' && ['shop_buy','shop_sell'].includes(state?.page));
+                const spatial=event.sound!=='door' && !(event.sound==='coin' && ['shop_buy','shop_tools','shop_sell'].includes(state?.page));
                 this.oneShot(event.sound,position,spatial,event.progress);
             }
             if(event.kind==='one_shot_group') this.oneShotGroup(event.sounds,eventPosition);
             if(event.kind==='correct' && event.count>0) this.correct(event.count, event.activity === 'cooking' || state?.page === 'cooking' || ['cut','cook'].includes(this.workName));
         }
         this.feedback(feedback,events);
+    }
+syncAnimals(state,feedback=null) {
+        const p=state?.pasture; if(!p)return;
+        const cfg=p.audio||{};
+        for(const [source,name] of this.oneShotNames){
+            const kind=name.startsWith('chicken_')?'chicken':name.startsWith('sheep_')?'sheep':null;
+            if(kind&&!p.animals[kind]?.owned){try{source.stop();}catch{}this.oneShotSources.delete(source);this.oneShotNames.delete(source);}
+        }
+        for(const k of ['chicken','sheep']) {
+            this.settings.one_shot_gain[k+'_routine']=(cfg.routine_gain??0.25)*(state.page==='shearing'?2:1);
+            this.settings.one_shot_gain[k+'_main']=cfg.main_gain??0.9;
+        }
+        this.settings.one_shot_gain.chicken_morning=cfg.main_gain??0.9;
+
+        if(this.animalMorning!==p.morning_id){
+            const woke=feedback==='morning' && this.animalMorning!==undefined && p.morning_id===this.animalMorning+1;
+            this.animalMorning=p.morning_id;
+            if(woke && p.animals.chicken?.owned){
+                clearTimeout(this.morningTimer);
+                this.morningTimer=setTimeout(()=>{
+                    this.morningTimer=null;
+                    if(this.enabled&&!this.suspended&&!this.latestState?.paused&&this.latestState?.pasture?.animals.chicken?.owned)
+                        this.oneShot('chicken_morning',null,false);
+                },cfg.morning_delay_ms??2500);
+                this.morningTimer?.unref?.();
+            }
+        }
+        
+        const group=!state.sleeping&&!state.day_ended&&['pasture','animal_detail','egg_collect','shearing'].includes(state.page)
+            ? (state.page==='pasture'?'all':p.selected):'';
+        
+        if(group!==this.animalGroup){
+            // 기존 단일 타이머 대신 동물별 타이머 클리어
+            clearTimeout(this.chickenTimer); this.chickenTimer = null;
+            clearTimeout(this.sheepTimer); this.sheepTimer = null;
+            this.animalGroup=group;
+        }
+        
+        if(!group||!this.enabled)return;
+
+        const minMs = cfg.routine_interval_min_ms ?? 3000;
+        const maxMs = cfg.routine_interval_max_ms ?? 6000;
+
+        const scheduleAnimal = (kind) => {
+            const timerName = kind + 'Timer';
+            // 이미 예약된 타이머가 있으면 무시
+            if (this[timerName]) return;
+            
+            const randomInterval = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+            
+            this[timerName] = setTimeout(() => {
+                this[timerName] = null;
+                const current = this.latestState;
+                
+                if(!this.enabled||this.suspended||current?.paused||!this.animalGroup) return;
+                
+                const name = kind + '_routine';
+                // 해당 동물이 존재하고 조건에 맞으며 현재 동일 사운드가 재생 중이 아닐 때만 재생
+                if(current.pasture?.animals[kind]?.owned && (this.animalGroup==='all'||current.pasture.selected===kind)
+                    && ![...this.oneShotNames.values()].includes(name)) {
+                    this.oneShot(name, null, false);
+                }
+                
+                // 해당 동물만 다시 다음 랜덤 타이머를 돔
+                this.syncAnimals(current);
+            }, randomInterval);
+            
+            this[timerName]?.unref?.();
+        };
+
+        // 닭과 양을 각각 독립적으로 스케줄링
+        scheduleAnimal('chicken');
+        scheduleAnimal('sheep');
     }
     backgroundFor(state) {
         if (state.page === "fishing") return "basic";
@@ -432,6 +531,36 @@ class GameAudio {
         const speech = this.ducked ? this.settings.bgm_during_tts : 1;
         this.bgmGain.gain.setTargetAtTime(this.settings.bgm_gain[name] * fishing * speech, this.context.currentTime, 0.03);
     }
+    syncPets(state) {
+        const pets=state?.pets?.animals||[], cfg=state?.pets?.audio||{};
+        const active=!state?.paused&&!state?.sleeping&&!state?.day_ended&&['home','care','pets','pet_detail'].includes(state?.page);
+        const allowed=active ? pets.filter(a=>state.page!=='pet_detail'||a.id===state.pets.selected) : [];
+        for(const [source,name] of this.oneShotNames){
+            if(source.petId && (!pets.some(a=>a.id===source.petId) || (name.endsWith('_routine') && !allowed.some(a=>a.id===source.petId)))){
+                try{source.stop();}catch{}this.oneShotSources.delete(source);this.oneShotNames.delete(source);
+            }
+        }
+        for(const k of ['dog','cat']){
+            this.settings.one_shot_gain[k+'_routine']=(k==='cat'?cfg.cat_routine_gain:cfg.routine_gain)??0.35;
+            this.settings.one_shot_gain[k+'_main']=cfg.main_gain??1.3;
+        }
+        const group=allowed.map(a=>a.id).join(',')+':'+(active?state.page:'');
+        if(group!==this.petGroup){clearTimeout(this.petTimer);this.petTimer=null;this.petGroup=group;}
+        if(!allowed.length || this.petTimer || !this.enabled || this.suspended)return;
+        const range=cfg.routine_interval_seconds||[8,14];
+        this.petTimer=setTimeout(()=>{
+            this.petTimer=null;
+            const current=this.latestState;
+            if(!this.enabled||this.suspended||current?.paused||current?.sleeping||current?.day_ended||this.petGroup!==group)return;
+            const alive=allowed.filter(a=>current?.pets?.animals?.some(p=>p.id===a.id));
+            if(alive.length && ![...this.oneShotNames.values()].some(n=>/^(dog|cat)_/.test(n))){
+                this.petIndex=(this.petIndex??-1)+1;
+                const a=alive[this.petIndex%alive.length];
+                this.oneShot(a.species+'_routine',null,false,0,{petId:a.id,pitch:a.pitch});
+            }
+            this.syncPets(current);
+        },1000*(range[0]+Math.random()*Math.max(0,range[1]-range[0])));
+    }
     async startBackground(name) {
         this.stopBackground();
         this.bgmName = name;
@@ -449,18 +578,19 @@ class GameAudio {
         this.bgmToken++; this.bgmName = null;
         if (this.bgm) { try { this.bgm.stop(); } catch {} this.bgm = null; }
     }
-    oneShot(name,position=this.lastPosition,spatial=true,progress=0) { return this.oneShotGroup([name],position,spatial,progress); }
-    async oneShotGroup(names=[],position=this.lastPosition,spatialEnabled=true,progress=0) {
+    oneShot(name,position=this.lastPosition,spatial=true,progress=0,options={}) { return this.oneShotGroup([name],position,spatial,progress,options); }
+    async oneShotGroup(names=[],position=this.lastPosition,spatialEnabled=true,progress=0,options={}) {
         // Capture the action point before decoding; later pointer moves must not move this sound.
         position=position ? [...position] : null;
         if (!this.enabled || this.suspended) return;
-        names=[...new Set(names)].filter(n=>['sleep','door','coin','step','pickaxe','break','shine','destroy','splash'].includes(n));
+        names=[...new Set(names)].filter(n=>['sleep','door','coin','step','pickaxe','break','shine','destroy','splash','chicken_main','chicken_routine','chicken_morning','sheep_main','sheep_routine','feed','dog_main','dog_routine','cat_main','cat_routine','roulette'].includes(n));
         if (!names.length) return;
         this.unlock();
         if (!this.context) return;
         const token=this.oneShotToken;
         const buffers=await Promise.all(names.map(n=>this.load(n)));
         if (token!==this.oneShotToken || !this.enabled || this.suspended) return;
+        if(options.petId && !this.latestState?.pets?.animals?.some(a=>a.id===options.petId)) return;
         const startAt=this.context.currentTime+0.015;
         return Promise.all(buffers.map((buffer,i)=>{
             if(!buffer)return Promise.resolve();
@@ -469,6 +599,7 @@ class GameAudio {
             const spatial=spatialEnabled && ['pickaxe','break','destroy','step','coin'].includes(name) ? this.createSpatialBus(position,this.effectsGain) : null;
             gain.connect(spatial ? spatial.input : this.effectsGain);
             const source=this.context.createBufferSource();source.buffer=buffer;source.connect(gain);
+            if(options.petId){source.petId=options.petId;if(source.playbackRate)source.playbackRate.value=Math.max(0.75,Math.min(1.25,Number(options.pitch)||1));}
             if (name==='pickaxe' && source.playbackRate) source.playbackRate.value=1+0.18*Math.max(0,Math.min(1,progress||0));
             this.oneShotSources.add(source);
             this.oneShotNames.set(source,name);
@@ -476,6 +607,7 @@ class GameAudio {
                 source.onended=()=>{this.oneShotSources.delete(source);this.oneShotNames.delete(source);source.disconnect();gain.disconnect?.();spatial?.disconnect();resolve();};
                 // Both buffers are decoded before scheduling the same start time.
                 source.start(startAt);
+                options.onStart?.(startAt);
             });
         }));
     }
@@ -531,6 +663,10 @@ class GameAudio {
         if (this.fishingSource) {try{this.fishingSource.stop();}catch{}this.fishingSource=null;}
     }
     stopAll() {
+        // animalTimer 대신 chickenTimer와 sheepTimer를 지웁니다.
+        clearTimeout(this.chickenTimer); clearTimeout(this.sheepTimer); clearTimeout(this.morningTimer);
+        clearTimeout(this.petTimer);this.petTimer=null;this.petGroup=null;
+        this.chickenTimer=null; this.sheepTimer=null; this.morningTimer=null; this.animalGroup=null;
         this.motionActive=false;
         this.stopGuidance();
         this.stopFishing();

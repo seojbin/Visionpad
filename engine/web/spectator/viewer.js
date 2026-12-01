@@ -27,8 +27,8 @@ ctx.imageSmoothingEnabled = false;
 const sheets = {};
 let sceneDefinitions={scenes:{}}, assetCatalog={backgrounds:{},facilities:{},objects:{},pages:{}};
 const assetsReady=Promise.all([
- fetch(new URL('scene-objects.json?v=rowan-2',base)).then(r=>{if(!r.ok)throw new Error('Scene registry unavailable');return r.json();}).then(d=>{sceneDefinitions=d;}),
- fetch(new URL('visual-assets.json?v=flowers-1',base)).then(r=>{if(!r.ok)throw new Error('Asset registry unavailable');return r.json();}).then(async d=>{assetCatalog=d;await Promise.all(Object.entries(d.textures||{}).map(([name,url])=>new Promise(resolve=>{const i=new Image();i.onload=()=>{sheets[name]=i;resolve();};i.onerror=()=>resolve();i.src=new URL(url,base);})));})
+ fetch(new URL('scene-objects.json?v=town-layout-3',base)).then(r=>{if(!r.ok)throw new Error('Scene registry unavailable');return r.json();}).then(d=>{sceneDefinitions=d;}),
+ fetch(new URL('visual-assets.json?v=pets-v3',base)).then(r=>{if(!r.ok)throw new Error('Asset registry unavailable');return r.json();}).then(async d=>{assetCatalog=d;await Promise.all(Object.entries(d.textures||{}).map(([name,url])=>new Promise(resolve=>{const i=new Image();i.onload=()=>{sheets[name]=i;resolve();};i.onerror=()=>resolve();i.src=new URL(url,base);})));})
 ]).catch(error=>{console.warn(error);}).then(()=>{menuKey='';if(state)updateUI();});
 let animationFrame = 0;
 let state = null,
@@ -79,6 +79,7 @@ const HOVER_GROUPS = [
   ["town_nav_fishing", "town_road_fishing"],
   ["shop_sell_choice", "shop_scene_sell"],
   ["shop_buy_choice", "shop_scene_buy"],
+  ["shop_tools_choice", "shop_scene_tools"],
   ["shop_calendar", "shop_scene_calendar"],
 ];
 
@@ -232,16 +233,12 @@ function map() {
     (o) => o.type === "node",
   );
   if (!nodes.length) return;
-  const xs = nodes.map((n) => n.x),
-    ys = nodes.map((n) => n.y),
-    minX = Math.min(...xs),
-    minY = Math.min(...ys),
-    dx = Math.max(...xs) - minX || 1,
-    dy = Math.max(...ys) - minY || 1;
-  // 가로 T자(농장-집-마을 + 마을 상하 광산/낚시터) 3행 3열이 겹치지 않도록 배치
+  const home = nodes.find(n => n.id === "map_home") || nodes[0];
+  const extentX = Math.max(1, ...nodes.map(n => Math.abs(n.x - home.x)));
+  const extentY = Math.max(1, ...nodes.map(n => Math.abs(n.y - home.y)));
   const at = (x, y) => [
-    185 + ((x - minX) / dx) * 560,
-    155 + ((y - minY) / dy) * 290,
+    WORLD.width / 2 + (x - home.x) * 280 / extentX,
+    WORLD.height / 2 + (y - home.y) * 145 / extentY,
   ];
   ctx.strokeStyle = "#8e8558";
   ctx.lineWidth = 7;
@@ -256,8 +253,8 @@ function map() {
     const name = node.id.replace("map_", ""),
       [x, y] = at(node.x, node.y),
       i = sheets.scenes;
-    if (name === "fishing") {
-      drawAsset(assetCatalog.backgrounds.fishing, x - cw / 2, y - ch / 2, cw, ch, ctx, false);
+    if (["fishing","pasture"].includes(name)) {
+      drawAsset(assetCatalog.backgrounds[name], x - cw / 2, y - ch / 2, cw, ch, ctx, false);
     } else if (i) {
       const n = SCENES.indexOf(name),
         seam = i.height * 0.46875;
@@ -378,7 +375,7 @@ function detail() {
   text(`${p?.watered?'Watered':'Needs water'} · ${p?.fertilized?'Fertilized':'No fertilizer'}`,95,580,'#baff91',18);
 }
 
-const renderers=new Set([...Object.keys(TITLES),"background"]);
+const renderers=new Set([...Object.keys(TITLES),"background","pasture","animal_detail","egg_collect","shearing"]);
 function fallbackPage() {
  const spec=assetCatalog.pages?.[state.page];
  if(!spec||!renderers.has(spec.renderer))return true;
@@ -410,13 +407,48 @@ function itemFrame(o) {
  return 'rectangle';
 }
 function itemSprite(o) {
+ if(o.type==='pet_icon'){const p=state.pets?.animals?.find(p=>'pet_'+p.id===o.id);if(p)return `pet_${p.species}_${p.appearance||0}`;}
+ if(o.type==='pet_button')return ({'pet:home':'chest','flower:open':'plant_nutrient','pet:active':'cat_voucher','pet:feed':'animal_feed','pet:treat':'special_feed','pet:medicine':'medicine'})[o.action]||'dog_voucher';
+ if(o.id==='shop_tools_choice')return 'pickaxe';
+ if(o.research_kind==='animal_shelter')return 'wool';
  const key=itemKey(o);if(assetCatalog.objects[key])return key;
  // Only existing non-item controls retain their fixed interface images.
  if(['research','care_button','save_slot','shop_choice'].includes(o.type))return spriteFor(o);
  return null;
 }
+function petSprite(p,x,y,w,h) {
+ const key=`pet_${p.species}_${p.appearance||0}${p.pose==='sleeping'?'_sleeping':''}`;
+ sprite(key,x,y,w,h);
+}
+function petHome() {
+ const p=state.pets?.home_pet;if(!p)return;
+ const x=590+(p.position[0]-42)*16,y=400+(p.position[1]-33)*12;
+ petSprite(p,x,y,180,135);outline(x,y,180,135,'home_pet_'+p.id);text(p.name,x,y+150);
+}
+function petDetail() {
+ environment('pet_room');const p=state.pets?.detail;
+ if(p){const x=300+(p.position[0]-29)*16,y=245+(p.position[1]-25)*12;
+ petSprite(p,x,y,360,290);outline(x,y,360,290,'pet_body');text(p.name,390,555);}
+ for(const o of (state.objects||[]).filter(o=>o.type==='pet_button')) {
+  const x=o.x*16-65,y=o.y*15-45;
+  ctx.fillStyle='#f2dfb5';ctx.fillRect(x,y,130,85);
+  sprite(({give:'special_feed',gift:'extras',list:'cat_voucher',release:'dog_voucher'})[o.action?.split(':')[1]]||'special_feed',x+35,y,60,55);
+  outline(x,y,130,85,o.id);text(o.label,x+5,y+76,'#baff91',14);
+ }
+}
+function prizeShortcut() {
+  if(state.page!=='shop_choice')return;
+  const x=880,y=235;ctx.fillStyle='#b96824';ctx.fillRect(x-32,y-35,64,80);
+  ctx.beginPath();ctx.arc(x,y,28,0,2*Math.PI);ctx.fillStyle='#f1c65c';ctx.fill();ctx.strokeStyle='#4d2b1b';ctx.lineWidth=5;ctx.stroke();
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+25*Math.cos(a),y+25*Math.sin(a));ctx.stroke();}
+  sprite('draw',x-44,y-50,88,100);
+  outline(x-32,y-35,64,80,'shop_scene_roulette');text('Prize draw',x-60,y+75,'#baff91',18);
+}
 function render() {
   if (!state) return;
+  if(['pet_detail','pets'].includes(state.page)){petDetail();return;}
+  if(['pet_give','pet_names','pet_release'].includes(state.page)){environment('pet_room');return;}
+  if(state.page==='care'){sceneObjects('home');petHome();if(state.flowers)sprite('flower_'+state.flowers.stage,20,355,160,180);return;}
   if(state.page==='flower_detail'){flowerDetail();return;}
   if(fallbackPage()){tactileFallback();return;}
   const pageSpec=assetCatalog.pages[state.page];
@@ -431,7 +463,9 @@ function render() {
     sprite('flower_'+state.flowers.stage,20,355,160,180);
     outline(20,355,160,180,'houseplant');
   }
-  if (state.page.startsWith('shop_')) sceneObjects('shop');
+  if (state.page.startsWith('shop_')) {sceneObjects('shop');prizeShortcut();}
+  if(state.page==='home'&&state.pets)petHome();
+  if (["pasture","animal_detail","egg_collect","shearing"].includes(state.page)) pastureView();
   const ph = phase(state);
   ctx.fillStyle = ph.color;
   ctx.globalAlpha = ph.alpha;
@@ -515,6 +549,7 @@ function menus() {
   const show =
     !fallbackPage() && (renderers.has(state.page)||assetCatalog.pages[state.page]?.items===true) && (!SCENES.includes(state.page) || state.rowan_submission) &&
     ![
+      "pet_detail", "animal_detail", "egg_collect", "shearing",
       "minimap",
       "rowan_dialogue",
       "cooking",
@@ -525,7 +560,7 @@ function menus() {
   const menu = q(".dv-menu");
   menu.hidden = !show;
   if (!show) return;
-  const cards = state.rowan_submission ? publicCards(state).filter(o=>o.id.startsWith("rowan_crop_")) : publicCards(state),
+  const cards = state.rowan_submission ? publicCards(state).filter(o=>o.id.startsWith("rowan_crop_")) : publicCards(state).filter(o=>state.page!=='care'||o.type==='pet_button'),
     key = JSON.stringify([
       state.page,
       cards,
@@ -564,7 +599,7 @@ function menus() {
     card.dataset.objectId = o.id;
     if(Number.isInteger(o.grid_slot)){
       card.style.gridColumn=String(o.grid_column+1);card.style.gridRow=String(o.grid_row+1);
-    } else if(['research','inventory','shop_buy','shop_sell','plot_detail'].includes(state.page)&&xs.length&&ys.length){
+    } else if(['research','inventory','shop_buy','shop_tools','shop_sell','plot_detail'].includes(state.page)&&xs.length&&ys.length){
       card.style.gridColumn=String(xs.indexOf(o.x)+1);card.style.gridRow=String(ys.indexOf(o.y)+1);
     }
     card.dataset.category=itemFrame(o);
@@ -575,7 +610,7 @@ function menus() {
     if(hasArt){
       const top=document.createElement('div');top.className='dv-item-top';top.append(c);card.append(top,title);
       appendQuantities(card,o);
-      const description = ['shop_buy','shop_sell','ingredient_select'].includes(state.page) ? '' : (o.effect_description || '');
+      const description = ['shop_buy','shop_tools','shop_sell','ingredient_select'].includes(state.page) ? '' : (o.effect_description || '');
       if(description){const small=document.createElement('small');small.textContent=description;card.append(small);}
     }
     else {card.classList.add('dv-placeholder');card.append(title);}
@@ -619,6 +654,7 @@ function dialogueUI() {
 function updateUI() {
   root.dataset.page=state.page;
   root.dataset.submission=state.rowan_submission?'true':'false';
+  if (["pasture","animal_detail","egg_collect","shearing"].includes(state.page)) pastureView();
   const ph = phase(state);
   q("[data-place]").textContent =
     TITLES[state.page] || state.page_name || "Dotdew Valley";
@@ -725,4 +761,36 @@ function flowerDetail() {
  });
  if(f.watering)text('Hold over the pot · '+Math.round(f.water_progress*100)+'%',300,570,'#baff91',24);
  else text(f.watered?'Watered':f.stage==='withered'?'Withered':f.stage==='empty'?'Empty pot':'Flower pot · '+f.stage,300,570,'#baff91',24);
+}
+function pastureView() {
+ const p=state.pasture;if(!p)return;
+ environment('pasture');
+ if(!['shearing','egg_collect'].includes(state.page)) {
+  const buttons=(state.objects||[]).filter(o=>['animal_icon','animal_care'].includes(o.type));
+  buttons.forEach((o,i)=>{const x=28+i*190;ctx.fillStyle='#253d31';ctx.fillRect(x,62,175,70);outline(x,62,175,70,focused(o.id));sprite(o.type==='animal_icon'?o.id.replace('animal_',''):o.id==='animal_feed'?'animal_feed':o.id==='animal_shear'?'wool':o.id==='animal_gather'?'egg':p.selected,x+5,65,55,55);text(o.label,x+65,105);});
+ }
+ const kinds=state.page==='pasture'?['chicken','sheep']:[p.selected];
+ for(const k of kinds){const a=p.animals[k];if(!a?.owned)continue;
+ const detail=state.page!=='pasture',x=detail?330:a.x*16-70,y=(detail?160:(a.y-13)*18+110)+(p.breath_offset||0)*15;
+ ctx.save();
+ if(!detail&&a.facing_left){ctx.translate(2*x+140,0);ctx.scale(-1,1);}
+ sprite(k==='sheep'&&!a.ready?'shorn':k,x,y,detail?300:140,detail?260:130);
+ ctx.restore();
+ if(focused('animal_'+k)||focused('pasture_'+k)||focused('animal_body'))outline(x,y,detail?300:140,detail?260:130,true);
+ text(k+' · '+a.status+(a.ready?' · '+(k==='chicken'?'Eggs ready':'Wool ready'):''),detail?300:x,detail?550:y+145);
+ if(detail&&a.ready&&k==='chicken'){sprite('egg',430,420,80,80);outline(430,420,80,80,'animal_egg');}
+ }
+ if(state.page==='shearing'){
+ const fleece=document.createElement('canvas');fleece.width=WORLD.width;fleece.height=WORLD.height;
+ const wool=fleece.getContext('2d');
+ // Build fleece on its own layer, then erase individual dot footprints.
+ for(let y=3;y<38;y+=5)for(let x=4;x<57;x+=5){
+  wool.fillStyle='#f5eedc';wool.fillRect(x*16-32,y*15-30,80,75);
+  drawAsset(assetCatalog.objects.wool,x*16-40,y*15-38,96,91,wool,false);
+ }
+ const width=p.shear_dot_width||60;
+ for(const dot of p.sheared||[])wool.clearRect((dot%width)*16,Math.floor(dot/width)*15,16,15);
+ ctx.drawImage(fleece,0,0);
+ if(state.pointer?.x!=null&&state.pointer?.y!=null)sprite('scissors',state.pointer.x*16-30,state.pointer.y*15-30,60,60);
+ }
 }

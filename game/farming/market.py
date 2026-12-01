@@ -2,15 +2,6 @@
 
 
 class FarmMarket:
-    def inventory_items(self):
-        e = self.engine
-        entries = []
-        for seed_id, seed_config in e.config.get("seeds", {}).items():
-            entries.append({"id": f"seed_{seed_id}", "label": f"{seed_config.get('label', seed_id)} seeds", "count": int(e.resources["seeds"].get(seed_id, 0)), "kind": "seed", "seed_id": seed_id, "action": ""})
-        for seed_id, seed_config in e.config.get("seeds", {}).items():
-            entries.append({"id": f"crop_{seed_id}", "label": f"{seed_config.get('label', seed_id)} crops", "count": int(e.resources["crops"].get(seed_id, 0)), "kind": "crop", "seed_id": seed_id, "action": ""})
-        return entries
-
     def fertilizer_price(self):
         e = self.engine
         cfg = e.config.get("fertilizer", {})
@@ -21,7 +12,7 @@ class FarmMarket:
         entries = [("seed", seed_id, f"{e.get_seed_label(seed_id)} seeds", e.resources["seeds"].get(seed_id, 0),
                     int(seed.get("seed_price", max(1, round(int(seed.get("crop_price", 1)) * .8)))))
                    for seed_id, seed in e.config.get("seeds", {}).items()]
-        entries.append(("fertilizer", "fertilizer", "Fertilizer", e.resources["fertilizer"], self.fertilizer_price()))
+
         return entries
 
     def shop_sell_rows(self):
@@ -31,6 +22,7 @@ class FarmMarket:
 
     def buy_item(self, kind, item_id):
         e = self.engine
+        if kind == "fertilizer": return e.response(tts="Fertilizer is available from the prize draw.")
         if kind == "seed":
             seed = e.get_seed_config(item_id)
             if not seed:

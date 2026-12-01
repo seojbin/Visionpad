@@ -7,12 +7,16 @@
     "facilities": "assets/facilities.png",
     "scenes2": "assets/scenes2.png",
     "scene3": "assets/scene3.png",
-    "items2": "../features/fishing/assets/items2.png",
-    "rowan": "../features/npc/assets/rowan.png",
+    "items2": "assets/items2.png",
+    "rowan": "assets/rowan.png",
     "items3": "assets/items3.png",
-    "flower-items": "../features/flowers/assets/flower-items.png",
-    "flower-stages": "../features/flowers/assets/flower-stages.png",
-    "flower-backgrounds": "../features/flowers/assets/flower-backgrounds.png"
+    "flower-items": "assets/flower-items.png",
+    "flower-stages": "assets/flower-stages.png",
+    "flower-backgrounds": "assets/flower-backgrounds.png",
+    "pasture-items": "assets/pasture-items.png",
+    "pets-v3": "assets/pets-v3.png",
+    "pet-room": "assets/pet-room.png",
+    "pet-items": "assets/pet-items.png"
   },
   "backgrounds": {
     "home": {
@@ -140,6 +144,18 @@
         768,
         512
       ]
+    },
+    "pasture": {
+      "texture": "scene3",
+      "source": [
+        770,
+        0,
+        766,
+        486
+      ]
+    },
+    "pet_room": {
+      "texture": "pet-room"
     }
   },
   "facilities": {
@@ -713,12 +729,12 @@
       ]
     },
     "animal_feed": {
-      "texture": "items3",
+      "texture": "pasture-items",
       "source": [
-        0,
         836,
+        450,
         418,
-        418
+        386
       ]
     },
     "kitchen_knife": {
@@ -837,6 +853,303 @@
         634,
         620
       ]
+    },
+    "chicken": {
+      "texture": "pasture-items",
+      "source": [
+        0,
+        0,
+        418,
+        418
+      ]
+    },
+    "sheep": {
+      "texture": "pasture-items",
+      "source": [
+        418,
+        0,
+        418,
+        418
+      ]
+    },
+    "shorn": {
+      "texture": "pasture-items",
+      "source": [
+        836,
+        0,
+        418,
+        418
+      ]
+    },
+    "egg": {
+      "texture": "pasture-items",
+      "source": [
+        0,
+        450,
+        418,
+        386
+      ]
+    },
+    "wool": {
+      "texture": "pasture-items",
+      "source": [
+        418,
+        418,
+        418,
+        418
+      ]
+    },
+    "steamed_egg": {
+      "texture": "pasture-items",
+      "source": [
+        0,
+        836,
+        418,
+        418
+      ]
+    },
+    "fish_egg_pancake": {
+      "texture": "pasture-items",
+      "source": [
+        418,
+        836,
+        418,
+        418
+      ]
+    },
+    "fried_egg": {
+      "texture": "pasture-items",
+      "source": [
+        836,
+        836,
+        418,
+        418
+      ]
+    },
+    "chicken_feed": {
+      "texture": "pasture-items",
+      "source": [
+        836,
+        450,
+        418,
+        386
+      ]
+    },
+    "sheep_feed": {
+      "texture": "pasture-items",
+      "source": [
+        836,
+        450,
+        418,
+        386
+      ]
+    },
+    "rowan_special_red": {
+      "texture": "items",
+      "source": [
+        760,
+        516,
+        212,
+        178
+      ]
+    },
+    "rowan_special_yellow": {
+      "texture": "items",
+      "source": [
+        1012,
+        516,
+        208,
+        179
+      ]
+    },
+    "rowan_special_fish": {
+      "texture": "items2",
+      "source": [
+        330,
+        925,
+        288,
+        246
+      ]
+    },
+    "pet_cat_0": {
+      "texture": "pets-v3",
+      "source": [
+        0,
+        0,
+        313,
+        313
+      ]
+    },
+    "pet_cat_0_sleeping": {
+      "texture": "pets-v3",
+      "source": [
+        0,
+        627,
+        313,
+        313
+      ]
+    },
+    "pet_cat_1": {
+      "texture": "pets-v3",
+      "source": [
+        313,
+        0,
+        313,
+        313
+      ]
+    },
+    "pet_cat_1_sleeping": {
+      "texture": "pets-v3",
+      "source": [
+        313,
+        627,
+        313,
+        313
+      ]
+    },
+    "pet_cat_2": {
+      "texture": "pets-v3",
+      "source": [
+        627,
+        0,
+        313,
+        313
+      ]
+    },
+    "pet_cat_2_sleeping": {
+      "texture": "pets-v3",
+      "source": [
+        627,
+        627,
+        313,
+        313
+      ]
+    },
+    "pet_dog_0": {
+      "texture": "pets-v3",
+      "source": [
+        0,
+        313,
+        313,
+        313
+      ]
+    },
+    "pet_dog_0_sleeping": {
+      "texture": "pets-v3",
+      "source": [
+        0,
+        940,
+        313,
+        313
+      ]
+    },
+    "pet_dog_1": {
+      "texture": "pets-v3",
+      "source": [
+        313,
+        313,
+        313,
+        313
+      ]
+    },
+    "pet_dog_1_sleeping": {
+      "texture": "pets-v3",
+      "source": [
+        313,
+        940,
+        313,
+        313
+      ]
+    },
+    "pet_dog_2": {
+      "texture": "pets-v3",
+      "source": [
+        627,
+        313,
+        313,
+        313
+      ]
+    },
+    "pet_dog_2_sleeping": {
+      "texture": "pets-v3",
+      "source": [
+        627,
+        940,
+        313,
+        313
+      ]
+    },
+    "draw": {
+      "texture": "pets-v3",
+      "source": [
+        940,
+        0,
+        313,
+        313
+      ]
+    },
+    "plant_nutrient": {
+      "texture": "pets-v3",
+      "source": [
+        940,
+        313,
+        313,
+        313
+      ]
+    },
+    "special_feed": {
+      "texture": "pets-v3",
+      "source": [
+        940,
+        627,
+        313,
+        313
+      ]
+    },
+    "medicine": {
+      "texture": "pets-v3",
+      "source": [
+        940,
+        940,
+        313,
+        313
+      ]
+    },
+    "gold_pickaxe": {
+      "texture": "pet-items",
+      "source": [
+        0,
+        0,
+        627,
+        627
+      ]
+    },
+    "gold_rod": {
+      "texture": "pet-items",
+      "source": [
+        627,
+        0,
+        627,
+        627
+      ]
+    },
+    "dog_voucher": {
+      "texture": "pet-items",
+      "source": [
+        0,
+        627,
+        627,
+        627
+      ]
+    },
+    "cat_voucher": {
+      "texture": "pet-items",
+      "source": [
+        627,
+        627,
+        627,
+        627
+      ]
     }
   },
   "pages": {
@@ -908,6 +1221,45 @@
     },
     "shop_calendar": {
       "renderer": "shop_calendar"
+    },
+    "pasture": {
+      "renderer": "pasture"
+    },
+    "animal_detail": {
+      "renderer": "animal_detail"
+    },
+    "shearing": {
+      "renderer": "shearing"
+    },
+    "egg_collect": {
+      "renderer": "egg_collect"
+    },
+    "shop_tools": {
+      "renderer": "shop_buy"
+    },
+    "care": {
+      "renderer": "home",
+      "items": true
+    },
+    "pets": {
+      "renderer": "home",
+      "items": true
+    },
+    "pet_detail": {
+      "renderer": "home",
+      "items": true
+    },
+    "pet_give": {
+      "renderer": "home",
+      "items": true
+    },
+    "pet_names": {
+      "renderer": "home",
+      "items": true
+    },
+    "pet_release": {
+      "renderer": "home",
+      "items": true
     }
   }
 }

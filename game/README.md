@@ -87,7 +87,7 @@ Values are the current `engine/config/game.json` settings.
 
 Fish dishes: see `game/seafood/README.md`.
 
-**Shop and inventory.** The shop sells seeds, fertilizer, a pickaxe (one at a time), a fishing rod and some minerals, and buys crops, food, fish and minerals. Prices change by weekday (`game/village/README.md`). Inventory shows owned items only, twelve per page, gold and food first; tactile frames mark food with an oval, gold with a diamond, other items with rectangles and category symbols.
+**Shop and inventory.** The shop sells seeds, fertilizer, a pickaxe (one at a time), a fishing rod and some minerals, and buys crops, food, fish and minerals. Prices change by weekday (`game/village/README.md`). Inventory shows owned items only, twelve per page, grouped by item category (`engine/items` `CATEGORY_STYLE`): gold, usable items and supplies; food; seeds and crops; fish; minerals, tools and products. Food and usable items have a double frame, other items a single frame with their category symbol.
 
 **Mining and research.** Up to seven rocks a day; a rock takes three hits and its inner dots thin out with damage while the outline stays. Rocks drop stone, copper, iron or diamonds. Pickaxe durability is hidden; a broken tool plays the shared destroy sound.
 

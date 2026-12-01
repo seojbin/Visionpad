@@ -10,12 +10,21 @@ import random
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 class Mining(Feature):
     name = "mining"
 
+    def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
+        for item_id, label in (("stone", "Stone"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")):
+            reg.item(ItemDef(item_id, label, Category.MINERAL, Store("resources", item_id)))
+        reg.item(ItemDef("pickaxe", "Pickaxe", Category.TOOL, Store("resources", "pickaxe"), order=10))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("mine_rocks", "_pickaxe_hits")
         reg.page("mine", objects=self.page_objects, single_press=True, guidance=self.guidance,
                  arrival=self.arrival, detail=self.detail)
@@ -24,10 +33,10 @@ class Mining(Feature):
         reg.hit_test("mine_rock", self.rock_contains)
         reg.spectator("rocks", lambda objects: [{k: r[k] for k in ('id', 'left', 'top', 'width', 'height', 'hits')}
                                                 for r in self.engine.mine_rocks])
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.MINING)
         reg.shop_item("pickaxe", lambda item_id: self.buy_item("pickaxe", item_id),
-                      owned_text=lambda count: "Pickaxe owned. Limit one." if count else None)
-        reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral)
+                      owned_text=lambda count: "Pickaxe owned. Limit one." if count else None, category=Category.TOOL)
+        reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral,
+                      category=Category.MINERAL)
         reg.contribute("shop.buy_items", self.shop_buy_rows, order=order.ShopBuyItems.MINING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.MINING)
         reg.on("reset", self.reset, order=order.Reset.MINING)
@@ -50,11 +59,6 @@ class Mining(Feature):
         targets = [{"id": obj["id"], "x": obj["x"], "y": obj["y"]}
                    for obj in self.page_objects() if obj["type"] == "mine_rock"]
         return "mine", targets, 0, len(targets)
-
-    def inventory_items(self):
-        e = self.engine
-        return [{"id": item_id, "label": label, "count": e.resources[item_id], "kind": item_id, "action": ""}
-                for item_id, label in [("pickaxe", "Pickaxe"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")]]
 
     def pickaxe_price(self):
         e = self.engine
@@ -183,7 +187,7 @@ class Mining(Feature):
             weights = e.boost_rare_weights(weights, ("iron", "diamond"))
             mineral = random.choices(list(weights), weights=list(weights.values()), k=1)[0]
             doubled = random.random() < min(1, level * float(research.get("double_drop_chance_per_level", .15)))
-            amount = e.loot_amount(2 if doubled else 1)
+            amount = e.loot_amount(2 if doubled else 1, activity="mining")
             doubled = amount > 1
             e.add_resource(mineral, amount)
             e.registry.run("activity", "mining", e.MINERAL_LABELS[mineral], amount)
@@ -193,11 +197,12 @@ class Mining(Feature):
             events.append({"kind": "one_shot", "sound": "pickaxe",
                            "progress": rock["hits"] / max(1, int(cfg.get("hits_to_break", 3)))})
         safe_hits = int(cfg.get("pickaxe_safe_hits", 9))
-        break_chance = min(1, max(0, e._pickaxe_hits - safe_hits) * float(cfg.get("pickaxe_break_increment", .05)))
+        break_chance = min(1, max(0, e._pickaxe_hits / (e.config['roulette']['gold_durability_multiplier'] if e.gold_tools.get('pickaxe') else 1) - safe_hits) * float(cfg.get("pickaxe_break_increment", .05)))
         break_chance *= e.buff_multiplier_for("pickaxe_protection")
         item_destroyed = break_chance > 0 and random.random() < break_chance
         if item_destroyed:
             e.resources["pickaxe"] = 0
+            e.gold_tools["pickaxe"] = False
             e._pickaxe_hits = 0
             text += (". " if text else "") + "Pickaxe broken. Buy another at the shop."
         if destroyed:

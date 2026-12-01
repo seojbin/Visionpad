@@ -11,15 +11,16 @@ The lake: a hidden target that moves after every cast and each morning, distance
 | Resource keys created | `resources["fishing_rod"]`, `resources["fish"]` |
 | Shared attributes written | `resources["coin"]` (via `add_resource`); spends time with `consume_time("fish")` |
 | Shared attributes read | `config`, `current_page`, `paused`, `day_ended`, `sleep_until`, `dotpad` |
+| Items | `fishing_rod` (TOOL, `resources`), `<fish>` (FISH, `resources["fish"]`) for every `fishing.fish` config entry; registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.FISHING`, after the mine), `start_of_day` (`StartOfDay.FISHING`, before the mine); emits `activity` ("fishing", "fishing_miss", "tool_broken") |
-| Slots contributed | `inventory.items` (`InventoryItems.FISHING`) |
+| Slots contributed | none |
 | Shop | `fishing_rod` (buy) and `fish` (sell), market priced. Rows in `shop.buy_items` (`ShopBuyItems.FISHING`) and `shop.sell_items` (`ShopSellItems.FISHING`). |
 | State key | `fishing` |
 | Saves | Defaults for all five attributes; older saves get `fishing_rod: 0` and an empty `fish` bag |
 | Engine API provided | `fishing_config()` (seafood; cooking in core), `cast_fishing(x, y)` (tests), `get_fish_price(fish_id)` (shop, for seafood dish prices) |
 | Engine API used | `get_mineral_price` (mining), `boost_rare_weights`, `loot_amount` (seafood), `market_price` (village), `item_destroyed_event` (core) |
 | Config | `engine/config/game.json` → `fishing.*`, `resources.fishing_rod`, `resources.fish`, `time.action_costs.fish` |
-| Client (web) | `game/fishing/client.js` (lake task text with and without a rod, empty-list help); sound `game/fishing/audio/splash.mp3`; texture `game/fishing/assets/items2.png` (fish and fish dishes). The lake sonar is still in `engine/web/core/game-audio.js` (follow-up F16) |
+| Client (web) | `game/fishing/client.js` (lake task text with and without a rod, empty-list help); sound `game/fishing/audio/splash.mp3`; texture `engine/web/spectator/assets/items2.png` (fish and fish dishes). The lake sonar is still in `engine/web/core/game-audio.js` (follow-up F16) |
 | Tests | `engine/tests/python/audio/test_gameplay_audio.py`, `engine/tests/python/audio/test_sound_events.py`, `game/fishing/tests/test_fishing_audio.cjs` (client sounds) |
 
 ## Gameplay
@@ -35,3 +36,7 @@ Zones: near (`near_radius` 4), middle (a circle of 1/6 of the pad area, `middle_
 | high (Luxurious) | Salmon, Rainbow trout | 36 |
 
 Rarity is never spoken. A catch plays splash; a high-grade catch plays splash and shine together; a miss plays neither. Four successful catches are safe, then the break chance rises by 10 points per catch (`rod_safe_catches`, `rod_break_increment`); misses do not wear the rod, a doubled catch counts once, and the breaking cast keeps its catch (plus the destroy sound). The companion shows the lake from `scene3.png`, fish from `assets/items2.png` and the equipped rod while one is owned. Saves from before fishing get an empty fish bag, no rod and zero rod use.
+
+## Rowan and shelter update
+
+`loot_amount(..., activity="fishing")` scopes Rowan's fish-soup double yield to fishing and mining.

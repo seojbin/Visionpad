@@ -5,6 +5,7 @@ Shared state written: resources (rowan_soup, seeds, crops, coin), current_page, 
 Uses the NPC feature's engine API: recent_reaction, npc_voice_profile, rowan_advice, next_rowan_advice.
 Provides engine.market_price() for every priced item and engine.talk_rowan()/submit_rowan_crop().
 """
+from .quests import RowanQuests
 from engine.core import order
 from engine.core.registry import Feature
 from engine.display.icons import IconRenderer
@@ -16,7 +17,7 @@ class Village(Feature):
     name = "village"
 
     def register(self, reg):
-        reg.owns("rowan_stage", "rowan_greeted", "rowan_dialogue", "rowan_submit_open")
+        reg.owns("rowan_daily", "rowan_stage", "rowan_greeted", "rowan_dialogue", "rowan_submit_open")
         reg.page("town", objects=self.town_objects, scene=self.draw_town_scene, icon_grid=True, arrival=self.arrival,
                  detail=lambda: "Village. Shop and Rowan.")
         reg.page("shop_calendar", objects=self.calendar_objects, icon_grid=True)
@@ -36,7 +37,8 @@ class Village(Feature):
         reg.state("calendar", lambda: {"weekday":self.calendar_days()[self.weekday_index()]['name'], "offer":self.calendar_text()})
         reg.on("reset", self.reset, order=order.Reset.VILLAGE)
         reg.on("close_dialogue", self.close_dialogue)
-        reg.save_fields(defaults=("rowan_stage", "rowan_greeted", "rowan_dialogue", "rowan_submit_open"),
+        reg.on("start_of_day", lambda: RowanQuests(self).refresh_daily())
+        reg.save_fields(defaults=("rowan_daily", "rowan_stage", "rowan_greeted", "rowan_dialogue", "rowan_submit_open"),
                         migrate=self.migrate)
         reg.expose("talk_rowan", self.talk)
         reg.expose("submit_rowan_crop", self.submit_crop)
@@ -80,6 +82,7 @@ class Village(Feature):
 
     def reset(self):
         e = self.engine
+        e.rowan_daily = {}
         e.rowan_stage = 'new'
         e.rowan_greeted = False
         e.rowan_dialogue = ''
@@ -100,7 +103,7 @@ class Village(Feature):
         if 'all' in categories or kind in categories:
             percentage = e.config['weekly_market']['bonus_percent' if mode == 'sell' else 'discount_percent']
             price = int(price) * (100 + percentage if mode == 'sell' else 100 - percentage) // 100
-        return e.sale_price(price) if mode == 'sell' else int(price)
+        return e.sale_price(price) if mode == 'sell' else e.purchase_price(price)
 
     def calendar_text(self, index=None):
         e = self.engine
@@ -129,9 +132,24 @@ class Village(Feature):
 
     def rowan_object(self):
         e = self.engine
+        seed_help = self.seed_help_seed() is not None
         return dict(id='town_rowan',type='rowan',x=22,y=6,width=12,height=10,hit_width=10,hit_height=8,
-                    label='Rowan',tts='Rowan. Quest available.' if e.rowan_stage!='done' else 'Rowan.',
-                    quest_available=e.rowan_stage!='done',action='talk_rowan')
+                    label='Rowan',tts=self.rowan_hover_text(),
+                    quest_available=seed_help or RowanQuests(self).available(),action='talk_rowan')
+
+    def seed_help_seed(self):
+        """Offer one plantable crop seed whenever the crop-seed bag is empty."""
+        e = self.engine
+        crops = e.config.get('seeds', {})
+        owned = e.resources.get('seeds', {})
+        if not crops or any(owned.get(seed, 0) > 0 for seed in crops):
+            return None
+        return 'carrot' if 'carrot' in crops else next(iter(crops))
+
+    def rowan_hover_text(self):
+        if self.seed_help_seed() is not None:
+            return 'Rowan. Seeds available. Talk to me.'
+        return 'Rowan. Quest available.' if RowanQuests(self).available() else 'Rowan.'
 
     def town_nav_objects(self):
         e = self.engine
@@ -152,7 +170,7 @@ class Village(Feature):
                  label='Shop', tts='Shop. Buy or sell.', action='open_shop'),
             dict(id='town_scene_rowan', type='town_hitbox', skip_grid=True,
                  x=10, y=19, width=7, height=7, hit_width=9, hit_height=9,
-                 label='Rowan', tts='Rowan. Quest available.' if e.rowan_stage != 'done' else 'Rowan.',
+                 label='Rowan', tts=self.rowan_hover_text(),
                  action='talk_rowan'),
             dict(id='town_road_mine', type='town_hitbox', skip_grid=True,
                  x=20, y=16, width=9, height=5, hit_width=11, hit_height=7,
@@ -165,99 +183,63 @@ class Village(Feature):
                  label='Home', tts='Home. Go west.', action='travel:home'),
         ]
 
+    # Shop building: raised outline, lowered interior (the old engraved, fully raised block was hard to read).
+    SHOP = ('000000111111111000000',
+            '000001000000000100000',
+            '000010000000000010000',
+            '000100000000000001000',
+            '001000000000000000100',
+            '010000000000000000010',
+            '111111111111111111111',
+            '010000000000000000010',
+            '010000000000000000010',
+            '010111000000000111010',
+            '010101000000000101010',
+            '010111001111100111010',
+            '010000001000100000010',
+            '010000001000100000010',
+            '010000001000100000010',
+            '010000001001100000010',
+            '010000001000100000010',
+            '010000001000100000010',
+            '011111111000111111110')
+
     def draw_town_scene(self):
+        """Village map, drawn to the tactile design rules (README.md, "Tactile design rules").
+
+        Roads are two raised edge lines. Every symbol keeps at least one lowered pin from the road
+        edges: the edges stop short of the road-end arrows and of the shop instead of running into them.
+        """
         e = self.engine
         pad = e.dotpad
-        # 1. 상단 아이콘(하단 y=10)과 2칸 떨어진 y=12, 13에 2칸 두께 경계선 표시
+        # Divider under the icon row (two pins thick), as on the home and shop pages.
         pad.draw_line(0, 12, pad.width - 1, 12)
         pad.draw_line(0, 13, pad.width - 1, 13)
 
-        # 2. 마을 길 외곽선 (세로길 x: 16~24, 가로길 y: 24~30, 경계선 y=13과 맞닿음)
+        # North-south road: edges at x=16 and x=24, open where the east-west road crosses.
         for y in range(13, pad.height):
             if not (24 <= y <= 30):
                 pad.set_dot(16, y)
                 pad.set_dot(24, y)
-        for x in range(0, 34):
+        # East-west road: edges at y=24 and y=30, from x=5 (clear of the home arrow) to x=32 (clear of the shop).
+        for x in range(5, 33):
             if not (16 < x < 24):
                 pad.set_dot(x, 24)
                 pad.set_dot(x, 30)
 
-        # 3. 길 내부 중앙선만 넓은 간격(4칸 주기)의 점선으로 표시
-        for y in range(20, 34, 4):
-            pad.set_dot(20, y)
-        for x in range(8, 32, 4):
-            if x != 20:
-                pad.set_dot(x, 27)
+        # Rowan beside the crossroads (small person sign).
+        e.draw_icon_pattern(10, 19, ('01110', '01110', '00100', '11111', '10001'))  # one connected shape
+        # Road-end arrows: small solid triangles, one lowered pin from each edge.
+        e.draw_icon_pattern(20, 16, ('00100', '01110', '11111'))          # north: mine
+        e.draw_icon_pattern(20, 37, ('11111', '01110', '00100'))          # south: fishing lake
+        e.draw_icon_pattern(2, 27, ('001', '011', '111', '011', '001'))  # west: home
+        # Shop, east of the crossroads: x 33..53, y 16..34.
+        e.draw_icon_pattern(43, 25, self.SHOP)
 
-        # 4. 사거리 바깥 좌상단(x=10, y=19)에 배치된 NPC 로완
-        e.draw_icon_pattern(10, 19, (
-            '01110',
-            '01110',
-            '11111',
-            '01110',
-            '01010',
-        ))
-
-        # 5. 상행 길 끝 화살표 ▲ (광산 이동: x=20, y=16)
-        e.draw_icon_pattern(20, 16, (
-            '00100',
-            '01110',
-            '11111',
-        ))
-
-        # 6. 하행 길 끝 화살표 ▼ (낚시터 이동: x=20, y=37)
-        e.draw_icon_pattern(20, 37, (
-            '11111',
-            '01110',
-            '00100',
-        ))
-
-        # 7. 좌측 길 끝 화살표 ◀ (집 이동: x=2, y=27)
-        e.draw_icon_pattern(2, 27, (
-            '001',
-            '011',
-            '111',
-            '011',
-            '001',
-        ))
-
-        # 8. 우측 상점 건물: 전체를 꽉 채우고(양각) 처마선·창문·출입문만 음각(0)으로 표현
-        # (a) 꽉 채운 박공지붕 (y: 14~20, 경계선 아래에 밀착)
-        for dy in range(7):
-            half = 4 + dy
-            y = 14 + dy
-            for x in range(43 - half, 43 + half + 1):
-                pad.set_dot(x, y, 1)
-        # 지붕 중앙 작은 음각 창
-        for wx in (42, 43, 44):
-            pad.set_dot(wx, 17, 0)
-
-        # (b) 지붕과 벽면을 구분하는 음각 처마 라인 (y = 21)
-        for x in range(34, 53):
-            pad.set_dot(x, 21, 0)
-        pad.set_dot(34, 21, 1)
-        pad.set_dot(52, 21, 1)
-
-        # (c) 꽉 채운 건물 외벽 (x: 34~52, y: 22~34)
-        for y in range(22, 35):
-            for x in range(34, 53):
-                pad.set_dot(x, y, 1)
-
-        # (d) 좌/우 창문을 음각(0)으로 파내기 (3x3 창문)
-        for wy in range(24, 27):
-            for wx in (36, 37, 38, 48, 49, 50):
-                pad.set_dot(wx, wy, 0)
-
-        # (e) 중앙 출입문을 음각(0)으로 파내고 문손잡이만 양각(1)으로 표시
-        for y in range(26, 35):
-            for x in range(41, 46):
-                pad.set_dot(x, y, 0)
-        pad.set_dot(44, 30, 1)
-
-    def show_rowan(self, text, page='rowan_dialogue', events=None):
+    def show_rowan(self, text, page='rowan_dialogue', events=None, include_reaction=True):
         """Rowan speaks a quest line: the NPC feature adds a one-time reaction and Rowan's voice."""
         e = self.engine
-        reaction = e.recent_reaction("shopkeeper")
+        reaction = e.recent_reaction("shopkeeper") if include_reaction else None
         if reaction:
             text += " " + reaction
         e.rowan_dialogue=text
@@ -276,6 +258,16 @@ class Village(Feature):
     def talk(self):
         e = self.engine
         if e.current_location != 'town': return e.response(tts='Rowan is in the village.')
+        seed = self.seed_help_seed()
+        if seed is not None:
+            # No new quest/save state: owning the gift prevents repeat grants.
+            e.resources.setdefault('seeds', {}).setdefault(seed, 0)
+            e.add_resource('seeds', 1, item=seed)
+            label = e.get_seed_label(seed).lower()
+            return self.show_rowan(
+                f"Out of seeds? I found a {label} seed on the path. Here, take it. "
+                "Plant it on your farm and water it. Come talk to me again when you're ready.",
+                include_reaction=False)
         cfg=e.config['rowan']
         if e.rowan_stage=='new':
             e.resources['foods']['rowan_soup']=e.resources['foods'].get('rowan_soup',0)+1
@@ -294,12 +286,14 @@ class Village(Feature):
         if e.rowan_stage=='vegetable_requested':
             text = 'Choose one vegetable to give me. You can leave and come back anytime.' if any(e.resources['crops'].values()) else 'You have no vegetables yet. Plant a seed, water it each day, and sleep until it grows. Come back after harvesting.'
             return self.show_rowan(text, 'rowan_submit')
-        return self.show_rowan(e.next_rowan_advice())
+        return RowanQuests(self).talk() or self.show_rowan(e.next_rowan_advice())
 
     def rowan_objects(self):
         e = self.engine
         result=[]
         if e.current_page!='rowan_submit': return result
+        if e.rowan_stage != 'vegetable_requested':
+            return RowanQuests(self).objects() + [e.back_arrow('rowan_back','Back to village','return_scene')]
         for key in e.config['seeds']:
             count=e.resources['crops'].get(key,0)
             if count:
@@ -312,7 +306,8 @@ class Village(Feature):
 
     def submit_crop(self, seed):
         e = self.engine
-        if e.current_page!='rowan_submit' or not e.rowan_submit_open or e.rowan_stage!='vegetable_requested':return e.response()
+        if e.current_page!='rowan_submit' or not e.rowan_submit_open :return e.response()
+        if e.rowan_stage != 'vegetable_requested': return RowanQuests(self).submit(seed)
         if seed not in e.config['seeds'] or e.resources['crops'].get(seed,0)<1:
             return e.response(tts='No vegetable to give.')
         e.add_resource('crops', -1, item=seed)

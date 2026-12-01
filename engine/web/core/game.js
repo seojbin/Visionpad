@@ -36,6 +36,8 @@ let lastPointerSendAt = 0;
 let hoverTimer = null;
 let objectSignature = "";
 let scoreTimer = null;
+let speechWarmTimer = null;
+let speechWarmPage = null;
 const gameSpeech = new GameSpeech({
     getContext: () => { gameAudio.unlock(); return gameAudio.context; },
     onCaption: text => { document.getElementById("caption").textContent = text; },
@@ -56,6 +58,7 @@ function unlockSpeech() { gameAudio.unlock(); return gameSpeech.unlock(); }
 function speak(text, important=true) { return announce(text, important ? "action" : "hover"); }
 gameSpeech.voices().then(info => {
     const ready = info.profiles.every(profile => profile.ready);
+    if(ready)gameSpeech.preload(["Home.","Bed","Research","Kitchen","Care","Pet house."]);
     document.getElementById("voice-info").textContent = ready
         ? "Consistent English voices · Guide and Rowan"
         : "English voices need setup. Follow the project speech setup guide.";
@@ -174,6 +177,33 @@ function paintPointerCursor() {
     ctx.ellipse((pointerX+.5)*pitchX,(pointerY+.5)*pitchY,pitchX*.85,pitchY*.85,0,0,Math.PI*2);
     ctx.stroke();
 }
+// Scene hitboxes and menu icons represent the same companion object.
+// Normalize only the observer snapshot; never alter gameplay or audio state.
+function companionState(source, hover = source?.hover_object) {
+    if (!source) return source;
+    const aliases = {
+        home_scene_bed: "home_bed", home_scene_chest: "home_chest",
+        home_scene_stove: "home_stove", home_scene_flower: "houseplant",
+        town_scene_shop: "town_shop", town_scene_rowan: "town_rowan",
+        town_road_mine: "town_nav_mine", town_road_fishing: "town_nav_fishing",
+        shop_scene_sell: "shop_sell_choice", shop_scene_buy: "shop_buy_choice",
+        shop_scene_calendar: "shop_calendar"
+    };
+    return {...source, hover_object: aliases[hover] || hover || null};
+}
+function currentCompanionState(source) {
+    const inspecting = detailMode && source === currentState && (pointerInside || document.activeElement === canvas)
+        && !source?.sleeping && !source?.paused;
+    return companionState(source, inspecting
+        ? findInspectObject(source, pointerX, pointerY)?.id ?? null
+        : source?.hover_object);
+}
+function publishCompanionState() {
+    if (currentState) window.dispatchEvent(new CustomEvent("dotdew-state", {
+        detail: currentCompanionState(currentState)
+    }));
+}
+
 function inspectPointer() {
     if (!detailMode || !currentState || currentState.sleeping || currentState.paused) return;
     const obj = findInspectObject(currentState,pointerX,pointerY);
@@ -183,6 +213,7 @@ function inspectPointer() {
         lastDetailAnnouncement = key;
         announce(description,"hover");
     }
+    publishCompanionState();
     // The pointer is drawn locally because inspect mode never sends game movement.
     drawDotMatrix(canvas,ctx,currentState.dots,currentState.width,currentState.height);
     paintPointerCursor();
@@ -199,6 +230,7 @@ function setDetailMode(enabled) {
     } else if (currentState) {
         drawDotMatrix(canvas,ctx,currentState.dots,currentState.width,currentState.height);
         paintPointerCursor();
+        publishCompanionState();
     }
 }
 
@@ -282,7 +314,7 @@ function drawState(state) {
         });
     }
     paintPointerCursor();
-    window.dispatchEvent(new CustomEvent("dotdew-state", {detail:state}));
+    window.dispatchEvent(new CustomEvent("dotdew-state", {detail:currentCompanionState(state)}));
     updateStatus();
     if (detailMode && (pointerInside || document.activeElement === canvas)) inspectPointer();
 }
@@ -295,13 +327,31 @@ async function handleResponse(response, audioToken) {
 
     if (data.state) {
         drawState(data.state);
+        if(speechWarmPage!==data.state.page){
+            speechWarmPage=data.state.page;clearTimeout(speechWarmTimer);
+            speechWarmTimer=setTimeout(()=>{
+                const labels=(currentState?.inspect_objects||[]).map(o=>o.short_description||o.description||o.label).filter(Boolean);
+                gameSpeech.preload(labels);
+            },400);
+        }
     }
 
     // Passive visual observer: no input or game logic depends on this listener.
-    try { window.dispatchEvent(new CustomEvent("dotdew-observer", {detail: {state:data.state, events:data.sound_events || [], message:data.tts, priority:data.priority, sfx:data.sfx}})); } catch (error) { console.warn("Observer unavailable", error); }
+    try { window.dispatchEvent(new CustomEvent("dotdew-observer", {detail: {state:currentCompanionState(data.state), events:data.sound_events || [], message:data.tts, priority:data.priority, sfx:data.sfx}})); } catch (error) { console.warn("Observer unavailable", error); }
 
     if (data.tts && playAudio) gameAudio.miningNarrationToken++;
-    gameAudio.handle(data.state, playAudio ? data.sound_events || [] : [], playAudio ? data.sfx : null);
+    const delayedSound=playAudio&&data.tts_after_sound;
+    let resultReady=null;
+    const audioEvents=(data.sound_events||[]).filter(e=>!delayedSound||e.sound!==delayedSound);
+    gameAudio.handle(data.state, playAudio ? audioEvents : [], playAudio ? data.sfx : null);
+    if(delayedSound){
+        const delay=Math.max(0,Number(data.tts_delay_ms)||1000);
+        resultReady=new Promise(resolve=>{
+            let started=false;
+            const onStart=at=>{if(started)return;started=true;setTimeout(resolve,delay+Math.max(0,(at-gameAudio.context.currentTime)*1000));};
+            gameAudio.oneShot(delayedSound,null,false,0,{onStart}).finally(()=>{if(!started)setTimeout(resolve,delay);});
+        });
+    }
     const score = (data.sound_events || []).filter(e=>e.kind === "correct").reduce((n,e)=>n+e.count,0);
     if(score) {
         clearTimeout(scoreTimer);
@@ -315,7 +365,7 @@ async function handleResponse(response, audioToken) {
     }
 
     if (data.tts) {
-        announce(data.tts, data.priority || "action", data.speech_profile || "system", data.speech_channel || "general");
+        gameSpeech.say(data.tts,{priority:data.priority||"action",profile:data.speech_profile||"system",channel:data.speech_channel||"general",notBefore:resultReady});
     }
 }
 
@@ -416,7 +466,7 @@ async function loadState() {
     } catch(error) { connection(false,"Connection error · Check the server"); }
 }
 canvas.addEventListener("pointerenter", event=>{mouseContact=true;pointerInside=true; eventToLogical(event);sendMoveIfPossible(true)});
-canvas.addEventListener("pointerleave", ()=>{mouseContact=false;pointerInside=false;lastDetailAnnouncement=null;clearTimeout(hoverTimer)});
+canvas.addEventListener("pointerleave", ()=>{mouseContact=false;pointerInside=false;lastDetailAnnouncement=null;clearTimeout(hoverTimer);if(detailMode)window.dispatchEvent(new CustomEvent("dotdew-state",{detail:companionState(currentState,null)}))});
 canvas.addEventListener("pointermove", event=>{
     if (!event.isPrimary) return;
     mouseContact=true;
@@ -636,9 +686,10 @@ window.DotdewInput = {
 loadState();
 // Serialize visual refreshes with pointer input to avoid stale snapshots.
 let visualPollPending = false;
+let lastPastureVisualPoll = 0;
 let visualPollTimer = null;
 let clientSettingsSignature = "";
-const delayedVisualPages = ["cooking", "water_minigame", "fertilizer_minigame"];
+const delayedVisualPages = ["home","pasture", "animal_detail", "pet_detail","cooking", "water_minigame", "fertilizer_minigame"];
 function applyClientSettings(settings = {}) {
     const signature = JSON.stringify(settings);
     if (signature === clientSettingsSignature) return;
@@ -651,6 +702,10 @@ function applyClientSettings(settings = {}) {
     visualPollTimer = setInterval(refreshDelayedVisuals, visualRefreshIntervalMs);
 }
 function refreshDelayedVisuals() {
+    if (["home", "pasture", "animal_detail", "pet_detail"].includes(currentState?.page)) {
+        if (performance.now()-lastPastureVisualPoll < 500) return;
+        lastPastureVisualPoll=performance.now();
+    }
     if (visualPollPending || document.hidden || (!delayedVisualPages.includes(currentState?.page) && !currentState?.sleeping) || currentState.paused) return;
     visualPollPending = true;
     const audioToken = captureAudioRequest();

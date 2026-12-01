@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 import math
 
+from engine.items import Category, Frame, ItemDef, style_of
+
 
 @dataclass(frozen=True)
 class IconGrid:
@@ -34,9 +36,152 @@ class IconGrid:
         return result
 
 
+class SymbolTable(dict):
+    """Canonical symbols; a retired name resolves to the symbol that replaced it.
+
+    Iterating lists only the canonical vocabulary (the icon lab catalogs it); indexing or .get()
+    with an old name ("rowan", "chest", "nav_up", ...) returns the replacing symbol's rows.
+    """
+    def __init__(self, symbols, aliases):
+        super().__init__(symbols)
+        self.aliases = dict(aliases)
+        unknown = set(self.aliases.values()) - set(symbols)
+        if unknown:
+            raise ValueError(f"Aliases point at unknown symbols: {sorted(unknown)}")
+
+    def canonical(self, name):
+        return name if dict.__contains__(self, name) else self.aliases.get(name, name)
+
+    def __missing__(self, name):
+        if name in self.aliases:
+            return dict.__getitem__(self, self.aliases[name])
+        raise KeyError(name)
+
+    def __contains__(self, name):
+        return dict.__contains__(self, name) or name in self.aliases
+
+    def get(self, name, default=None):
+        return self[name] if name in self else default
+
+
+SYMBOLS = {
+    # Items
+    'seed':    ('010',
+                '111',
+                '010'),
+    'crop':    ('10001',
+                '01010',
+                '00100',
+                '00100',
+                '01110'),
+    'fish':    ('0111001',
+                '1000110',
+                '1000100',
+                '1000110',
+                '0111001'),
+    'mineral': ('00100',
+                '01010',
+                '10001',
+                '01010',
+                '00100'),
+    'tool':    ('11111',
+                '00100',
+                '00100',
+                '00100'),
+    'water':   ('00100',
+                '01010',
+                '10001',
+                '10001',
+                '01110'),
+    'coin':    ('01110',
+                '10001',
+                '10101',
+                '10001',
+                '01110'),
+    # Open basket ("U"): the shop row shows gold, bag, tool and page together, and closed outlines
+    # of different form are the pairs readers confuse most (Gill & James 1973).
+    'bag':     ('1000001',
+                '1000001',
+                '1000001',
+                '0100010',
+                '0011100'),
+    # Places and people
+    # Head, neck and shoulders joined into one shape: with a gap under the head it was felt as two objects.
+    'person':  ('01110',
+                '01110',
+                '00100',
+                '11111',
+                '10001'),
+    'bed':     ('1000000',
+                '1110000',
+                '1111111',
+                '1000001'),
+    'pot':     ('0011100',
+                '1111111',
+                '0100010',
+                '0100010',
+                '0111110'),
+    'page':    ('11110',
+                '10011',
+                '10001',
+                '10001',
+                '11111'),
+    # Direction and state (small solid signs)
+    'arrow_up':    ('00100',
+                    '01110',
+                    '11111'),
+    'arrow_down':  ('11111',
+                    '01110',
+                    '00100'),
+    'arrow_right': ('100',
+                    '110',
+                    '111',
+                    '110',
+                    '100'),
+    'check':   ('000001',
+                '000011',
+                '100110',
+                '111100',
+                '011000'),
+    # No symbol: the frame alone (ordinary items, unknown kinds).
+    'material': (),
+}
+
+# Retired symbol names -> the symbol that replaced them (23 names became 14 symbols plus "material").
+SYMBOL_ALIASES = {
+    'rowan': 'person', 'npc': 'person', 'shop_npc': 'bag',
+    'chest': 'page', 'calendar': 'page', 'save': 'page', 'research': 'page',
+    'stove': 'pot', 'tools': 'tool',
+    'harvest': 'crop', 'plant': 'seed',
+    'sell': 'coin', 'buy': 'bag',
+    'nav_up': 'arrow_up', 'nav_down': 'arrow_down', 'start': 'arrow_right',
+}
+
+
+def draw_single(dotpad, obj):
+    """One outline just inside the object box (11x9 pins on the 12x10 icon grid)."""
+    x, y = round(obj['x']), round(obj['y'])
+    rx = max(2, int(obj.get('width', 12)) // 2 - 1)
+    ry = max(2, int(obj.get('height', 10)) // 2 - 1)
+    dotpad.draw_box(x, y, max(2, 2 * rx), max(2, 2 * ry))
+
+
+def draw_double(dotpad, obj):
+    """The single outline plus a second one two pins inside it."""
+    draw_single(dotpad, obj)
+    x, y = round(obj['x']), round(obj['y'])
+    rx = max(2, int(obj.get('width', 12)) // 2 - 1)
+    ry = max(2, int(obj.get('height', 10)) // 2 - 1)
+    dotpad.draw_box(x, y, max(2, 2 * (rx - 2)), max(2, 2 * (ry - 2)))
+
+
+# Frame style -> drawing; engine/items CATEGORY_STYLE picks the style per item category.
+FRAMES = {Frame.SINGLE: draw_single, Frame.DOUBLE: draw_double}
+
+
 @dataclass(frozen=True)
 class IconSpec:
-    frame: str = 'rectangle'
+    frame: Frame = Frame.SINGLE
     symbol: str = 'material'
     pattern: tuple = ()
 
@@ -45,33 +190,14 @@ class IconRenderer:
     """One thin frame plus one filled semantic symbol; optional selection/progress overlays."""
     TYPES = frozenset(('save_slot',))
 
-    PATTERNS = {
-        'seed': ('01110','11111','01110'),
-        'crop': ('00100','01110','11111','11111','01110'),
-        'fish': ('0011000','0111101','1111111','0111101','0011000'),
-        'mineral': ('00100','01110','11111','01110','00100'),
-        'tool': ('11111','11111','00100','00100','00100'),
-        'material': ('11111','11111','11111'),
-        'food': ('0111110','1111111','0111110'),
-        'coin': ('01110','11111','11111','01110'),
-        'bed': ('1100000','1100000','1111111','1111111','1111111'),
-        'chest': ('0111110','1111111','1111111','1111111','1111111'),
-        'stove': ('0010100','0111110','1111111','1111111','0111110'),
-        'shop_npc': ('0011100','0111110','1111111','0111110','0111110'),
-        'rowan': ('0011100','0011100','0111110','1111111','1111111'),
-        'calendar': ('10101','11111','11111','11111','11111'),
-        'save': ('11110','11111','11111','11111','11111'),
-        'water': ('00100','01110','11111','11111','01110'),
-        'harvest': ('10101','11111','11111','01110','00100'),
-        'start': ('01000','01100','01110','01100','01000'),
-        'sell': ('0111110','1111000','0111110','0001111','0111110'),
-        'buy': ('1111100','1111110','1111100','1111110','1111100'),
-        'check': ('000001','000011','100110','111100','011000'),
-        'nav_up': ('0001000','0011100','0111110','1111111','0011100'),
-        'nav_down': ('0011100','1111111','0111110','0011100','0001000'),
-    }
-
-    ALIASES = dict.fromkeys(('stone','copper','iron','diamond'), 'mineral') | dict.fromkeys(('pickaxe','fertilizer','fishing_rod'), 'tool')
+    # Shared symbol vocabulary (tactile design rules in README.md, sources there).
+    # Symbols shown together differ in structure class, not only in outline shape (Gill & James 1973):
+    #   solid: seed, arrows | open lines: crop, tool, bed, check, bag | closed: mineral, water, page, pot
+    #   closed + feature: fish (tail), coin (centre pin), person (solid head on open shoulders)
+    # 14 symbols, at most 7x5 pins so a lowered pin always separates them from the frame.
+    # Small signs (arrows, the person's head, the tool head) may be solid; anything wider is an
+    # outline with a lowered interior. Old names (bed's "chest", "rowan", "nav_up" ...) are aliases.
+    PATTERNS = SymbolTable(SYMBOLS, SYMBOL_ALIASES)
 
     def __init__(self, engine):
         self.engine = engine
@@ -83,49 +209,54 @@ class IconRenderer:
         return self.TYPES | self.engine.registry.icon_patterns.keys()
 
     def category(self, kind):
+        """Symbol name for a non-item kind: a feature's reg.icon_alias, else the kind itself."""
         aliased = self.engine.registry.icon_aliases.get(kind)
-        return aliased if aliased else self.ALIASES.get(kind, kind or 'material')
+        return aliased if aliased else kind or 'material'
+
+    def style(self, ref):
+        """(frame, symbol) for an ItemDef, a Category, an item id or category value; else a symbol name
+        in a single frame. Items come from engine.registry.items, styles from CATEGORY_STYLE."""
+        if isinstance(ref, (ItemDef, Category)):
+            return style_of(ref)
+        item = self.engine.registry.items.get(ref)
+        if item is not None:
+            return style_of(item)
+        # Not `ref in Category`: a plain string there raises TypeError on Python 3.11 (3.12+ only).
+        try:
+            return style_of(Category(ref))
+        except ValueError:
+            return Frame.SINGLE, self.category(ref)
 
     def spec(self, obj):
         kind = obj.get('type')
         symbol = kind
-        frame = 'rectangle'
+        frame = Frame.SINGLE
         pattern = ()
         registry = self.engine.registry
         if kind in registry.icon_patterns:
-            if kind in registry.icon_symbols:
+            styled = registry.icon_styles[kind](obj) if kind in registry.icon_styles else None
+            if styled is not None:
+                frame, symbol = self.style(styled)
+                symbol = symbol or 'material'
+            elif kind in registry.icon_symbols:
                 symbol = registry.icon_symbols[kind](obj)
             if registry.icon_patterns[kind]:
                 pattern = registry.icon_patterns[kind](obj)
         elif kind == 'save_slot': symbol = 'save'
-        if symbol == 'food': frame = 'double_rectangle'
-        # Rowan도 다른 아이콘과 동일하게 1칸 테두리(rectangle) 적용
         return IconSpec(frame, symbol, pattern)
 
-    def frame(self, obj, shape='rectangle'):
-        """Rowan 포함 모든 일반 버튼을 외곽 1줄 테두리(11x9)로 동일하게 렌더링."""
-        if shape == 'ellipse': shape = 'double_rectangle'
-        x, y = round(obj['x']), round(obj['y'])
-        rx = max(2, int(obj.get('width', 12)) // 2 - 1)
-        ry = max(2, int(obj.get('height', 10)) // 2 - 1)
-
-        if shape in ('rectangle', 'quest_rectangle', 'double_rectangle'):
-            insets = (0, 2) if shape == 'double_rectangle' else (0,)
-            for inset in insets:
-                w = max(2, 2 * (rx - inset))
-                h = max(2, 2 * (ry - inset))
-                self.dotpad.draw_box(x, y, w, h)
-            return
-        self.dotpad.draw_box(x, y, 2 * rx, 2 * ry)
+    def frame(self, obj, shape=Frame.SINGLE):
+        """Draw one of the FRAMES styles around the object."""
+        FRAMES[Frame(shape)](self.dotpad, obj)
 
     def pattern(self, x, y, rows):
         self.engine.draw_icon_pattern(x, y, rows)
 
     def catalog(self, obj, kind):
-        symbol = self.category(kind)
-        self.frame(obj, 'double_rectangle' if symbol == 'food' else 'rectangle')
-        if symbol != 'food':
-            self.pattern(obj['x'], obj['y'], self.PATTERNS.get(symbol, self.PATTERNS['material']))
+        frame, symbol = self.style(kind)
+        self.frame(obj, frame)
+        if symbol:
+            self.pattern(obj['x'], obj['y'], self.PATTERNS.get(symbol, ()))
 
     def draw(self, obj):
         if obj.get('type') not in self.types: return False
@@ -134,9 +265,7 @@ class IconRenderer:
             return False
         spec = self.spec(obj)
         self.frame(obj, spec.frame)
-        if spec.frame == 'double_rectangle':
-            return True
-        rows = spec.pattern or self.PATTERNS.get(spec.symbol, self.PATTERNS['material'])
+        rows = spec.pattern or self.PATTERNS.get(spec.symbol, ())
         self.pattern(obj['x'], obj['y'], rows)
         return True
 

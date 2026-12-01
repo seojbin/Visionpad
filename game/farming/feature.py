@@ -10,6 +10,7 @@ import copy
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 from game.farming.care import CareMinigame
 from game.farming.drawing import FarmDrawing
 from game.farming.market import FarmMarket
@@ -20,10 +21,25 @@ CARE_PAGES = ("water_minigame", "fertilizer_minigame")
 class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
     name = "farming"
 
+    def register_items(self, reg):
+        """Items this feature owns (engine/items). The inventory, icons, shop and Rowan read them
+        from engine.registry.items; counts stay in the attributes their Store points at."""
+        seeds = self.engine.config.get("seeds", {})
+        reg.item(ItemDef("fertilizer", "Fertilizer", Category.SUPPLY, Store("resources", "fertilizer"), order=10))
+        for index, (seed_id, seed) in enumerate(seeds.items()):
+            reg.item(ItemDef(f"seed_{seed_id}", f"{seed.get('label', seed_id)} seeds", Category.SEED,
+                             Store("resources", "seeds", seed_id), order=10 + index, ref=seed_id))
+        for index, (seed_id, seed) in enumerate(seeds.items()):
+            reg.item(ItemDef(f"crop_{seed_id}", f"{seed.get('label', seed_id)} crops", Category.CROP,
+                             Store("resources", "crops", seed_id), order=10 + index, ref=seed_id))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("farm_plots", "seed_select_plot_id", "detail_plot_id", "care_mode", "care_targets",
                  "care_dragging", "care_collected_ids", "care_visible_until")
-        reg.page("farm", objects=self.farm_objects, detail=lambda: "Farm. Choose a plot to manage your crops.")
+        reg.page("farm", objects=self.farm_objects, scene=self.draw_farm_exits,
+                 detail=lambda: "Farm. Choose a plot to manage your crops. Exits: pasture at the bottom left, home at the bottom right.")
+        reg.object_tts("farm_hitbox", lambda obj: str(obj.get("label") or "Object").strip())
         reg.page("plot_detail", objects=self.plot_detail_objects, scene=self.draw_detail_scene,
                  icon_grid=True, icon_only=("care_button",), layout=self.detail_layout,
                  detail=lambda: "Plot details. Plant, water, or fertilize.")
@@ -64,12 +80,11 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         reg.state("care", self.care_state)
         reg.spectator("plots", self.spectator_plots)
         reg.spectator("care_targets", self.spectator_care_targets)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FARMING)
         reg.contribute("shop.buy_items", self.shop_buy_rows, order=order.ShopBuyItems.FARMING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.FARMING)
-        reg.shop_item("seed", lambda item_id: self.buy_item("seed", item_id))
-        reg.shop_item("fertilizer", lambda item_id: self.buy_item("fertilizer", item_id))
-        reg.shop_item("crop", sell=self.sell_crop)
+        reg.shop_item("seed", lambda item_id: self.buy_item("seed", item_id), category=Category.SEED)
+        reg.shop_item("fertilizer", lambda item_id: self.buy_item("fertilizer", item_id), category=Category.SUPPLY)
+        reg.shop_item("crop", sell=self.sell_crop, category=Category.CROP)
         reg.on("reset", self.reset, order=order.Reset.FARMING)
         reg.on("end_of_day", self.grow, order=order.EndOfDay.FARMING)
         reg.on("leave_activity", self.clear_care, order=order.LeaveActivity.FARMING)
@@ -119,7 +134,8 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
     def detail_layout(self, objects):
         for obj in objects:
             if obj['type'] == 'growth_gauge':
-                obj.update(x=30, y=16, hit_width=42, hit_height=5)
+                # Rows 15-19: one lowered row below the double divider (rows 12-13) and above the field.
+                obj.update(x=30, y=17, hit_width=42, hit_height=5)
             elif obj['type'] == 'plot_detail_field':
                 obj.update(x=30, y=30, hit_width=44, hit_height=18)
 
@@ -252,9 +268,21 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
                 obj["action"] = f"open_plot_detail:{plot['id']}"
             objects.append(obj)
 
+        objects.append(dict(id="farm_pasture",type="arrow",direction="left",x=3,y=35,label="Pasture",action="travel:pasture"))
+        # Tactile exits at both bottom corners, so the player can travel from the graphic itself
+        # (Pasture <- Farm -> Home), clear of the plots by one lowered pin.
+        objects.append(dict(id="farm_road_pasture", type="farm_hitbox", skip_grid=True, x=1, y=37, width=3, height=5,
+                            hit_width=5, hit_height=7, label="Pasture", tts="Pasture. Go west.", action="travel:pasture"))
+        objects.append(dict(id="farm_road_home", type="farm_hitbox", skip_grid=True, x=58, y=37, width=3, height=5,
+                            hit_width=5, hit_height=7, label="Home", tts="Home. Go east.", action="travel:home"))
         for obj in farm.get("objects", []):
             objects.append(dict(obj))
         return objects
+
+    def draw_farm_exits(self):
+        e = self.engine
+        e.draw_icon_pattern(1, 37, ('001', '011', '111', '011', '001'))
+        e.draw_icon_pattern(58, 37, ('100', '110', '111', '110', '100'))
 
     def plot_detail_objects(self):
         e = self.engine
@@ -292,7 +320,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         if state["fertilized"]:
             fertilizer_text = "Fertilized"
         elif int(e.resources.get("fertilizer", 0)) <= 0:
-            fertilizer_text = "No fertilizer. Buy at the shop."
+            fertilizer_text = "No fertilizer. Available from the prize draw."
         else:
             fertilizer_text = f"Not fertilized. Stock: {e.resources.get('fertilizer', 0)} in stock"
 
@@ -347,7 +375,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             if state["fertilized"]:
                 fertilizer_tts = "Already fertilized."
             elif fertilizer_count <= 0:
-                fertilizer_tts = "No fertilizer. Buy at the shop."
+                fertilizer_tts = "No fertilizer. Available from the prize draw."
             else:
                 fertilizer_tts = f"Fertilizer. Stock: {fertilizer_count}."
             objects.append({
@@ -515,7 +543,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             return e.response(tts=f"{label} is already fertilized.", sfx="error")
         count = int(e.resources.get("fertilizer", 0))
         if count <= 0:
-            return e.response(tts="No fertilizer. Buy at the shop.", sfx="error")
+            return e.response(tts="No fertilizer. Available from the prize draw.", sfx="error")
         e.resources["fertilizer"] = count - 1
         fertilizer_text = self.apply_fertilizer_bonus(state)
         result = e.consume_time("fertilize")
