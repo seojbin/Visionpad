@@ -60,7 +60,6 @@ class Cooking(Feature):
         reg.visual_completion("cooking", self.complete_step)
         reg.state("cooking", self.public_state)
         reg.spectator("path", self.spectator_path)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.COOKING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.COOKING)
         reg.shop_item("food", sell=self.sell_food, category=Category.FOOD)
         reg.on("reset", self.reset, order=order.Reset.COOKING)
@@ -129,20 +128,6 @@ class Cooking(Feature):
         return [dict(x=p[0], y=p[1], passed=i < e.cooking_progress_index,
                      visible=i >= e.cooking_progress_index or e.cooking_visible_until.get(i, 0) > now)
                 for i, p in enumerate(e.cooking_path_samples)]
-
-    def inventory_items(self):
-        e = self.engine
-        entries = []
-        for recipe_id, recipe in e.config.get("recipes", {}).items():
-            count = int(e.resources["foods"].get(recipe_id, 0))
-            if count <= 0 and e.inventory_hide_zero_items:
-                continue
-            entries.append({
-                "id": f"food_{recipe_id}", "label": recipe.get("label", recipe_id),
-                "count": count, "kind": "food", "recipe_id": recipe_id, "action": f"use_food:{recipe_id}",
-                "extra_tts": f"Use: {e.recipe_effect_text(recipe)}"
-            })
-        return entries
 
     def food_sell_price(self, recipe_id):
         e = self.engine

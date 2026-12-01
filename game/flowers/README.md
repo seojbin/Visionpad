@@ -13,7 +13,7 @@ The houseplant at home: buying morning glory seeds, planting, watering by keepin
 | Shared attributes read | `config`, `current_page`, `day_ended`, `paused`, `sleep_until`, `dotpad` |
 | Items | `seed_morning_glory` (SEED, `flower_seeds`), `seed_sunflower`, `seed_orchid` (SEED, `flower_seed_stock`); registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.FLOWERS`), `end_of_day` (`EndOfDay.FLOWERS`), `before_navigation` |
-| Slots contributed | `home.objects`, `home.scene_objects`, `home.scene`, `inventory.items`, `shop.buy_items` (fixed price), `harvest.bonus` |
+| Slots contributed | `home.objects`, `home.scene_objects`, `home.scene`, `shop.buy_items` (fixed price), `harvest.bonus` |
 | State key | `flowers` in `/api/state` |
 | Saves | `flower_contact_at` and `flower_watering` are reset on save and load; all four attributes default from a fresh engine for older saves |
 | Config | `engine/config/game.json` → `flowers.*` (`seed_price`, `watering_seconds`, `contact_gap_seconds`, `sprout_days`, `stem_days`, `bloom_cycle_days`, `bloom_wilt_increment`, `dry_wilt_increment`, `harvest_bonus`) |

@@ -31,7 +31,6 @@ class Mining(Feature):
         reg.hit_test("mine_rock", self.rock_contains)
         reg.spectator("rocks", lambda objects: [{k: r[k] for k in ('id', 'left', 'top', 'width', 'height', 'hits')}
                                                 for r in self.engine.mine_rocks])
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.MINING)
         reg.shop_item("pickaxe", lambda item_id: self.buy_item("pickaxe", item_id),
                       owned_text=lambda count: "Pickaxe owned. Limit one." if count else None, category=Category.TOOL)
         reg.shop_item("mineral", lambda item_id: self.buy_item("mineral", item_id), sell=self.sell_mineral,
@@ -58,11 +57,6 @@ class Mining(Feature):
         targets = [{"id": obj["id"], "x": obj["x"], "y": obj["y"]}
                    for obj in self.page_objects() if obj["type"] == "mine_rock"]
         return "mine", targets, 0, len(targets)
-
-    def inventory_items(self):
-        e = self.engine
-        return [{"id": item_id, "label": label, "count": e.resources[item_id], "kind": item_id, "action": ""}
-                for item_id, label in [("pickaxe", "Pickaxe"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")]]
 
     def pickaxe_price(self):
         e = self.engine

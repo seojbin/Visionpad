@@ -77,7 +77,6 @@ class Flowers(Feature):
         reg.page("flower_seeds", name="Choose flower seeds", objects=self.seed_objects, icon_grid=True)
         reg.contribute("home.scene_objects", self.home_scene_objects, order=order.HomeSceneObjects.FLOWERS)
         reg.contribute("home.scene", self.draw_home_pot, order=order.HomeScene.FLOWERS)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FLOWERS)
         reg.contribute("shop.buy_items", self.shop_buy_items, order=order.ShopBuyItems.FLOWERS)
         reg.shop_item("flower_seed", self.buy_seed, market_price=False, category=Category.SEED)
         reg.contribute("harvest.bonus", self.harvest_bonus, order=order.HarvestBonus.FLOWERS)
@@ -252,9 +251,6 @@ class Flowers(Feature):
         return self.engine.response(tts='Flower seeds are available from the prize draw.')
 
     def shop_buy_items(self):return []
-
-    def inventory_items(self):
-        return [dict(id='seed_'+key,label=cfg['label']+' seeds',count=self.seed_count(key),kind='seed',seed_id=key,action='') for key,cfg in self.config()['species'].items()]
 
     def icon_pattern(self, obj):
         stage = self.engine.houseplant.get('stage', 'empty')

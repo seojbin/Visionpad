@@ -13,7 +13,7 @@ Daily rocks at the mine, pickaxe wear and breakage, mineral loot (with mineral-d
 | Shared attributes read | `config`, `day`, `current_page`, `paused`, `day_ended`, `research_levels["mineral_luck"]`, `MINERAL_LABELS` |
 | Items | `stone`, `copper`, `iron`, `diamond` (MINERAL), `pickaxe` (TOOL), all in `resources`; registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.MINING`, before fishing's random draws), `start_of_day` (`StartOfDay.MINING`, after fishing); emits `activity` ("mining", "tool_broken") |
-| Slots contributed | `inventory.items` (`InventoryItems.MINING`) |
+| Slots contributed | none |
 | Shop | `pickaxe` (buy; "Pickaxe owned. Limit one." when owned) and `mineral` (buy and sell), market priced. Rows in `shop.buy_items` (`ShopBuyItems.MINING`) and `shop.sell_items` (`ShopSellItems.MINING`). |
 | Spectator key | `rocks` |
 | Engine API provided | `get_mineral_price(mineral, buying=False)` (fishing fish prices), `hit_mine_rock(rock_id)` (tests) |

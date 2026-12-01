@@ -13,7 +13,7 @@ Recipes, ingredient selection, the traced cutting/stirring minigame (with fading
 | Items | `food_<recipe>` (FOOD, action EAT, selects `use_food:<recipe>`, `resources["foods"]`) for every `recipes` config entry; hover hint "Use: <effect>"; registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.COOKING`), `leave_activity` (`LeaveActivity.COOKING`), `release_drag`, `before_state` (resume marker); emits `activity` ("cooking") |
 | Visual completion | `cooking`: the next step (or the dish) once the last traced dots have faded |
-| Slots contributed | `inventory.items` (`InventoryItems.COOKING`), `shop.sell_items` (`ShopSellItems.COOKING`); sells `food` |
+| Slots contributed | `shop.sell_items` (`ShopSellItems.COOKING`); sells `food` |
 | State / spectator keys | `cooking` / `path` |
 | Saves | `cooking_dragging` is saved as False; `cooking_last_progress_at` and `cooking_visible_until` are saved relative to the save time |
 | Engine API provided | `can_craft_recipe` (home kitchen count), `open_cooking_minigame`, `clear_cooking` (seafood, paired), `finish_cooking_success`, `use_food`, `get_cooking_gesture` (tests, tools) |

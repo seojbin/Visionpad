@@ -29,7 +29,7 @@ Gold kits require the corresponding tool, reset accumulated wear and divide effe
 | Shared attributes written/read | resources, flower seed stock through Flowers.add_seed, houseplant counters, pickaxe/rod wear; pets through Pets.adopt |
 | Items | `dog_voucher`, `cat_voucher`, `gold_pickaxe`, `gold_rod` (USABLE), `special_feed`, `plant_nutrient`, `medicine` (SUPPLY); all in `roulette_goods`, action USE, select `prize:<id>`; registered with `reg.item` (`engine/items`) |
 | Events | reset |
-| Slots | shop.buy_items, shop.sell_items, inventory.items |
+| Slots | shop.buy_items, shop.sell_items |
 | State keys | roulette: last_result, gold_tools |
 | Saves | Supplies, enhancements, last result and five upcoming rewards persist in the normal save slot; older saves receive a five-reward queue using their saved random state |
 | Engine API provided/used | Provided: none. Used: resource/add_resource, market_price, get_seed_label, render, response, clear_hover, set_page |

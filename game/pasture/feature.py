@@ -168,7 +168,6 @@ class Pasture(Feature):
         reg.object_tts('animal_hitbox', lambda o:o['short'])
         reg.object_tts('pasture_exit', lambda o:o['tts'])
         reg.state('pasture', self.public)
-        reg.contribute('inventory.items', self.inventory)
         reg.contribute('shop.buy_items', self.buy_rows)
         reg.contribute('shop.sell_items', self.sell_rows)
         reg.icon_alias('animal', 'tool')
@@ -504,8 +503,6 @@ class Pasture(Feature):
         e=self.engine;erased=set(e.pasture_sheared)
         for x,y in self.wool_dots():
             if y*e.dotpad.width+x not in erased:e.dotpad.set_dot(x,y)
-    def inventory(self):
-        return [dict(id=k,label=k.replace('_',' ').title(),kind='tool' if k=='animal_feed' else 'material',count=v,action='') for k,v in self.engine.pasture_goods.items()]
     def buy_rows(self):
         return [('animal_feed','animal_feed','Animal feed',self.engine.pasture_goods['animal_feed'],self.cfg()['feed_price'])] + [
             ('animal',k,k.title(),int(self.engine.pasture_animals[k]['owned']),cfg['buy_price']) for k,cfg in self.cfg()['animals'].items()]

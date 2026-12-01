@@ -26,7 +26,6 @@ class Fishing(Feature):
         reg.page("fishing", objects=self.page_objects, scene=self.draw_lake, press=self.cast, single_press=True,
                  arrival=self.arrival, detail=self.detail)
         reg.state("fishing", self.public_state)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FISHING)
         reg.shop_item("fishing_rod", self.buy_rod, category=Category.TOOL)
         reg.shop_item("fish", sell=self.sell_fish, category=Category.FISH)
         reg.contribute("shop.buy_items", lambda: [("fishing_rod", "fishing_rod", "Fishing rod", self.engine.resources.get("fishing_rod",0), self.rod_price())],
@@ -70,13 +69,6 @@ class Fishing(Feature):
         if self.engine.resources.get("fishing_rod"):
             return "Fishing lake. Follow the water sound. Tap to fish."
         return "Fishing lake. Buy a fishing rod to catch fish."
-
-    def inventory_items(self):
-        e = self.engine
-        entries = [{"id":"fishing_rod", "label":"Fishing rod", "count":e.resources.get("fishing_rod",0), "kind":"tool", "action":""}]
-        for key, fish in self.config()['fish'].items():
-            entries.append({"id":key, "label":fish['label'], "count":e.resources['fish'].get(key,0), "kind":"fish", "action":""})
-        return entries
 
     def shop_sell_rows(self):
         e = self.engine

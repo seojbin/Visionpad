@@ -27,7 +27,6 @@ class Roulette(Feature):
         r.shop_item('pet_voucher',sell=self.sell_voucher,market_price=False)
         r.contribute('shop.buy_items',self.buy_rows)
         r.contribute('shop.sell_items',self.sell_rows)
-        r.contribute('inventory.items',self.inventory)
         # Not item categories: the draw row has its own pattern, and voucher sell rows keep the tool symbol they
         # always had in the shop (in the inventory vouchers are USABLE, a double frame).
         r.icon_alias('pet_voucher','tool');r.icon_alias('roulette','tool')
@@ -71,7 +70,6 @@ class Roulette(Feature):
         # Voucher redemption value is exactly 300, independent of market offers.
         e.roulette_goods[item]-=1;e.add_resource('coin',self.cfg()['voucher_sell_price']);e.render()
         return e.response(tts=f'{LABELS[item]} sold. {self.cfg()["voucher_sell_price"]} gold.',sound_events=[dict(kind='one_shot',sound='coin')])
-    def inventory(self):return [dict(id=k,label=label,count=self.engine.roulette_goods[k],kind='food',action='prize:'+k) for k,label in LABELS.items()]
     def use(self,item,obj):
         e=self.engine
         if item not in LABELS or e.roulette_goods[item]<=0:return e.response(tts='Item unavailable.')

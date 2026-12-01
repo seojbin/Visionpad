@@ -78,7 +78,6 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         reg.state("care", self.care_state)
         reg.spectator("plots", self.spectator_plots)
         reg.spectator("care_targets", self.spectator_care_targets)
-        reg.contribute("inventory.items", self.inventory_items, order=order.InventoryItems.FARMING)
         reg.contribute("shop.buy_items", self.shop_buy_rows, order=order.ShopBuyItems.FARMING)
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.FARMING)
         reg.shop_item("seed", lambda item_id: self.buy_item("seed", item_id), category=Category.SEED)

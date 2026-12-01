@@ -13,7 +13,7 @@ The lake: a hidden target that moves after every cast and each morning, distance
 | Shared attributes read | `config`, `current_page`, `paused`, `day_ended`, `sleep_until`, `dotpad` |
 | Items | `fishing_rod` (TOOL, `resources`), `<fish>` (FISH, `resources["fish"]`) for every `fishing.fish` config entry; registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.FISHING`, after the mine), `start_of_day` (`StartOfDay.FISHING`, before the mine); emits `activity` ("fishing", "fishing_miss", "tool_broken") |
-| Slots contributed | `inventory.items` (`InventoryItems.FISHING`) |
+| Slots contributed | none |
 | Shop | `fishing_rod` (buy) and `fish` (sell), market priced. Rows in `shop.buy_items` (`ShopBuyItems.FISHING`) and `shop.sell_items` (`ShopSellItems.FISHING`). |
 | State key | `fishing` |
 | Saves | Defaults for all five attributes; older saves get `fishing_rod: 0` and an empty `fish` bag |
