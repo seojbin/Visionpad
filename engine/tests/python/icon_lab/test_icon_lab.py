@@ -74,10 +74,30 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(result["dots"], host.dotpad.to_list())
 
     def test_single_without_frame_is_only_the_pattern(self):
-        result = icon_lab.compose(icon_lab.RenderRequest(layout="single", frame=False, items=[{"rows": ["1"]}]))
+        result = icon_lab.compose(icon_lab.RenderRequest(layout="single", frame="none", items=[{"rows": ["1"]}]))
         self.assertEqual(sum(map(sum, result["dots"])), 1)
         self.assertEqual(result["dots"][20][30], 1)
         self.assertEqual((result["time_width"], result["time_height"]), (40, 4))
+
+    def test_frame_choices_are_none_plus_every_frame_style(self):
+        from engine.items import Frame
+        values = [choice["value"] for choice in icon_lab.frame_choices()]
+        self.assertEqual(values, ["none"] + [frame.value for frame in Frame])
+
+    def test_each_frame_style_is_drawn_by_frames(self):
+        from engine.display.icons import FRAMES
+        from engine.items import Frame
+        rows = list(IconRenderer.PATTERNS["coin"])
+        for frame in Frame:
+            with self.subTest(frame=frame):
+                result = icon_lab.compose(icon_lab.RenderRequest(frame=frame.value, items=[{"rows": rows}]))
+                pad = DotPad(60, 40)
+                obj = {"x": 30, "y": 20, "width": 12, "height": 10}
+                FRAMES[frame](pad, obj)
+                icon_lab.Rendering.draw_icon_pattern(type("Host", (), {"dotpad": pad})(), 30, 20, rows)
+                self.assertEqual(result["dots"], pad.to_list())
+        with self.assertRaises(ValidationError):
+            icon_lab.RenderRequest(frame="triple")
 
     def test_rejects_rows_that_are_not_dots(self):
         with self.assertRaises(ValidationError):

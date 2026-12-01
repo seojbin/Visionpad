@@ -21,7 +21,7 @@ from engine.core.engine import GameEngine
 from engine.core.render import Rendering
 from engine.display.dotpad import DotPad
 from engine.display.icons import FRAMES, IconGrid, IconRenderer
-from engine.items import Category, style_of
+from engine.items import Category, Frame, style_of
 from engine.paths import WEB_DIR
 
 
@@ -181,11 +181,27 @@ class Item(BaseModel):
         return rows
 
 
+NO_FRAME = "none"
+
+
+def frame_choices():
+    """The frame selector: "none" plus every Frame style, so a frame added to engine/items shows up here."""
+    return [{"value": NO_FRAME, "label": "none"}] + [
+        {"value": frame.value, "label": frame.name.lower().replace("_", " ")} for frame in Frame]
+
+
 class RenderRequest(BaseModel):
     layout: Literal["grid", "single", "inventory"] = "single"
-    frame: bool = True
+    frame: str = Frame.SINGLE.value     # a Frame value, or "none"; registered items keep their own frame
     items: list[Item] = Field(default_factory=list, max_length=12)
     page: int = Field(default=0, ge=0)      # inventory layout: page index
+
+    @field_validator("frame")
+    @classmethod
+    def check_frame(cls, frame):
+        if frame != NO_FRAME and frame not in {f.value for f in Frame}:
+            raise ValueError(f"frame must be {NO_FRAME!r} or one of {[f.value for f in Frame]}")
+        return frame
 
 
 def inventory_page(page):
@@ -230,8 +246,8 @@ def compose(req):
             FRAMES[frame](pad, obj)
         else:
             rows = item.rows
-            if req.frame:
-                icons.frame(obj)
+            if req.frame != NO_FRAME:
+                icons.frame(obj, Frame(req.frame))
         Rendering.draw_icon_pattern(host, obj["x"], obj["y"], rows)
     return {
         "dots": pad.to_list(), "width": WIDTH, "height": HEIGHT,
@@ -248,6 +264,11 @@ async def icon_lab_page():
 @router.get("/api/icon-lab/patterns")
 async def icon_lab_patterns():
     return catalog()
+
+
+@router.get("/api/icon-lab/frames")
+async def icon_lab_frames():
+    return frame_choices()
 
 
 @router.get("/api/icon-lab/items")

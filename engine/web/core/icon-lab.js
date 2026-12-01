@@ -199,7 +199,7 @@
     }
     $('response').addEventListener('keydown', e => {
         if (e.key !== 'Enter') return;
-        const entry = {time: new Date().toISOString(), shown: shown(), layout: $('layout').value + ($('frame').checked ? '+frame' : ''), response: $('response').value};
+        const entry = {time: new Date().toISOString(), shown: shown(), layout: $('layout').value + ($('frame').value === 'none' ? '' : '+' + $('frame').value), response: $('response').value};
         log.push(entry); $('response').value = '';
         const tr = document.createElement('tr');
         for (const v of [entry.time.slice(11, 19), entry.shown, entry.layout, entry.response]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
@@ -225,7 +225,7 @@
         const id = ++sequence;
         try {
             const response = await fetch('/api/icon-lab/render', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({layout: $('layout').value, frame: $('frame').checked, items: items(),
+                body: JSON.stringify({layout: $('layout').value, frame: $('frame').value, items: items(),
                                       page: Math.max(0, (+$('inv-page').value || 1) - 1)})});
             if (!response.ok) throw new Error(`server answered ${response.status}`);
             const next = await response.json();
@@ -274,6 +274,15 @@
 
     fetch('/api/icon-lab/patterns').then(r => r.json()).then(list => { catalog = list; renderLibrary(); })
         .catch(error => { $('library').textContent = 'Could not load the catalog: ' + error.message; });
+    // Frame choices come from the Frame enum (engine/items), so a new frame style appears without editing the lab.
+    function loadFrames() {
+        return fetch('/api/icon-lab/frames').then(r => r.json()).then(list => {
+            const select = $('frame'), keep = select.value;
+            select.replaceChildren(...list.map(f => Object.assign(document.createElement('option'), {value: f.value, textContent: f.label})));
+            select.value = list.some(f => f.value === keep) ? keep : list[1]?.value || 'none';
+        }).catch(error => status('Could not load the frames: ' + error.message));
+    }
+    loadFrames();
     fetch('/api/icon-lab/items').then(r => r.json()).then(list => { itemCatalog = list; renderLibrary(); })
         .catch(error => status('Could not load the items: ' + error.message));
     renderLibrary(); renderSet(); showLayout(); changed(); requestRender();
