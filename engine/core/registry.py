@@ -31,11 +31,13 @@ Hotspots (the places every feature had to edit in the old single-file engine) an
     12 save format                                                            -> save_fields()
     13 icon policy                                                            -> icon(), icon_alias()
     14 shop catalogue                                                         -> shop_item() + contribute("shop.buy_items")
+    item definitions (id, label, category, where the count is stored)         -> item()
     shared page contents (home, inventory, harvest yield)                     -> slot(), contribute()
     attribute ownership                                                       -> owns()
     engine methods that tests and tools still call (engine.open_inventory())  -> expose()
 """
 from engine.core import order as run_order
+from engine.items import ItemRegistry
 
 EVENTS = {
     "reset": "End of engine.reset(), after core state. Set the feature's engine attributes.",
@@ -110,6 +112,7 @@ class Registry:
         self.icon_skips = {}
         self.icon_layout_order = {}
         self.icon_aliases = {}
+        self.items = ItemRegistry()
         self.save_transient = {}
         self.save_defaults = []
         self.save_migrations = []
@@ -269,6 +272,11 @@ class Registry:
     def drag_tool(self, name, drop):
         """A tool picked up with a drag_tool:<name> action; drop(x, y) runs for each drag position."""
         self._claim(self.drag_tools, name, drop, "Drag tool")
+
+    def item(self, item):
+        """Define an item this feature owns (engine.items.ItemDef). Its count stays where it always was;
+        item.store points there. Duplicate ids are an error."""
+        self.items.add(item, owner=self._current)
 
     def icon_alias(self, kind, symbol):
         self._claim(self.icon_aliases, kind, symbol, "Icon alias")
