@@ -99,6 +99,32 @@ class RenderTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             icon_lab.RenderRequest(frame="triple")
 
+    def test_rule_check_passes_a_game_symbol(self):
+        result = icon_lab.compose(icon_lab.RenderRequest(items=[{"name": "coin", "rows": list(IconRenderer.PATTERNS["coin"])}]))
+        self.assertEqual(result["problems"], [])
+
+    def test_rule_check_reports_a_filled_symbol_touching_its_frame(self):
+        solid = ["1" * 9] * 7      # 9x7 solid: fills the 12x10 slot up to the frame
+        result = icon_lab.compose(icon_lab.RenderRequest(items=[{"name": "block", "rows": solid}], layout="grid"))
+        problems = "\n".join(result["problems"])
+        self.assertIn("filled area", problems)
+        self.assertIn("touches a line or frame", problems)
+        self.assertIn("block: ", problems)      # fill ratio / isolation name the icon
+
+    def test_single_frame_grows_with_a_large_drawing_and_keeps_a_gap(self):
+        from game.pets import shapes
+        rows = list(shapes.drawing("cat", "standing"))
+        result = icon_lab.compose(icon_lab.RenderRequest(items=[{"name": "cat", "rows": rows}]))
+        self.assertFalse([p for p in result["problems"] if "touches" in p], result["problems"])
+
+    def test_rule_check_counts_symbols_per_page(self):
+        names = ["seed", "crop", "fish", "mineral", "tool", "coin"]
+        items = [{"name": n, "rows": list(IconRenderer.PATTERNS[n])} for n in names]
+        result = icon_lab.compose(icon_lab.RenderRequest(layout="grid", items=items))
+        self.assertEqual(result["problems"], ["6 different icon symbols on one page (at most 5)"])
+        result = icon_lab.compose(icon_lab.RenderRequest(layout="grid", items=items[:5]))
+        self.assertEqual(result["problems"], [])
+
     def test_rejects_rows_that_are_not_dots(self):
         with self.assertRaises(ValidationError):
             icon_lab.RenderRequest(items=[{"rows": ["0120"]}])
@@ -167,6 +193,7 @@ class ItemTests(unittest.TestCase):
             e.render()
             self.assertEqual(lab["dots"], e.dotpad.to_list(), f"page {index + 1}")
             self.assertEqual((lab["page"], lab["pages"]), (index, len(pages)))
+            self.assertIsInstance(lab["problems"], list)
             shown += [slot["item"] for slot in lab["slots"]]
         self.assertEqual(sorted(shown), sorted(item.id for item in e.registry.items.all()))
 

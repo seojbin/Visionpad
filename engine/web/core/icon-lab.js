@@ -230,9 +230,18 @@
             if (!response.ok) throw new Error(`server answered ${response.status}`);
             const next = await response.json();
             if (id !== sequence) return;
-            frame = next; drawPreview(); showPages();
+            frame = next; drawPreview(); showPages(); showRules();
             window.dispatchEvent(new CustomEvent('dotdew-state', {detail: frame}));
         } catch (error) { status('Could not render: ' + error.message); }
+    }
+    // Tactile design rules (engine/display/tactile.py) checked by the server on the composed output.
+    function showRules() {
+        const problems = frame.problems || [];
+        $('rules-summary').textContent = problems.length
+            ? `${problems.length} rule problem${problems.length > 1 ? 's' : ''} (engine/display/tactile.py):`
+            : 'No rule problems: gaps, solid blocks, fill ratio and symbols per page are fine.';
+        $('rules-summary').className = problems.length ? 'hint' : 'hint ok';
+        $('rules-list').replaceChildren(...problems.map(text => Object.assign(document.createElement('li'), {textContent: text})));
     }
     function drawPreview() {
         const cw = preview.width / frame.width, ch = preview.height / frame.height;

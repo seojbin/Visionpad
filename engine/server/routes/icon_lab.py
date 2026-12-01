@@ -19,6 +19,7 @@ import game
 from engine.config import load_config
 from engine.core.engine import GameEngine
 from engine.core.render import Rendering
+from engine.display import tactile
 from engine.display.dotpad import DotPad
 from engine.display.icons import FRAMES, IconGrid, IconRenderer
 from engine.items import Category, Frame, style_of
@@ -204,18 +205,52 @@ class RenderRequest(BaseModel):
         return frame
 
 
+class LabHost:
+    """The parts of GameEngine that icon drawing and tactile.SymbolTrace use, on a fresh 60 x 40 pad."""
+    def __init__(self):
+        self.dotpad = DotPad(WIDTH, HEIGHT)
+        self.registry = SimpleNamespace(renderers={})
+        self.icons = IconRenderer(self)
+
+    def draw_icon_pattern(self, x, y, rows):
+        Rendering.draw_icon_pattern(self, x, y, rows)
+
+    # SymbolTrace wraps every symbol-drawing method; the lab only draws icon patterns.
+    def draw_solid_pattern(self, *args, **kwargs):
+        raise NotImplementedError
+
+    draw_triangle = draw_filled_square = draw_solid_pattern
+
+
+LAB_ICON = "lab_icon"
+
+
+def rule_problems(matrix, objects, trace, symbols):
+    """The tactile design rules (engine/display/tactile.py) on composed icons: symbols touching a frame
+    or another symbol (SymbolTrace), filled areas, icons running into each other or drawn filled
+    (fill ratio), and more different symbols on the page than tactile.MAX_SYMBOLS_PER_PAGE."""
+    problems = tactile.audit(matrix, objects, isolated_types={LAB_ICON})
+    problems.extend(trace.contacts(matrix))
+    if len(symbols) > tactile.MAX_SYMBOLS_PER_PAGE:
+        problems.append(f"{len(symbols)} different icon symbols on one page (at most {tactile.MAX_SYMBOLS_PER_PAGE})")
+    return problems
+
+
 def inventory_page(page):
-    """The real inventory page (game/inventory page code) with every registered item stocked."""
+    """The real inventory page (game/inventory page code) with every registered item stocked, checked
+    with the same rules engine/tools/tactile_audit.py applies to every game page."""
+    from engine.tools import tactile_audit
     engine = lab_engine()
     engine.set_page("inventory")
     engine.inventory_page = page
-    engine.render()
+    problems = tactile_audit.check(engine)      # renders the page inside a SymbolTrace
     slots = [{"x": o["x"], "y": o["y"], "name": o.get("label", ""), "item": o["id"].removeprefix("inventory_")}
              for o in engine.get_objects() if o.get("type") == "resource"]
     return {
         "dots": engine.dotpad.to_list(), "width": WIDTH, "height": HEIGHT,
         "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
         "slots": slots, "page": engine.inventory_page, "pages": engine.inventory_page_count,
+        "problems": problems,
     }
 
 
@@ -224,9 +259,8 @@ def compose(req):
     their own frame and symbol (style_of, FRAMES); the inventory layout is the game's own page."""
     if req.layout == "inventory":
         return inventory_page(req.page)
-    pad = DotPad(WIDTH, HEIGHT)
-    host = SimpleNamespace(dotpad=pad)
-    icons = IconRenderer(host)
+    host = LabHost()
+    pad = host.dotpad
     registry = lab_engine().registry.items if any(item.item for item in req.items) else None
     for item in req.items:
         if item.item:
@@ -237,20 +271,33 @@ def compose(req):
     if req.layout == "grid":
         objects = IconGrid().place([{"id": str(i)} for i in range(len(req.items))], WIDTH, HEIGHT)
     else:
+        # The 12x10 game slot, grown for larger drawings so one lowered pin still separates the
+        # pattern from the frame (draw_single draws its box one pin inside the object box).
         objects = [{"x": WIDTH // 2, "y": HEIGHT // 2,
-                    "width": max(12, max(map(len, item.rows), default=0) + 4),
-                    "height": max(10, len(item.rows) + 4)} for item in req.items[:1]]
-    for obj, item in zip(objects, req.items):
-        if item.item:
-            frame, rows = item_symbol(registry.get(item.item))
-            FRAMES[frame](pad, obj)
-        else:
-            rows = item.rows
-            if req.frame != NO_FRAME:
-                icons.frame(obj, Frame(req.frame))
-        Rendering.draw_icon_pattern(host, obj["x"], obj["y"], rows)
+                    "width": min(WIDTH, max(12, max(map(len, item.rows), default=0) // 2 * 2 + 6)),
+                    "height": min(HEIGHT, max(10, len(item.rows) // 2 * 2 + 6))} for item in req.items[:1]]
+    symbols = set()
+    with tactile.SymbolTrace(host) as trace:
+        for obj, item in zip(objects, req.items):
+            if item.item:
+                frame, rows = item_symbol(registry.get(item.item))
+                FRAMES[frame](pad, obj)
+            else:
+                frame, rows = (None if req.frame == NO_FRAME else Frame(req.frame)), item.rows
+                if frame:
+                    host.icons.frame(obj, frame)
+            # Counted like tactile_audit.icon_symbols: a double frame is its own sign, else the symbol.
+            if frame == Frame.DOUBLE:
+                symbols.add(("double frame",))
+            elif rows and "1" in "".join(rows):
+                symbols.add(tuple(rows))
+            host.draw_icon_pattern(obj["x"], obj["y"], rows)
+    matrix = pad.to_list()
+    checked = [{**obj, "type": LAB_ICON, "id": item.name or f"icon {i + 1}"}
+               for i, (obj, item) in enumerate(zip(objects, req.items))]
     return {
-        "dots": pad.to_list(), "width": WIDTH, "height": HEIGHT,
+        "problems": rule_problems(matrix, checked, trace, symbols),
+        "dots": matrix, "width": WIDTH, "height": HEIGHT,
         "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
         "slots": [{"x": o["x"], "y": o["y"], "name": item.name} for o, item in zip(objects, req.items)],
     }
