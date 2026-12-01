@@ -124,20 +124,24 @@
     function renderLibrary() {
         const query = $('search').value.trim().toLowerCase();
         const groups = {};
-        const add = (group, name, list, source) => {
+        const add = (group, name, list, source, frameOnly) => {
             if (query && !`${group} ${name}`.toLowerCase().includes(query)) return;
-            (groups[group] ||= []).push({name, rows: list, source});
+            (groups[group] ||= []).push({name, rows: list, source, frameOnly});
         };
         for (const [name, list] of Object.entries(mine)) add('My icons (this browser)', name, list, 'saved here');
-        for (const e of catalog) add(e.group, e.name, e.rows, e.source);
+        for (const e of catalog) add(e.group, e.name, e.rows, e.source, !!e.frame_only);
         const root = $('library'); root.replaceChildren();
         for (const [group, items] of Object.entries(groups)) {
             const h = document.createElement('h3'); h.textContent = group; root.append(h);
             for (const item of items) {
                 const b = document.createElement('button');
-                b.textContent = `${item.name}  ${item.rows[0].length}×${item.rows.length}`;
+                // A frame-only symbol ("material") has no dots: load an empty pattern so only the frame shows.
+                b.textContent = item.frameOnly ? `${item.name}  frame only` : `${item.name}  ${item.rows[0].length}×${item.rows.length}`;
                 b.title = item.source;
-                b.addEventListener('click', () => { setRows(item.rows, item.name); status(`Loaded ${item.name} from ${item.source}.`); });
+                b.addEventListener('click', () => {
+                    setRows(item.frameOnly ? Array(5).fill('0000000') : item.rows, item.name);
+                    status(item.frameOnly ? `${item.name} is the frame alone (no symbol).` : `Loaded ${item.name} from ${item.source}.`);
+                });
                 root.append(b);
             }
         }

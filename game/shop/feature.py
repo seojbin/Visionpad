@@ -11,6 +11,10 @@ from engine.core import order
 from engine.core.registry import Feature
 from engine.items import Category
 
+# Prize draw: a 7x5 starburst (open lines, unlike the closed coin) that leaves one lowered pin
+# inside the 11x9 icon frame; the old 7x7 wheel touched the frame top and bottom.
+PRIZE_PATTERN = ('1001001', '0101010', '1111111', '0101010', '1001001')
+
 
 class Shop(Feature):
     name = "shop"
@@ -53,9 +57,7 @@ class Shop(Feature):
         reg.expose("sell_shop_item", self.sell)
 
     def item_pattern(self,obj):
-        # Prize draw: a 7x5 starburst (open lines, unlike the closed coin) that leaves one lowered pin
-        # inside the 11x9 icon frame; the old 7x7 wheel touched the frame top and bottom.
-        if obj.get('shop_kind')=='roulette':return ('1001001','0101010','1111111','0101010','1001001')
+        if obj.get('shop_kind')=='roulette':return PRIZE_PATTERN
         if obj.get('shop_kind')=='animal':
             pattern=self.engine.registry.icon_patterns.get('animal_icon')
             if pattern:return pattern({'animal':obj['item_id']})

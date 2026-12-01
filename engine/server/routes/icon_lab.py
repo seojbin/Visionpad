@@ -2,6 +2,7 @@
 
 GET /icon-lab serves the page; it never touches the running game's state.
 """
+import inspect
 import pkgutil
 import re
 from importlib import import_module
@@ -31,31 +32,86 @@ def is_rows(value):
             and all(isinstance(row, str) and ROW.fullmatch(row) and len(row) <= WIDTH for row in value))
 
 
-def module_patterns(module):
-    """Module-level dicts whose name ends in PATTERNS: name -> rows, or name -> {sub: rows}."""
+def defines(module, attr):
+    """True when the module assigns `attr` at top level itself (not only imports it)."""
+    try:
+        source = inspect.getsource(module)
+    except (OSError, TypeError):
+        return False
+    return re.search(rf"^{re.escape(attr)}\s*[:=]", source, re.MULTILINE) is not None
+
+
+def module_tables(module):
+    """Module-level pattern tables: dicts named *PATTERNS and single drawings named *_PATTERN."""
     for attr, value in vars(module).items():
         # Aliases of the shared table (village's PATTERNS) are listed once, as shared icons.
-        if not attr.endswith("PATTERNS") or not isinstance(value, dict) or value is IconRenderer.PATTERNS:
-            continue
-        for key, rows in value.items():
-            if is_rows(rows):
-                yield attr, str(key), list(rows)
-            elif isinstance(rows, dict):
-                for sub, inner in rows.items():
-                    if is_rows(inner):
-                        yield attr, f"{key}/{sub}", list(inner)
+        if attr.endswith("PATTERNS") and isinstance(value, dict) and value is not IconRenderer.PATTERNS:
+            yield attr, value
+        elif attr.endswith("_PATTERN") and is_rows(value):
+            yield attr, value
 
 
-def catalog():
-    entries = [{"group": "shared icons", "source": "engine/display/icons.py", "name": name, "rows": list(rows)}
-               for name, rows in IconRenderer.PATTERNS.items()]
+def table_rows(attr, value):
+    """(name, rows) for every pattern in a table: name -> rows, or name -> {sub: rows}."""
+    if not isinstance(value, dict):
+        yield attr.removesuffix("_PATTERN").lower(), list(value)
+        return
+    for key, rows in value.items():
+        if is_rows(rows):
+            yield str(key), list(rows)
+        elif isinstance(rows, dict):
+            for sub, inner in rows.items():
+                if is_rows(inner):
+                    yield f"{key}/{sub}", list(inner)
+
+
+def pet_drawings():
+    """The large pet drawings as the pet page draws them (shapes.drawing: fur texture applied)."""
+    from game.pets import shapes
+    for species, poses in shapes.DETAIL.items():
+        for pose in poses:
+            yield f"{species}/{pose}", list(shapes.drawing(species, pose))
+
+
+# Tables the game keeps for other uses (hit tests) but no longer draws, and what it draws instead:
+# (module, attribute) -> (group, source, drawings()).
+DRAWN_INSTEAD = {
+    ("game.pets.patterns", "DETAIL_PATTERNS"): ("pets · shapes.drawing", "game/pets/shapes.py", pet_drawings),
+}
+
+
+def feature_tables():
+    """(module name, attr, table) once per table object, under the module that defines it."""
+    found = {}
     for info in pkgutil.walk_packages(game.__path__, game.__name__ + "."):
         if ".tests" in info.name:
             continue
         module = import_module(info.name)
-        feature = info.name.split(".")[1]
-        for attr, name, rows in module_patterns(module):
-            entries.append({"group": f"{feature} · {attr}", "source": info.name.replace(".", "/") + ".py",
+        for attr, value in module_tables(module):
+            owner = found.get(id(value))
+            # A table imported into another module (pets.feature imports pets.patterns) is listed
+            # once, under the module that assigns it.
+            if owner is None or (not defines(owner[0], attr) and defines(module, attr)):
+                found[id(value)] = (module, attr, value)
+    return [(module.__name__, attr, value) for module, attr, value in found.values()]
+
+
+def catalog():
+    entries = []
+    for name, rows in IconRenderer.PATTERNS.items():
+        entry = {"group": "shared icons", "source": "engine/display/icons.py", "name": name, "rows": list(rows)}
+        if not rows:
+            entry["frame_only"] = True      # "material": no symbol, the frame alone
+        entries.append(entry)
+    for module_name, attr, value in feature_tables():
+        feature = module_name.split(".")[1]
+        replacement = DRAWN_INSTEAD.get((module_name, attr))
+        if replacement:
+            group, source, drawings = replacement
+            entries.extend({"group": group, "source": source, "name": name, "rows": rows} for name, rows in drawings())
+            continue
+        for name, rows in table_rows(attr, value):
+            entries.append({"group": f"{feature} · {attr}", "source": module_name.replace(".", "/") + ".py",
                             "name": name, "rows": rows})
     config = load_config("game")
     for section, items in config.items():

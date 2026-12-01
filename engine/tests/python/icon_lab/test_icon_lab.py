@@ -9,16 +9,48 @@ from engine.server.routes import icon_lab
 
 
 class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.entries = icon_lab.catalog()
+
     def test_lists_shared_feature_and_config_patterns_once(self):
-        entries = icon_lab.catalog()
+        entries = self.entries
         groups = {entry["group"] for entry in entries}
         self.assertIn("shared icons", groups)
         self.assertIn("flowers · FLOWER_STAGE_PATTERNS", groups)
         self.assertIn("game.json · recipes", groups)
         shared = [entry for entry in entries if entry["name"] == "coin"]
         self.assertEqual(len(shared), 1, "aliases of IconRenderer.PATTERNS must not repeat it")
+        keys = [(entry["group"], entry["name"]) for entry in entries]
+        self.assertEqual(len(keys), len(set(keys)), "a table imported into another module is listed once")
         for entry in entries:
-            self.assertTrue(icon_lab.is_rows(entry["rows"]), entry)
+            if entry.get("frame_only"):
+                self.assertEqual(entry["rows"], [], entry)
+                self.assertEqual(IconRenderer.PATTERNS[entry["name"]], (), entry)
+            else:
+                self.assertTrue(icon_lab.is_rows(entry["rows"]), entry)
+
+    def test_material_is_frame_only(self):
+        material = [entry for entry in self.entries if entry["name"] == "material"]
+        self.assertEqual(len(material), 1)
+        self.assertTrue(material[0].get("frame_only"))
+        self.assertEqual([e["name"] for e in self.entries if e.get("frame_only")], ["material"])
+
+    def test_pet_drawings_are_the_ones_the_game_draws(self):
+        from game.pets import shapes
+        drawn = {e["name"]: e["rows"] for e in self.entries if e["group"] == "pets · shapes.drawing"}
+        expected = {f"{s}/{p}": list(shapes.drawing(s, p)) for s in shapes.DETAIL for p in shapes.POSES}
+        self.assertEqual(drawn, expected)
+        self.assertNotIn("pets · DETAIL_PATTERNS", {e["group"] for e in self.entries},
+                         "the pet page draws shapes.drawing, not the plain silhouettes")
+        from game.pets.patterns import ICON_PATTERNS
+        icons = {e["name"]: e["rows"] for e in self.entries if e["group"] == "pets · ICON_PATTERNS"}
+        self.assertEqual(icons, {k: list(v) for k, v in ICON_PATTERNS.items()})
+
+    def test_prize_starburst_is_listed_and_drawn_by_the_shop(self):
+        from game.shop.feature import PRIZE_PATTERN, Shop
+        prize = [e for e in self.entries if e["group"] == "shop · PRIZE_PATTERN"]
+        self.assertEqual([(e["name"], e["rows"]) for e in prize], [("prize", list(PRIZE_PATTERN))])
+        self.assertEqual(Shop.item_pattern(None, {"shop_kind": "roulette"}), PRIZE_PATTERN)
 
 
 class RenderTests(unittest.TestCase):
