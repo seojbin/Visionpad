@@ -34,7 +34,7 @@ Gold kits require the corresponding tool, reset accumulated wear and divide effe
 | Saves | Supplies, enhancements, last result and five upcoming rewards persist in the normal save slot; older saves receive a five-reward queue using their saved random state |
 | Engine API provided/used | Provided: none. Used: resource/add_resource, market_price, get_seed_label, render, response, clear_hover, set_page |
 | Config | engine/config/game.json → roulette: price, weights, seed_quantity, fertilizer_quantity, medicine_price, voucher_sell_price, nutrient_days, gold_durability_multiplier, result_delay_ms |
-| Client (web) | core/game-audio.js registers roulette.mp3 in the existing one-shot channel |
+| Client (web) | `audio/roulette.mp3`, played by core/game-audio.js in the existing one-shot channel. Sounds registered with `reg.sound` in `feature.py`: `roulette`; the server puts them on the game page (`engine/server/features.py`). |
 | Tests | game/roulette/tests/test_roulette.py, game/pets/tests/test_audio.cjs |
 
 The five upcoming category/item pairs are prepared in advance. A paid draw consumes the first and appends one new weighted draw. Failed purchases do not advance the queue. Loading restores the queue and random state from that slot; it intentionally rewinds the draw sequence too. The queue is not included in public browser state. No separate prize-sequence file is created.

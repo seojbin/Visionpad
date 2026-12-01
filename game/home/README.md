@@ -14,5 +14,5 @@ The home page: bed, research chest and kitchen icons, the drawn home scene with 
 | Engine API used | `can_craft_recipe` (cooking) for "Kitchen. Available recipes: N."; `draw_icon_pattern`, `draw_solid_pattern`, `draw_room` (core: divider, walls with doorways and doorway arrows) |
 | Config | `engine/config/game.json` → `home.objects`; page name `pages.home` |
 | Events | none |
-| Client (web) | `game/home/client.js` (home task text) |
+| Client (web) | `game/home/client.js` (home task text). `client.js` is added to the game page automatically, load position `order.ClientScripts.HOME`. |
 | Tests | No dedicated tests. Covered through `engine/tests/python/audio/test_audio_flow.py` and `engine/tests/python/saves/test_save_compat.py`. The scene is audited by `engine/tests/python/display/test_tactile_rules.py` (gaps, outlines, symbols per page). |
