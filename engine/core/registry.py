@@ -32,12 +32,18 @@ Hotspots (the places every feature had to edit in the old single-file engine) an
     13 icon policy                                                            -> icon(), item(), icon_alias()
     14 shop catalogue                                                         -> shop_item() + contribute("shop.buy_items")
     item definitions (id, label, category, where the count is stored)         -> item()
+    browser sound files (was a hard-coded table in engine/web/core/game-audio.js) -> sound()
     shared page contents (home, inventory, harvest yield)                     -> slot(), contribute()
     attribute ownership                                                       -> owns()
     engine methods that tests and tools still call (engine.open_inventory())  -> expose()
 """
+import posixpath
+import sys
+from pathlib import Path
+
 from engine.core import order as run_order
 from engine.items import ItemRegistry
+from engine.paths import GAME_DIR
 
 EVENTS = {
     "reset": "End of engine.reset(), after core state. Set the feature's engine attributes.",
@@ -123,6 +129,8 @@ class Registry:
         self.save_clock_maps = []
         self.visual_completions = {}
         self.drag_tools = {}
+        self.sounds = {}
+        self.sound_owners = {}
         self._current = None
         self._sequence = 0
 
@@ -281,6 +289,29 @@ class Registry:
         """finish() runs from visual_tick once a deferred completion of this kind is due (the last
         traced dots have faded)."""
         self._claim(self.visual_completions, kind, finish, "Visual completion")
+
+    def sound(self, name, file, *, version=None):
+        """A sound the browser plays by name (game-audio.js), stored in this feature's folder.
+        file is relative to the feature folder, e.g. "audio/splash.mp3"; it must exist under game/ in an
+        audio/ folder (the only sound files the server publishes). version is appended as "?v=<version>"
+        to make browsers fetch a replaced file. Duplicate names are an error."""
+        url = self._sound_url(file, version)
+        self._claim(self.sounds, name, url, "Sound")
+        self.sound_owners[name] = self._current
+
+    def _sound_url(self, file, version):
+        feature = self.features[self._current]
+        folder = Path(sys.modules[type(feature).__module__].__file__).resolve().parent
+        path = (folder / file).resolve()
+        try:
+            relative = path.relative_to(GAME_DIR.resolve()).as_posix()
+        except ValueError:
+            raise ValueError(f"Sound {file!r} of {self._current} is outside game/") from None
+        if not path.is_file():
+            raise FileNotFoundError(f"Sound file not found for {self._current}: {path}")
+        if posixpath.dirname(relative).split("/")[1:2] != ["audio"]:
+            raise ValueError(f"Sound {file!r} of {self._current} must be in a feature's audio/ folder")
+        return f"/static/features/{relative}" + (f"?v={version}" if version is not None else "")
 
     def drag_tool(self, name, drop):
         """A tool picked up with a drag_tool:<name> action; drop(x, y) runs for each drag position."""
