@@ -221,9 +221,11 @@ class IconRenderer:
         item = self.engine.registry.items.get(ref)
         if item is not None:
             return style_of(item)
-        if ref in Category:
+        # Not `ref in Category`: a plain string there raises TypeError on Python 3.11 (3.12+ only).
+        try:
             return style_of(Category(ref))
-        return Frame.SINGLE, self.category(ref)
+        except ValueError:
+            return Frame.SINGLE, self.category(ref)
 
     def spec(self, obj):
         kind = obj.get('type')
