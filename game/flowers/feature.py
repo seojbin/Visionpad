@@ -78,7 +78,7 @@ class Flowers(Feature):
         reg.contribute("home.scene_objects", self.home_scene_objects, order=order.HomeSceneObjects.FLOWERS)
         reg.contribute("home.scene", self.draw_home_pot, order=order.HomeScene.FLOWERS)
         reg.contribute("shop.buy_items", self.shop_buy_items, order=order.ShopBuyItems.FLOWERS)
-        reg.shop_item("flower_seed", self.buy_seed, market_price=False, category=Category.SEED)
+        reg.shop_item("flower_seed", self.buy_seed, market_price=False, category=Category.SEED, tools_counter=True)
         reg.contribute("harvest.bonus", self.harvest_bonus, order=order.HarvestBonus.FLOWERS)
 
     def config(self):

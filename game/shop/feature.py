@@ -9,6 +9,7 @@ import math
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Category
 
 
 class Shop(Feature):
@@ -246,9 +247,13 @@ class Shop(Feature):
         e.render()
         return e.response(tts=text, sfx="open_page")
 
+    def on_tools_counter(self, kind):
+        """TOOL kinds, and kinds registered with tools_counter=True (animals, flower seeds)."""
+        registry = self.engine.registry
+        return registry.shop_categories.get(kind) == Category.TOOL or kind in registry.shop_tool_counter
+
     def purchase_rows(self, tools):
-        kinds={'pickaxe','fishing_rod','animal','flower_seed'}
-        rows=[row for row in self.engine.registry.collect('shop.buy_items') if (row[0] in kinds)==tools]
+        rows=[row for row in self.engine.registry.collect('shop.buy_items') if self.on_tools_counter(row[0])==tools]
         return sorted(rows,key=lambda row:row[0]!='roulette')
 
     def build_objects(self, entries, mode):

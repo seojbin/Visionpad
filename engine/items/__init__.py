@@ -51,7 +51,7 @@ class Store:
             raise ValueError(f"Store needs an attribute name and optional dict keys, got {path!r}")
         object.__setattr__(self, "path", tuple(path))
 
-    def _parent(self, engine):
+    def location(self, engine):
         """(container, key): the engine itself and the attribute name, or the innermost dict and its key."""
         if len(self.path) == 1:
             return engine, self.path[0]
@@ -61,14 +61,14 @@ class Store:
         return container, self.path[-1]
 
     def get(self, engine) -> int:
-        container, key = self._parent(engine)
+        container, key = self.location(engine)
         if container is engine:
             return int(getattr(engine, key))
         return int(container.get(key, 0))
 
     def add(self, engine, n: int) -> None:
         """Change the count in place (no events, no sounds): the same as writing the attribute directly."""
-        container, key = self._parent(engine)
+        container, key = self.location(engine)
         if container is engine:
             setattr(engine, key, getattr(engine, key) + n)
         else:

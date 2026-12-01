@@ -108,6 +108,7 @@ class Registry:
         self.shop_owned_texts = {}
         self.fixed_price_kinds = set()
         self.shop_categories = {}
+        self.shop_tool_counter = set()
         self.icon_patterns = {}
         self.icon_symbols = {}
         self.icon_styles = {}
@@ -238,9 +239,11 @@ class Registry:
                 raise ValueError(f"Attribute {name!r} is owned by both {self.owners[name]} and {self._current}")
             self.owners[name] = self._current
 
-    def shop_item(self, kind, buy=None, *, sell=None, market_price=True, owned_text=None, category=None):
+    def shop_item(self, kind, buy=None, *, sell=None, market_price=True, owned_text=None, category=None,
+                  tools_counter=False):
         """Handle one kind of shop item. category (engine.items.Category) draws its rows with that
-        category's frame and symbol; kinds that are not items leave it out.
+        category's frame and symbol; kinds that are not items leave it out. Buy rows of TOOL kinds are on
+        the Tools counter; tools_counter=True puts another kind there too.
         buy(item_id) -> response, or None when this feature does not sell that item.
         sell(item_id) -> (base_price, label) after removing one item, a response to refuse, or None when
         the item is unknown; the shop applies the market price, pays and responds.
@@ -255,6 +258,8 @@ class Registry:
             self.fixed_price_kinds.add(kind)
         if category is not None:
             self._claim(self.shop_categories, kind, category, "Shop kind (category)")
+        if tools_counter:
+            self.shop_tool_counter.add(kind)
 
     def icon(self, object_type, *, pattern=None, symbol=None, style=None, skip=None, layout_order=None):
         """Draw object_type with the shared icon frame. style(obj) -> an item (ItemDef or item id) or a
