@@ -6,12 +6,19 @@ stone) first; features contribute their own entries at their order.InventoryItem
 """
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 class Inventory(Feature):
     name = "inventory"
 
+    def register_items(self, reg):
+        """Shared resources no other feature owns."""
+        reg.item(ItemDef("coin", "Gold", Category.GOLD, Store("resources", "coin")))
+        reg.item(ItemDef("wood", "Wood", Category.PRODUCT, Store("resources", "wood"), order=10))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("inventory_page", "inventory_page_count")
         reg.slot("inventory.items", "Inventory entries: dicts with id, label, count, kind and optional "
                                     "action, seed_id, recipe_id, extra_tts. Gold is always shown; other "

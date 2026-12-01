@@ -2,11 +2,20 @@
 import random
 from .sequence import generate
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 LABELS={'special_feed':'Special feed','plant_nutrient':'Plant nutrient','medicine':'Pet medicine','gold_pickaxe':'Gold pickaxe kit','gold_rod':'Gold fishing rod kit','dog_voucher':'Dog adoption voucher','cat_voucher':'Cat adoption voucher'}
 class Roulette(Feature):
     name='roulette'
+    def register_items(self,r):
+        """Prize goods are all counted in roulette_goods; selecting one runs prize:<id>."""
+        usable=('dog_voucher','cat_voucher','gold_pickaxe','gold_rod')
+        for i,k in enumerate(usable):
+            r.item(ItemDef(k,LABELS[k],Category.USABLE,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=i))
+        for i,k in enumerate(('special_feed','plant_nutrient','medicine')):
+            r.item(ItemDef(k,LABELS[k],Category.SUPPLY,Store('roulette_goods',k),action=Action.USE,select='prize:'+k,order=30+i))
     def register(self,r):
+        self.register_items(r)
         r.owns('roulette_goods','gold_tools','roulette_last_result','roulette_queue')
         r.on('reset',self.reset)
         r.save_fields(defaults=('roulette_goods','gold_tools','roulette_last_result','roulette_queue'),migrate=self.migrate)

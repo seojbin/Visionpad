@@ -12,6 +12,7 @@ Farm plots: planting from the seed page, watering and fertilizing (care minigame
 | Owned engine attributes (save format) | `farm_plots`, `seed_select_plot_id`, `detail_plot_id`, `care_mode`, `care_targets`, `care_dragging`, `care_collected_ids`, `care_visible_until` |
 | Shared attributes written | `resources` seeds/fertilizer/crops/coin, `current_page` (via `set_page`), `current_location`, `last_pointer`, `pending_visual_completion`; core input state `drag_tool`, `drag_target_ids` while a tool is held; spends time |
 | Written by other code | core navigation resets `seed_select_plot_id` (travel, return to scene, night, morning, map/inventory `open`); harvest resets a plot and `detail_plot_id` (paired) |
+| Items | `fertilizer` (SUPPLY, `resources["fertilizer"]`), `seed_<seed>` (SEED, `resources["seeds"]`), `crop_<seed>` (CROP, `resources["crops"]`) for every `seeds` config entry; registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.FARMING`), `end_of_day` (`EndOfDay.FARMING`, returns the morning note), `leave_activity` (`LeaveActivity.FARMING`), `release_drag` |
 | Visual completion | `care`: applies water/fertilizer once the last covered targets have faded |
 | Slots contributed | `inventory.items` (`InventoryItems.FARMING`), `shop.buy_items` (`ShopBuyItems.FARMING`), `shop.sell_items` (`ShopSellItems.FARMING`); shop kinds `seed`, `fertilizer` (buy), `crop` (sell) |

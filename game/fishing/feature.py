@@ -9,12 +9,19 @@ import random
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 class Fishing(Feature):
     name = "fishing"
 
+    def register_items(self, reg):
+        reg.item(ItemDef("fishing_rod", "Fishing rod", Category.TOOL, Store("resources", "fishing_rod"), order=20))
+        for key, fish in self.config()["fish"].items():
+            reg.item(ItemDef(key, fish["label"], Category.FISH, Store("resources", "fish", key)))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("fishing_target", "fishing_last_catch", "fishing_attempts", "rod_casts", "rod_catches")
         reg.page("fishing", objects=self.page_objects, scene=self.draw_lake, press=self.cast, single_press=True,
                  arrival=self.arrival, detail=self.detail)

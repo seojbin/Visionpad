@@ -10,12 +10,19 @@ import random
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 class Mining(Feature):
     name = "mining"
 
+    def register_items(self, reg):
+        for item_id, label in (("stone", "Stone"), ("copper", "Copper"), ("iron", "Iron"), ("diamond", "Diamond")):
+            reg.item(ItemDef(item_id, label, Category.MINERAL, Store("resources", item_id)))
+        reg.item(ItemDef("pickaxe", "Pickaxe", Category.TOOL, Store("resources", "pickaxe"), order=10))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("mine_rocks", "_pickaxe_hits")
         reg.page("mine", objects=self.page_objects, single_press=True, guidance=self.guidance,
                  arrival=self.arrival, detail=self.detail)

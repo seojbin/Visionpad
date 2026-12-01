@@ -11,6 +11,7 @@ The houseplant at home: buying morning glory seeds, planting, watering by keepin
 | Owned engine attributes (save format) | `flower_seeds`, `houseplant`, `flower_watering`, `flower_contact_at` |
 | Shared attributes written | `resources["coin"]` (via `add_resource`), `current_page` (via `set_page`), `last_pointer` |
 | Shared attributes read | `config`, `current_page`, `day_ended`, `paused`, `sleep_until`, `dotpad` |
+| Items | `seed_morning_glory` (SEED, `flower_seeds`), `seed_sunflower`, `seed_orchid` (SEED, `flower_seed_stock`); registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.FLOWERS`), `end_of_day` (`EndOfDay.FLOWERS`), `before_navigation` |
 | Slots contributed | `home.objects`, `home.scene_objects`, `home.scene`, `inventory.items`, `shop.buy_items` (fixed price), `harvest.bonus` |
 | State key | `flowers` in `/api/state` |

@@ -10,6 +10,7 @@ Recipes, ingredient selection, the traced cutting/stirring minigame (with fading
 | Object types | `recipe` (food frame), `ingredient` (check mark when selected), `cooking_start` (icons, hover sounds) |
 | Owned engine attributes (save format) | `selected_recipe_id`, `selected_ingredients`, `cooking_dragging`, `cooking_path_samples`, `cooking_visible_until`, `cooking_progress_index`, `cooking_stage_index`, `cooking_last_progress_at`, `cooking_resume_marker` |
 | Shared attributes written | `resources` crops (via `add_resource`) and foods, `current_page` (via `set_page`), `current_location`, `last_pointer`, `pointer_pressed`, `pending_visual_completion`; `active_buff` through `start_food_effect` (core); spends time with `consume_time("cook")` |
+| Items | `food_<recipe>` (FOOD, action EAT, selects `use_food:<recipe>`, `resources["foods"]`) for every `recipes` config entry; hover hint "Use: <effect>"; registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.COOKING`), `leave_activity` (`LeaveActivity.COOKING`), `release_drag`, `before_state` (resume marker); emits `activity` ("cooking") |
 | Visual completion | `cooking`: the next step (or the dish) once the last traced dots have faded |
 | Slots contributed | `inventory.items` (`InventoryItems.COOKING`), `shop.sell_items` (`ShopSellItems.COOKING`); sells `food` |

@@ -9,6 +9,7 @@ import time
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 
 FLOWER_STAGE_PATTERNS = {
@@ -53,7 +54,14 @@ FLOWER_STAGE_PATTERNS = {
 class Flowers(Feature):
     name = "flowers"
 
+    def register_items(self, reg):
+        """Morning glory seeds are counted in flower_seeds, the other species in flower_seed_stock."""
+        for index, (key, cfg) in enumerate(self.config()["species"].items()):
+            store = Store("flower_seeds") if key == "morning_glory" else Store("flower_seed_stock", key)
+            reg.item(ItemDef(f"seed_{key}", cfg["label"] + " seeds", Category.SEED, store, order=20 + index, ref=key))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns("flower_seed_stock", "flower_seeds", "houseplant", "flower_watering", "flower_contact_at")
         reg.page("flower_detail", name="Flower pot", objects=self.page_objects,
                  pointer_move=self.pointer, pointer_drag=self.pointer)

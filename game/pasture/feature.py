@@ -5,6 +5,7 @@ import random
 import math
 import time
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 # 1. UI 아이콘용 패턴 (프레임 안에 쏙 들어가도록 원래의 작은 사이즈 유지)
 ICON_PATTERNS = {
@@ -125,7 +126,13 @@ DETAIL_PATTERNS = {
 class Pasture(Feature):
     name = 'pasture'
 
+    def register_items(self, reg):
+        reg.item(ItemDef('animal_feed', 'Animal Feed', Category.SUPPLY, Store('pasture_goods', 'animal_feed'), order=20))
+        for index, key in enumerate(('egg', 'wool')):
+            reg.item(ItemDef(key, key.title(), Category.PRODUCT, Store('pasture_goods', key), order=20 + index))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns('pasture_animals', 'pasture_goods', 'pasture_selected', 'pasture_sheared',
                  'pasture_move_at', 'pasture_stroke', 'pasture_morning_id')
         reg.on('reset',self.reset)

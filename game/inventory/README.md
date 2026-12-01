@@ -13,6 +13,7 @@ The F2 item pages: gold and food first, then everything else, twelve per page. F
 | Read by other code | `lower_panel_state` (page bar), `perform_action` (step sound on page change) |
 | Slot declared | `inventory.items` (order table `order.InventoryItems`) |
 | Slot contributions | Shared resources first (gold, fertilizer, wood, stone, `InventoryItems.CORE_RESOURCES`); mining, farming, cooking, fishing and flowers contribute their own entries. |
+| Items | `coin` (GOLD, `resources["coin"]`), `wood` (PRODUCT, `resources["wood"]`); registered with `reg.item` (`engine/items`) |
 | Events | `reset` (`Reset.INVENTORY`) |
 | State key | `inventory` in `/api/state` |
 | Engine methods kept for callers | `engine.open_inventory()` (tests, `engine/tools/prepare_demo.py`), `engine.get_inventory_objects()` |

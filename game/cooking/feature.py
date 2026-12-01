@@ -15,6 +15,7 @@ import time
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.items import Action, Category, ItemDef, Store
 
 STATE_FIELDS = ("selected_recipe_id", "selected_ingredients", "cooking_dragging", "cooking_path_samples",
                 "cooking_visible_until", "cooking_progress_index", "cooking_stage_index",
@@ -24,7 +25,16 @@ STATE_FIELDS = ("selected_recipe_id", "selected_ingredients", "cooking_dragging"
 class Cooking(Feature):
     name = "cooking"
 
+    def register_items(self, reg):
+        """Every recipe is a food item; selecting it in the inventory eats it (use_food:<recipe>)."""
+        for recipe_id, recipe in self.engine.config.get("recipes", {}).items():
+            reg.item(ItemDef(f"food_{recipe_id}", recipe.get("label", recipe_id), Category.FOOD,
+                             Store("resources", "foods", recipe_id), action=Action.EAT,
+                             select=f"use_food:{recipe_id}", ref=recipe_id,
+                             hint=lambda e, recipe=recipe: f"Use: {e.recipe_effect_text(recipe)}"))
+
     def register(self, reg):
+        self.register_items(reg)
         reg.owns(*STATE_FIELDS)
         reg.page("recipe_select", objects=self.recipe_objects, icon_grid=True,
                  detail=lambda: "Recipes. Choose a recipe to cook.")
