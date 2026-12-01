@@ -11,6 +11,7 @@ from .patterns import ICON_PATTERNS, SCENE_PATTERNS, DETAIL_PATTERNS
 class Pets(Feature):
     name='pets'
     def register(self,r):
+        for name in ('dog_main','dog_routine','cat_main','cat_routine'):r.sound(name,f'audio/{name}.mp3')
         r.owns('pets','pet_next_id','pet_selected','pet_contact','pet_pose_until','pet_active','pet_adoption','pet_motion')
         r.on('reset',self.reset)
         r.on('before_state',self.pet_idle)

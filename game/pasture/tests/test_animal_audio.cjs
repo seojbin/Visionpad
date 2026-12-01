@@ -1,5 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+require('../../../engine/tests/js/feature-sounds.cjs');  // the page's feature sound map (reg.sound)
 const {GameAudio}=require('../../../engine/web/core/game-audio.js');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function setup(){

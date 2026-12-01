@@ -24,6 +24,7 @@ class Fishing(Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound("splash", "audio/splash.mp3")
         reg.owns("fishing_target", "fishing_last_catch", "fishing_attempts", "rod_casts", "rod_catches")
         reg.page("fishing", objects=self.page_objects, scene=self.draw_lake, press=self.cast, single_press=True,
                  arrival=self.arrival, detail=self.detail)

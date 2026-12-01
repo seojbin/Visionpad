@@ -18,6 +18,7 @@ class Roulette(Feature):
                            frame=Frame.DOUBLE,symbol=''))
     def register(self,r):
         self.register_items(r)
+        r.sound('roulette','audio/roulette.mp3')
         r.owns('roulette_goods','gold_tools','roulette_last_result','roulette_queue')
         r.on('reset',self.reset)
         r.save_fields(defaults=('roulette_goods','gold_tools','roulette_last_result','roulette_queue'),migrate=self.migrate)

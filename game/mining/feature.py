@@ -25,6 +25,8 @@ class Mining(Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound("pickaxe", "audio/pickaxe.mp3")
+        reg.sound("break", "audio/break.mp3")
         reg.owns("mine_rocks", "_pickaxe_hits")
         reg.page("mine", objects=self.page_objects, single_press=True, guidance=self.guidance,
                  arrival=self.arrival, detail=self.detail)

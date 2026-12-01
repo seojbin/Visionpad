@@ -16,6 +16,7 @@ class Harvest(Feature):
     name = "harvest"
 
     def register(self, reg):
+        reg.sound("crop", "audio/crop.mp3")
         reg.owns("harvest_plot_id", "harvest_targets", "harvest_dragging", "harvest_collected_ids")
         reg.slot("harvest.bonus", "Integer added to every harvest yield. Provider returns a number.")
         reg.page("harvest", objects=self.page_objects, guidance=self.guidance,
