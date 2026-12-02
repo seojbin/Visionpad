@@ -157,7 +157,7 @@ function startTest() {
     $("test-min").value = min; $("test-max").value = max;
     // Kinds: 1 to the largest icon count (12 different icons exist).
     const kmin = Math.max(1, Math.min(max, Number($("test-kmin").value) || 2));
-    const kmax = Math.max(kmin, Math.min(max, Number($("test-kmax").value) || max));
+    const kmax = Math.max(kmin, Math.min(max, Number($("test-kmax").value) || 4));
     $("test-kmin").value = kmin; $("test-kmax").value = kmax;
     const n = Math.max(1, Math.min(40, Number($("test-count").value) || 10));
     $("test-count").value = n;
