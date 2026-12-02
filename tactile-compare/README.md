@@ -49,11 +49,13 @@ Enter a participant ID first. Answers are kept in this browser until **결과 CS
 | Part | How it works |
 |---|---|
 | 1. Graphic recognition (5-point Likert) | For Village, Home and the icons: "old was easy to recognize" (1–5), "new was easy to recognize" (1–5), and "which had the higher recognition rate?" (1 = old much higher … 5 = new much higher). Buttons put each version on the pad. |
-| 2. Icon discrimination test | The 12 icons of one version are placed at random in the 12 slots (reshuffled for every question by default). Speech names a target ("씨앗을 찾아 누르세요"); the participant finds it and clicks (F4, Space, mouse or the tracking Press). → or "모르겠음" counts as wrong, F3 repeats the question. Detail mode gives only the slot position, never the name. The table shows the success count (e.g. 9 / 12), rate, mean time and the confusions (target → chosen) per version. |
+| 2. Icon discrimination test (how many kinds?) | A few icons of one version (4–8 by default, some repeated) are placed at random in the 12 slots. The participant explores them and answers **how many different kinds** there are. It tests whether the icons can be told apart, not whether a named icon can be found. On the pad: ← → choose the number (shown as raised blocks in the lower cells), F4 answers, F3 repeats the question. The experimenter can also use digit keys or the on-screen number buttons. Detail mode gives only the slot position. |
 
-The test can run old then new, new only, old only, or both in random order. The target name follows what each version's icon shows ("로완 → 사람": the old test asks for 로완, the new test for 사람).
+Old and new get the same questions (same icon count, kinds and positions; slot N means the same thing in both), each in its own random order, so the scores compare directly. The icon-count range, the number of questions per version and the version order can be set before starting.
 
-The CSV has one row per Likert question and one row per test question (version, commit, target, chosen, correct, milliseconds).
+The results table shows per version: correct answers (e.g. 7 / 10), rate, mean absolute error, how often the answer was too low (different icons felt the same) or too high (the same icon felt different), and mean time.
+
+The CSV has one row per Likert question and one row per test question (version, commit, icons shown, actual kinds, answer, correct, error, milliseconds, the symbols shown).
 
 ## Regenerate the frames
 

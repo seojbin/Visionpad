@@ -33,7 +33,7 @@
 .likert-row{padding:8px 0;border-top:1px solid #26332b}.likert-q{font-size:13px;color:#eef5ea;margin-bottom:6px}.likert-scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .likert-scale label{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid #3b4b3c;border-radius:8px;padding:6px 2px;background:#1f2a1f;cursor:pointer;text-align:center}.likert-scale input{position:absolute;opacity:0;pointer-events:none}.likert-scale span{font-size:14px;font-weight:600;color:#dce8d4}.likert-scale small{font-size:10px;color:#acbaa5;line-height:1.3}
 .likert-scale label:has(input:checked){background:#a5c78d;border-color:#c3ddb0}.likert-scale label:has(input:checked) span,.likert-scale label:has(input:checked) small{color:#182213}.likert-scale label:has(input:focus-visible){outline:2px solid var(--mint)}
-.test-options{display:grid;gap:8px;font-size:13px;margin-bottom:12px}.test-options label{display:flex;gap:8px;align-items:center}
+.test-options{display:grid;gap:8px;font-size:13px;margin-bottom:12px}.test-options input[type=number]{padding:6px 8px;background:#111b13;border:1px solid #41543b;color:#dcead4;border-radius:6px}.test-options label{display:flex;gap:8px;align-items:center}
 #test-status{font-size:13px;color:#f3dc91;margin:10px 0;min-height:18px}.results{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}.results th,.results td{border-top:1px solid #2c3a31;padding:7px 6px;text-align:left;vertical-align:top}.results thead th{color:var(--muted);font-weight:500}.results td b{font-size:16px;color:var(--mint)}.results .wrong{color:#e9c9a0;line-height:1.5}
 kbd{font:11px monospace;background:#2a3828;border:1px solid #4d6145;border-radius:4px;padding:1px 5px;color:#dce8d4}
 </style></head><body><div class="container">
@@ -59,14 +59,15 @@ kbd{font:11px monospace;background:#2a3828;border:1px solid #4d6145;border-radiu
 <div class="participant"><label for="participant">참가자</label><input id="participant" placeholder="예: P01" autocomplete="off"><span id="result-count" class="scene-sub"></span><span class="toolbar" style="margin:0"><button id="export-csv" type="button">결과 CSV 저장</button><button id="reset-results" type="button">기록 지우기</button></span></div>
 <div class="eval-grid">
 <div><h2>1. 그래픽 인지도 (리커트 5점)</h2><p class="scene-sub">각 그래픽을 패드에 띄워 탐색한 뒤 답합니다. 1 = 전혀 아니다 / 구버전이 훨씬 높음, 5 = 매우 그렇다 / 신버전이 훨씬 높음. <span id="likert-summary"></span></p><div id="likert"></div></div>
-<div><h2>2. 아이콘 구분 테스트</h2><p class="scene-sub">선택한 버전의 아이콘 12개를 12칸에 무작위로 배치합니다. 음성이 아이콘 이름을 말하면 패드에서 찾아 F4·Space·클릭으로 답합니다. → 또는 "모르겠음"은 오답으로 기록하고, F3은 문제를 다시 읽습니다. 상세 설명 제스처는 위치(줄·칸)만 알려 줍니다.</p>
+<div><h2>2. 아이콘 구분 테스트 (몇 종류?)</h2><p class="scene-sub">한 버전의 아이콘 몇 개(기본 4–8개, 같은 아이콘이 반복될 수 있음)를 12칸에 무작위로 놓습니다. 참가자는 손으로 탐색한 뒤 <b>몇 종류인지</b> 답합니다. 패드에서는 ← → 로 숫자를 고르고 F4로 답하고, 진행자는 숫자 키나 아래 버튼으로 입력합니다. F3은 문제 다시 듣기. 구버전과 신버전은 같은 문항(개수·종류·위치 동일, 같은 칸 = 같은 뜻)을 순서만 바꿔 냅니다.</p>
 <div class="test-options"><label>버전 <select id="test-set"><option value="both">구버전 + 신버전 (순서 무작위)</option><option value="both-fixed">구버전 → 신버전</option><option value="old">구버전만</option><option value="new">신버전만</option></select></label>
-<label><input type="checkbox" id="test-reshuffle" checked> 문항마다 다시 섞기 (위치 기억 방지)</label>
+<label>아이콘 수 <input id="test-min" type="number" min="2" max="12" value="4" style="width:58px"> – <input id="test-max" type="number" min="2" max="12" value="8" style="width:58px"> 개</label>
+<label>문항 수 (버전마다) <input id="test-count" type="number" min="1" max="40" value="10" style="width:58px"></label>
 <label><input type="checkbox" id="test-feedback"> 정답·오답 알려 주기 (끄면 "기록했습니다"만 말함)</label></div>
-<div class="toolbar"><button id="test-start" type="button">테스트 시작</button><button id="test-skip" type="button" disabled>모르겠음 (→)</button><button id="test-stop" type="button" disabled>중단</button></div>
-<div id="test-status" role="status"></div>
-<table class="results"><thead><tr><th>버전</th><th>구분 성공</th><th>성공률</th><th>평균 시간</th><th>오답 (목표 → 선택)</th></tr></thead><tbody id="test-results"></tbody></table>
-<p class="scene-sub">표는 현재 참가자의 버전별 마지막 회차입니다. 모든 회차는 CSV에 들어갑니다. 기록은 이 브라우저에만 남으니 끝나면 CSV로 저장하세요.</p></div>
+<div class="toolbar"><button id="test-start" type="button">테스트 시작</button><button id="test-stop" type="button" disabled>중단</button></div>
+<div id="test-status" role="status"></div><div class="toolbar" id="test-answers" aria-label="종류 수 입력 (진행자)"></div>
+<table class="results"><thead><tr><th>버전</th><th>정답</th><th>정답률</th><th>평균 오차</th><th>오답 방향</th><th>평균 시간</th></tr></thead><tbody id="test-results"></tbody></table>
+<p class="scene-sub">평균 오차 = 답과 실제 종류 수의 차이(절댓값). "적게"는 다른 아이콘을 같은 것으로 느낀 경우, "많게"는 같은 아이콘을 다르게 느낀 경우입니다. 표는 현재 참가자의 버전별 마지막 회차입니다. 모든 회차는 CSV에 들어갑니다. 기록은 이 브라우저에만 남으니 끝나면 CSV로 저장하세요.</p></div>
 </div></section>
 </div>
 <script src="data/frames.js"></script><script src="compare.js"></script><script src="evaluation.js"></script><script type="module" src="/pad/hardware.mjs"></script></body></html>

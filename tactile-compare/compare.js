@@ -48,6 +48,7 @@ let pointerX = 30, pointerY = 20, pointerInside = false, pointerPressed = false;
 let detailMode = false, lastDetailId, lastSpoken = "", muted = false;
 let state = null;
 // While the icon test (evaluation.js) runs it owns the pad: {frame, timeDots(), describe(o), onClick(o), onKey(k), panel}.
+// onKey gets ArrowLeft/ArrowRight, F1-F3 and digits; F4, Space and pointer presses go to onClick.
 let testHook = null;
 
 const $ = id => document.getElementById(id);
@@ -151,7 +152,7 @@ function renderPanel() {
         $("page-title").innerHTML = `아이콘 구분 테스트<span class="side-badge ${t.side}">${t.side.toUpperCase()} · ${D.commits[t.side]}</span>`;
         $("page-sub").textContent = t.sub;
         $("scene-tabs").innerHTML = "";
-        $("notes").innerHTML = "<li>아이콘 위에서 F4·Space·클릭으로 답합니다.</li><li>→ 는 모르겠음(오답 처리), F3 은 문제 다시 듣기.</li><li>상세 설명 제스처는 위치만 알려 주고 이름은 말하지 않습니다.</li>";
+        $("notes").innerHTML = "<li>놓인 아이콘이 몇 종류인지 셉니다 (같은 아이콘이 여러 번 나올 수 있음).</li><li>← → 로 종류 수를 고르고 F4·Space·클릭으로 답합니다. 숫자 키 1–9도 됩니다.</li><li>F3 은 문제 다시 듣기. 상세 설명 제스처는 위치만 알려 주고 이름은 말하지 않습니다.</li>";
         $("icon-groups").hidden = true;
         return;
     }
@@ -325,7 +326,11 @@ window.addEventListener("keydown", e => {
     if (e.key === "Shift") { if (!e.repeat) setDetailMode(true); return; }
     if (["F1", "F2", "F3", "F4"].includes(e.key)) { e.preventDefault(); if (!e.repeat) keyDown(e.key); return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) keyDown(e.key); return; }
-    if (/^[1-6]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { setPage(Number(e.key) - 1); return; }
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // During the icon test digits choose the answer; otherwise 1-6 jump to a page.
+        if (testHook) testHook.onKey(e.key); else if (Number(e.key) <= PAGES.length) setPage(Number(e.key) - 1);
+        return;
+    }
     if ((e.code === "Space" || e.key === "Enter") && !e.target.closest?.("button, a, summary")) {
         e.preventDefault(); if (!e.repeat) click(); return;
     }

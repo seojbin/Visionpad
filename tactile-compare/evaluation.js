@@ -1,7 +1,9 @@
 /* Evaluation section at the bottom of the page:
  *  1. Likert questions: how well the old and new Village / Home graphics (and icons) were recognized.
- *  2. Icon discrimination test: the 12 icons of one version are shuffled into the 12 slots; speech names a
- *     target and the participant finds it on the pad and clicks. The success count is recorded per version.
+ *  2. Icon discrimination test: a few icons (4-8 by default, some repeated) are placed at random in the
+ *     12 slots, and the participant answers how many kinds there are. It measures whether the icons can
+ *     be told apart from each other, not whether a named icon can be found. Old and new get the same
+ *     questions (same counts, kinds and positions; slot N means the same thing in both), in a different order.
  * Results stay in this page (and this browser's storage) until "CSV로 저장" downloads them. */
 (() => {
 "use strict";
@@ -9,7 +11,7 @@ const app = window.CompareApp;
 const D = app.data;
 const $ = id => document.getElementById(id);
 const SIDE = {old:"구버전", new:"신버전"};
-const STORE = "tactile-compare-evaluation-v1";
+const STORE = "tactile-compare-evaluation-v2";
 
 /* ---------- 1. Likert ---------- */
 const AGREE = ["전혀 아니다", "아니다", "보통", "그렇다", "매우 그렇다"];
@@ -56,29 +58,23 @@ function buildLikert() {
         root.append(box);
     }
     root.querySelectorAll("button[data-page]").forEach(b => b.addEventListener("click", () => app.showPage(Number(b.dataset.page))));
-    root.addEventListener("change", e => {
-        if (e.target.type !== "radio") return;
-        result.likert[e.target.name] = Number(e.target.value);
-        persist();
-        renderLikertSummary();
-    });
     renderLikertSummary();
 }
+$("likert").addEventListener("change", e => {
+    if (e.target.type !== "radio") return;
+    result.likert[e.target.name] = Number(e.target.value);
+    persist();
+    renderLikertSummary();
+});
 function renderLikertSummary() {
     const all = GROUPS.flatMap(g => g.items);
     const done = all.filter(q => result.likert[q.id]).length;
     $("likert-summary").textContent = `응답 ${done} / ${all.length}`;
 }
 
-/* ---------- 2. Icon discrimination test ---------- */
-const SLOTS = D.iconRows.flatMap(r => r.slots);
-// The name to ask for is what that version's icon shows ("로완 → 사람": old asks 로완, new asks 사람).
-function nameOf(slot, side) { const parts = slot.label.split("→").map(s => s.trim()); return side === "old" ? parts[0] : parts[parts.length - 1]; }
-function object(name) {
-    const last = name.charCodeAt(name.length - 1);
-    const batchim = last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 !== 0;
-    return name + (batchim ? "을" : "를");
-}
+/* ---------- 2. Icon discrimination test (count the kinds) ---------- */
+const SLOTS = D.iconRows.flatMap(r => r.slots);   // 12 meanings; item i is slot i in both versions
+const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 function shuffle(list) {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -86,135 +82,165 @@ function shuffle(list) {
 }
 // Each slot's icon is a 12 x 10 box around its object centre (no pins lie outside the boxes).
 function boxOf(o) { return {x0: o.x - (o.width >> 1), y0: o.y - (o.height >> 1), w: o.width, h: o.height}; }
-function iconParts(side) {
+function iconBoxes(side) {
     const f = D[side].icons;
-    return f.objects.map((o, i) => {
+    return f.objects.map(o => {
         const b = boxOf(o);
-        return {item: i, rows: f.dots.slice(b.y0, b.y0 + b.h).map(r => r.slice(b.x0, b.x0 + b.w)), hit_width: o.hit_width, hit_height: o.hit_height};
+        return {rows: f.dots.slice(b.y0, b.y0 + b.h).map(r => r.slice(b.x0, b.x0 + b.w)), hit_width: o.hit_width, hit_height: o.hit_height};
     });
 }
-function shuffledFrame(side) {
+// A question: `count` icons of `kinds` different items (each kind at least once), in random slots.
+function makeQuestion(minIcons, maxIcons) {
+    const count = randInt(minIcons, maxIcons);
+    const kinds = randInt(Math.min(2, count), count);
+    const chosen = shuffle(SLOTS.map((_, i) => i)).slice(0, kinds);
+    const items = shuffle([...chosen, ...Array.from({length: count - kinds}, () => chosen[randInt(0, kinds - 1)])]);
+    const cells = shuffle(SLOTS.map((_, i) => i)).slice(0, count);
+    return {count, kinds, placed: items.map((item, i) => ({item, slot: cells[i]}))};
+}
+function questionFrame(side, q) {
     const positions = D[side].icons.objects.map(boxOf);
-    const parts = shuffle(iconParts(side));
+    const boxes = iconBoxes(side);
     const rows = Array.from({length: 40}, () => Array(60).fill("0"));
-    const objects = parts.map((part, slot) => {
-        const b = positions[slot];
-        part.rows.forEach((r, dy) => { for (let dx = 0; dx < b.w; dx++) rows[b.y0 + dy][b.x0 + dx] = r[dx]; });
-        return {id: `cell_${slot}`, item: part.item, slot, x: b.x0 + (b.w >> 1), y: b.y0 + (b.h >> 1),
-                width: b.w, height: b.h, hit_width: part.hit_width, hit_height: part.hit_height};
+    const objects = q.placed.map(({item, slot}) => {
+        const b = positions[slot], icon = boxes[item];
+        icon.rows.forEach((r, dy) => { for (let dx = 0; dx < b.w; dx++) rows[b.y0 + dy][b.x0 + dx] = r[dx]; });
+        return {id: `cell_${slot}`, item, slot, x: b.x0 + (b.w >> 1), y: b.y0 + (b.h >> 1),
+                width: b.w, height: b.h, hit_width: icon.hit_width, hit_height: icon.hit_height};
     });
     return {dots: rows.map(r => r.join("")), objects};
 }
 
-let run = null;   // {sets:[side,...], setIndex, order:[item,...], trial, frame, started, feedback, reshuffle}
-function currentSide() { return run.sets[run.setIndex]; }
-function targetName() { return nameOf(SLOTS[run.order[run.trial]], currentSide()); }
+let run = null;   // {sets, setIndex, questions, order:[question index], trial, answer, frame, started, feedback, maxAnswer}
+const side = () => run.sets[run.setIndex];
+const question = () => run.questions[run.order[run.trial]];
 function prompt(prefix = "") {
-    app.speak(`${prefix}${run.trial + 1}번. ${object(targetName())} 찾아 누르세요.`);
+    run.answer = null;
+    app.speak(`${prefix}${run.trial + 1}번. 아이콘 ${question().count}개가 있습니다. 몇 종류인지 세어 보세요.`);
     run.started = performance.now();
+    renderTestStatus();
+}
+function setAnswer(n) {
+    if (!run) return;
+    run.answer = Math.max(1, Math.min(run.maxAnswer, n));
+    app.speak(`${run.answer}종류`);
+    app.updateTest();
     renderTestStatus();
 }
 function hook() {
     return {
         frame: run.frame,
-        panel: {side: currentSide(), sub: `${SIDE[currentSide()]} 아이콘 12개를 무작위로 배치했습니다. 문항 ${run.trial + 1} / ${run.order.length}`},
+        panel: {side: side(), sub: `${SIDE[side()]} 아이콘 ${question().count}개 · 몇 종류인지 답하기 · 문항 ${run.trial + 1} / ${run.order.length}`},
         timeDots: () => {
-            // Progress: one raised pin pair per finished question, across the 40-pin width.
+            // Rows 0-1: the chosen answer as raised 2-pin blocks. Row 3: progress through the questions.
             const rows = Array.from({length: 4}, () => Array(40).fill(0));
+            for (let i = 0; i < (run.answer || 0); i++) { const x = 1 + i * 3; rows[0][x] = rows[0][x + 1] = rows[1][x] = rows[1][x + 1] = 1; }
             const total = run.order.length;
-            for (let i = 0; i < total; i++) {
-                const x = 2 + i * 3;
-                rows[3][x] = rows[3][x + 1] = 1;
-                if (i < run.trial) rows[0][x] = rows[0][x + 1] = rows[1][x] = rows[1][x + 1] = rows[2][x] = rows[2][x + 1] = 1;
-            }
+            for (let i = 0; i < total; i++) { const x = Math.floor(1 + i * 38 / total); rows[3][x] = 1; if (i < run.trial) rows[2][x] = 1; }
             return rows;
         },
         describe: o => `${Math.floor(o.slot / 4) + 1}줄 ${o.slot % 4 + 1}칸`,
-        onClick: o => {
-            if (!o) { app.speak("빈 곳입니다. 아이콘 위에서 누르세요."); return; }
-            answer(o.item);
-        },
+        onClick: () => submit(),
         onKey: k => {
-            if (k === "ARROWRIGHT") answer(null);
+            if (k === "ARROWRIGHT") setAnswer((run.answer || 0) + 1);
+            else if (k === "ARROWLEFT") setAnswer((run.answer || 2) - 1);
             else if (k === "F3") prompt("다시. ");
+            else if (/^[1-9]$/.test(k)) setAnswer(Number(k));
         },
     };
 }
 function startTest() {
     if (run) return;
+    const min = Math.max(2, Math.min(12, Number($("test-min").value) || 4));
+    const max = Math.max(min, Math.min(12, Number($("test-max").value) || 8));
+    $("test-min").value = min; $("test-max").value = max;
+    const n = Math.max(1, Math.min(40, Number($("test-count").value) || 10));
+    $("test-count").value = n;
     const choice = $("test-set").value;
     const sets = choice === "both" ? shuffle(["old", "new"]) : choice === "both-fixed" ? ["old", "new"] : [choice];
-    run = {sets, setIndex: 0, trial: 0, order: shuffle(SLOTS.map((_, i) => i)),
-           reshuffle: $("test-reshuffle").checked, feedback: $("test-feedback").checked};
-    run.frame = shuffledFrame(currentSide());
+    const questions = Array.from({length: n}, () => makeQuestion(min, max));
+    run = {sets, setIndex: 0, questions, order: shuffle(questions.map((_, i) => i)), trial: 0, answer: null,
+           feedback: $("test-feedback").checked, maxAnswer: max, session: Date.now().toString(36)};
+    run.frame = questionFrame(side(), question());
     app.startTest(hook());
-    $("test-start").disabled = true; $("test-stop").disabled = false; $("test-skip").disabled = false;
-    prompt(`아이콘 구분 테스트를 시작합니다. ${SIDE[currentSide()]} 아이콘 ${run.order.length}개. `);
+    $("test-start").disabled = true; $("test-stop").disabled = false;
+    renderAnswerButtons();
+    prompt(`아이콘 구분 테스트를 시작합니다. ${SIDE[side()]} 아이콘. 좌우 키로 종류 수를 고르고 F4로 답하세요. `);
 }
-function answer(item) {
+function submit(value) {
     if (!run) return;
-    const target = run.order[run.trial];
-    const side = currentSide();
-    const correct = item === target;
+    if (value !== undefined) run.answer = value;
+    if (!run.answer) { app.speak("먼저 좌우 키로 종류 수를 고르세요."); return; }
+    const q = question(), v = side();
+    const correct = run.answer === q.kinds;
     result.trials.push({
-        participant: $("participant").value.trim(), version: side, commit: D.commits[side],
-        trial: run.trial + 1, target: nameOf(SLOTS[target], side), target_symbol: SLOTS[target][side],
-        chosen: item === null ? "(모름)" : nameOf(SLOTS[item], side), chosen_symbol: item === null ? "" : SLOTS[item][side],
-        correct, ms: Math.round(performance.now() - run.started), time: new Date().toISOString(),
+        participant: $("participant").value.trim(), session: run.session, version: v, commit: D.commits[v],
+        trial: run.trial + 1, question: run.order[run.trial] + 1, icons: q.count, kinds: q.kinds, answer: run.answer,
+        correct, error: run.answer - q.kinds, ms: Math.round(performance.now() - run.started),
+        symbols: q.placed.map(p => SLOTS[p.item][v]).join(" "), time: new Date().toISOString(),
     });
     persist();
     renderResults();
-    const said = item === null ? "넘어갑니다. " : run.feedback ? (correct ? "정답. " : "오답. ") : "기록했습니다. ";
+    const said = run.feedback ? (correct ? "정답. " : `오답. ${q.kinds}종류였습니다. `) : "기록했습니다. ";
     run.trial++;
-    if (run.trial < run.order.length) {
-        if (run.reshuffle) run.frame = shuffledFrame(side);
-        app.startTest(hook());
-        prompt(said);
-        return;
-    }
-    const s = summary(side);
+    if (run.trial < run.order.length) { run.frame = questionFrame(v, question()); app.startTest(hook()); prompt(said); return; }
+    const s = summary(v);
     if (run.setIndex + 1 < run.sets.length) {
-        run.setIndex++; run.trial = 0; run.order = shuffle(SLOTS.map((_, i) => i));
-        run.frame = shuffledFrame(currentSide());
+        run.setIndex++; run.trial = 0; run.order = shuffle(run.questions.map((_, i) => i));
+        run.frame = questionFrame(side(), question());
         app.startTest(hook());
-        prompt(`${said}${SIDE[side]} ${s.total}개 중 ${s.correct}개 성공. 이어서 ${SIDE[currentSide()]} 아이콘입니다. `);
+        prompt(`${said}${SIDE[v]} ${s.total}문항 중 ${s.correct}개 정답. 이어서 ${SIDE[side()]} 아이콘입니다. `);
         return;
     }
-    finish(`${said}테스트가 끝났습니다. ` + run.sets.map(v => { const t = summary(v); return `${SIDE[v]} ${t.total}개 중 ${t.correct}개`; }).join(", ") + ".");
+    finish(`${said}테스트가 끝났습니다. ` + run.sets.map(x => { const t = summary(x); return `${SIDE[x]} ${t.total}문항 중 ${t.correct}개 정답`; }).join(", ") + ".");
 }
 function finish(text) {
     run = null;
     app.endTest();
-    $("test-start").disabled = false; $("test-stop").disabled = true; $("test-skip").disabled = true;
+    $("test-start").disabled = false; $("test-stop").disabled = true;
+    renderAnswerButtons();
     renderTestStatus();
     if (text) app.speak(text);
 }
-// Latest session of this participant for one version: the trials since the last "trial 1".
-function summary(side) {
+// The participant's latest session for one version.
+function summary(v) {
     const who = $("participant").value.trim();
-    const mine = result.trials.filter(t => t.version === side && t.participant === who);
-    let start = 0;
-    mine.forEach((t, i) => { if (t.trial === 1) start = i; });
-    const last = mine.slice(start);
-    const correct = last.filter(t => t.correct).length;
-    const ms = last.length ? last.reduce((n, t) => n + t.ms, 0) / last.length : 0;
-    return {total: last.length, correct, ms, wrong: last.filter(t => !t.correct)};
+    const mine = result.trials.filter(t => t.version === v && t.participant === who);
+    const last = mine.filter(t => t.session === mine.at(-1)?.session);
+    const n = last.length || 1;
+    return {
+        total: last.length, correct: last.filter(t => t.correct).length,
+        under: last.filter(t => t.error < 0).length, over: last.filter(t => t.error > 0).length,
+        meanError: last.reduce((a, t) => a + Math.abs(t.error), 0) / n, ms: last.reduce((a, t) => a + t.ms, 0) / n,
+    };
+}
+function renderAnswerButtons() {
+    const box = $("test-answers");
+    box.innerHTML = "";
+    if (!run) return;
+    for (let i = 1; i <= run.maxAnswer; i++) {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = `${i}종류`;
+        b.addEventListener("click", () => submit(i));
+        box.append(b);
+    }
 }
 function renderTestStatus() {
-    $("test-status").textContent = run
-        ? `${SIDE[currentSide()]} · 문항 ${run.trial + 1} / ${run.order.length} · 목표: ${targetName()} (진행자용)`
-        : "대기 중";
+    if (!run) { $("test-status").textContent = "대기 중"; return; }
+    const q = question();
+    $("test-status").textContent = `${SIDE[side()]} · 문항 ${run.trial + 1} / ${run.order.length} · 아이콘 ${q.count}개 · 정답 ${q.kinds}종류 (진행자용) · 선택: ${run.answer ? run.answer + "종류" : "—"}`;
 }
 function renderResults() {
     const who = $("participant").value.trim();
     const body = $("test-results");
     body.innerHTML = "";
-    for (const side of ["old", "new"]) {
-        const s = summary(side);
+    for (const v of ["old", "new"]) {
+        const s = summary(v);
         const tr = document.createElement("tr");
-        const rate = s.total ? Math.round(s.correct / s.total * 100) : 0;
-        const wrong = s.wrong.map(t => `${t.target} → ${t.chosen}`).join(", ") || "—";
-        tr.innerHTML = `<th>${SIDE[side]} <small>${D.commits[side]}</small></th><td><b>${s.correct}</b> / ${s.total}</td><td>${s.total ? rate + "%" : "—"}</td><td>${s.total ? (s.ms / 1000).toFixed(1) + "초" : "—"}</td><td class="wrong">${wrong}</td>`;
+        const has = s.total > 0;
+        tr.innerHTML = `<th>${SIDE[v]} <small>${D.commits[v]}</small></th><td><b>${s.correct}</b> / ${s.total}</td>` +
+            `<td>${has ? Math.round(s.correct / s.total * 100) + "%" : "—"}</td><td>${has ? s.meanError.toFixed(2) : "—"}</td>` +
+            `<td class="wrong">${has ? `적게 ${s.under} · 많게 ${s.over}` : "—"}</td><td>${has ? (s.ms / 1000).toFixed(1) + "초" : "—"}</td>`;
         body.append(tr);
     }
     $("result-count").textContent = `${who || "(이름 없음)"} · 저장된 응답 ${result.trials.length}개`;
@@ -222,16 +248,16 @@ function renderResults() {
 
 /* ---------- CSV export ---------- */
 function csv(rows) {
-    const cell = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const cell = v => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     return rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 function exportCsv() {
     const who = $("participant").value.trim();
-    const rows = [["section", "participant", "question_or_version", "commit", "trial", "target", "target_symbol", "chosen", "chosen_symbol", "correct", "answer_or_ms", "time"]];
+    const rows = [["section", "participant", "session", "item_or_version", "commit", "trial", "question", "icons_shown", "kinds_actual", "answer", "correct", "error", "ms", "symbols", "time"]];
     for (const g of GROUPS) for (const q of g.items)
-        rows.push(["likert", who, q.text, "", "", "", "", "", "", "", result.likert[q.id] ?? "", ""]);
+        rows.push(["likert", who, "", q.text, "", "", "", "", "", result.likert[q.id] ?? "", "", "", "", "", ""]);
     for (const t of result.trials)
-        rows.push(["icon_test", t.participant, t.version, t.commit, t.trial, t.target, t.target_symbol, t.chosen, t.chosen_symbol, t.correct ? 1 : 0, t.ms, t.time]);
+        rows.push(["icon_kinds", t.participant, t.session, t.version, t.commit, t.trial, t.question, t.icons, t.kinds, t.answer, t.correct ? 1 : 0, t.error, t.ms, t.symbols, t.time]);
     const blob = new Blob(["﻿" + csv(rows)], {type: "text/csv;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -251,7 +277,6 @@ $("participant").value = result.participant;
 $("participant").addEventListener("input", e => { result.participant = e.target.value; persist(); renderResults(); });
 $("test-start").addEventListener("click", startTest);
 $("test-stop").addEventListener("click", () => finish("테스트를 중단했습니다."));
-$("test-skip").addEventListener("click", () => answer(null));
 $("export-csv").addEventListener("click", exportCsv);
 $("reset-results").addEventListener("click", resetAll);
 buildLikert();
