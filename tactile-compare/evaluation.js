@@ -1,7 +1,7 @@
 /* Evaluation section at the bottom of the page:
  *  1. Likert questions: how well the old and new Village / Home graphics (and icons) were recognized.
- *  2. Icon discrimination test: a few icons (4-8 by default, some repeated) are placed at random in the
- *     12 slots, and the participant answers how many kinds there are. It measures whether the icons can
+ *  2. Icon discrimination test: a few icons (4-8 by default, some repeated, in random order) fill the
+ *     12 slots in order from the top left, and the participant answers how many kinds there are. It measures whether the icons can
  *     be told apart from each other, not whether a named icon can be found. Old and new get the same
  *     questions (same counts, kinds and positions; slot N means the same thing in both), in a different order.
  * Results stay in this page (and this browser's storage) until "CSV로 저장" downloads them. */
@@ -89,14 +89,14 @@ function iconBoxes(side) {
         return {rows: f.dots.slice(b.y0, b.y0 + b.h).map(r => r.slice(b.x0, b.x0 + b.w)), hit_width: o.hit_width, hit_height: o.hit_height};
     });
 }
-// A question: `count` icons of `kinds` different items (each kind at least once), in random slots.
+// A question: `count` icons of `kinds` different items (each kind at least once), in random order,
+// filling the slots in reading order from the top left (row 1 left to right, then row 2 ...).
 function makeQuestion(minIcons, maxIcons) {
     const count = randInt(minIcons, maxIcons);
     const kinds = randInt(Math.min(2, count), count);
     const chosen = shuffle(SLOTS.map((_, i) => i)).slice(0, kinds);
     const items = shuffle([...chosen, ...Array.from({length: count - kinds}, () => chosen[randInt(0, kinds - 1)])]);
-    const cells = shuffle(SLOTS.map((_, i) => i)).slice(0, count);
-    return {count, kinds, placed: items.map((item, i) => ({item, slot: cells[i]}))};
+    return {count, kinds, placed: items.map((item, i) => ({item, slot: i}))};
 }
 function questionFrame(side, q) {
     const positions = D[side].icons.objects.map(boxOf);
