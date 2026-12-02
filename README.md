@@ -35,7 +35,7 @@ Farming, cooking, mining, fishing, trading, research, Rowan's tutorial quests an
 
 ## Install
 
-Install Python 3.11 or newer (3.12 64-bit recommended; the Windows installer uses 3.12 when it is present), then open **install-windows.bat** (Windows) or **install-mac.command** (macOS) once. It creates `.venv/` in the project, installs `engine/requirements.txt` and downloads the two English voices into `.audio/voices/`, checking each file's size and SHA-256 (an interrupted or damaged download is fetched again; run the installer again after an error). Nothing is installed globally. Internet is needed for this step; no account or API key is used. For the Bluetooth Dot Pad, run the installer with `--with-pad` (for example `install-windows.bat --with-pad`) to also download Dot Inc.'s SDK; the game, the USB pad and hand tracking work without it.
+Install Python 3.11 or newer (3.12 64-bit recommended; the Windows installer uses 3.12 when it is present), then open **install-windows.bat** (Windows) or **install-mac.command** (macOS) once. It creates `.venv/` in the project, installs `engine/requirements.txt` and downloads the two English voices into `.audio/voices/`, checking each file's size and SHA-256 (an interrupted or damaged download is fetched again; run the installer again after an error). Nothing is installed globally. Internet is needed for this step; no account or API key is used. The Bluetooth Dot Pad needs no extra step: Dot Inc.'s SDK is included in the repository (see "License note").
 
 ```
 python -m venv .venv
@@ -538,7 +538,7 @@ Features register with `engine/core/registry.py`; `game/__init__.py` selects the
 
 The pad raises dots and sends buttons; it does not itself sense fingertip coordinates. The camera uses MediaPipe and ArUco markers to map a fingertip to pad coordinates. Install `opencv-python`, `mediapipe`, `numpy` and `websockets` in the project environment for tracking; these are separate from the game requirements. Start `python engine/tracking/tracking_server.py` or its Windows `.bat`; `tracking_test.py` provides a preview. Configure it in `engine/config/tracking.json` (default WebSocket port 8765). A coordinate-only source can use F4 for selection.
 
-Bluetooth requires SDK 3.0.3 and its dependencies in `engine/web/core/pad/vendor/`, prepared by `--with-pad` or `python engine/launcher/prepare_pad.py`. USB does not require that SDK. Browser support and device permissions must be checked on the target computer. Serve HTML through the application, not as a local file. After web changes, hard-refresh and reopen the companion.
+Bluetooth uses Dot Inc.'s SDK 3.0.3 in `engine/web/core/pad/vendor/`, which is included in the repository. `--with-pad` or `python engine/launcher/prepare_pad.py` restores it if the files are missing or damaged. USB does not require that SDK. Browser support and device permissions must be checked on the target computer. Serve HTML through the application, not as a local file. After web changes, hard-refresh and reopen the companion.
 
 ### Visual Companion and images
 
@@ -701,3 +701,5 @@ On macOS/Linux use `.venv/bin/python engine/tools/run_tests.py`. It runs the Pyt
 ## License note
 
 Speech uses [Piper](https://pypi.org/project/piper-tts/) (GPL-3.0-or-later) with the `en_US-hfc_female-medium` and `en_US-hfc_male-medium` voice models, whose training data is licensed CC BY-NC-SA 4.0: **non-commercial use only**. The models are downloaded at install time and are not part of this repository. Sources: [engine/README.md](engine/README.md#voices-and-their-sources).
+
+The Bluetooth pad connection uses **Dot Inc.'s DotPadSDK 3.0.3** (`engine/web/core/pad/vendor/DotPadSDK-3.0.3.js` and `.d.ts`). It is included unmodified, with permission, so that the Bluetooth pad works from a plain clone. Copyright belongs to Dot Inc.; this repository's terms do not cover it, and any other use follows Dot Inc.'s terms. Source: [dotincorp/dotpad-sdk-guide](https://github.com/dotincorp/dotpad-sdk-guide/tree/78661ff559eee6831dc85b5dea9e1e92b2a5798f/Web/3.0.3) at a fixed commit; `engine/launcher/prepare_pad.py` lists its pinned size and SHA-256.

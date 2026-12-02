@@ -35,7 +35,7 @@ Stardew Valley의 농사·생활 활동을 촉각으로 탐색하고 수행할 �
 
 ## 설치
 
-Python 3.11 이상을 설치한 뒤(3.12 64비트 권장. Windows 설치 파일은 3.12가 있으면 그것을 쓴다) **install-windows.bat**(Windows) 또는 **install-mac.command**(macOS)를 한 번 연다. 프로젝트 안에 `.venv/`를 만들고 `engine/requirements.txt`를 설치하며 영어 음성 두 개를 `.audio/voices/`에 내려받는다. 내려받은 파일은 크기와 SHA-256으로 확인하며, 끊기거나 손상된 파일은 다시 받는다(오류가 나면 설치 파일을 다시 실행한다). 전역 Python에는 아무것도 설치하지 않는다. 이 단계에는 인터넷이 필요하며 계정이나 API 키는 쓰지 않는다. 블루투스 Dot Pad를 쓰려면 설치 파일을 `--with-pad`와 함께 실행해(예: `install-windows.bat --with-pad`) Dot Inc.의 SDK도 내려받는다. 게임, USB 패드, 손 추적은 SDK 없이도 동작한다.
+Python 3.11 이상을 설치한 뒤(3.12 64비트 권장. Windows 설치 파일은 3.12가 있으면 그것을 쓴다) **install-windows.bat**(Windows) 또는 **install-mac.command**(macOS)를 한 번 연다. 프로젝트 안에 `.venv/`를 만들고 `engine/requirements.txt`를 설치하며 영어 음성 두 개를 `.audio/voices/`에 내려받는다. 내려받은 파일은 크기와 SHA-256으로 확인하며, 끊기거나 손상된 파일은 다시 받는다(오류가 나면 설치 파일을 다시 실행한다). 전역 Python에는 아무것도 설치하지 않는다. 이 단계에는 인터넷이 필요하며 계정이나 API 키는 쓰지 않는다. 블루투스 Dot Pad는 따로 준비할 것이 없다. Dot Inc.의 SDK가 저장소에 들어 있다("라이선스 안내" 참고).
 
 ```
 python -m venv .venv
@@ -540,7 +540,7 @@ FastAPI 서버가 게임 상태를 보유하고 행동을 판정한다. 브라�
 
 패드는 도트를 올리고 버튼 입력을 보내며, 손가락 좌표를 직접 감지하지 않는다. 카메라가 MediaPipe와 ArUco 마커를 이용해 손끝을 패드 좌표로 변환한다. 추적용 `opencv-python`, `mediapipe`, `numpy`, `websockets`는 게임 의존성과 별도로 프로젝트 가상환경에 설치한다. `python engine/tracking/tracking_server.py` 또는 Windows용 `.bat`로 실행하며 `tracking_test.py`는 미리보기용이다. `engine/config/tracking.json`에서 설정하고 기본 WebSocket 포트는 8765다. 좌표만 보내는 입력원은 F4를 선택 버튼으로 사용할 수 있다.
 
-Bluetooth는 `engine/web/core/pad/vendor/`의 SDK 3.0.3과 의존 파일이 필요하다. 설치 옵션 `--with-pad` 또는 `python engine/launcher/prepare_pad.py`로 준비한다. USB에는 해당 SDK가 필요 없다. 대상 컴퓨터의 브라우저 지원과 장치 권한을 확인한다. HTML은 파일로 직접 열지 않고 서버로 접속하며, 웹 수정 후에는 강력 새로고침하고 시각화 창도 다시 연다.
+Bluetooth는 `engine/web/core/pad/vendor/`의 Dot Inc. SDK 3.0.3을 쓰며, 이 파일은 저장소에 들어 있다. 파일이 없거나 손상되면 설치 옵션 `--with-pad` 또는 `python engine/launcher/prepare_pad.py`로 다시 받는다. USB에는 해당 SDK가 필요 없다. 대상 컴퓨터의 브라우저 지원과 장치 권한을 확인한다. HTML은 파일로 직접 열지 않고 서버로 접속하며, 웹 수정 후에는 강력 새로고침하고 시각화 창도 다시 연다.
 
 ### Visual Companion과 이미지
 
@@ -703,3 +703,5 @@ macOS/Linux에서는 `.venv/bin/python engine/tools/run_tests.py`를 쓴다. Pyt
 ## 라이선스 안내
 
 음성은 [Piper](https://pypi.org/project/piper-tts/)(GPL-3.0 이상)와 `en_US-hfc_female-medium`, `en_US-hfc_male-medium` 음성 모델을 사용한다. 모델의 학습 데이터는 CC BY-NC-SA 4.0이므로 비상업적 용도로만 사용할 수 있다. 모델은 설치할 때 내려받으며 저장소에 포함되지 않는다. 출처: [engine/README.md](engine/README.md#voices-and-their-sources).
+
+블루투스 패드 연결은 **Dot Inc.의 DotPadSDK 3.0.3**(`engine/web/core/pad/vendor/DotPadSDK-3.0.3.js`, `.d.ts`)을 사용한다. 저장소만 내려받아도 블루투스 패드가 동작하도록 허가를 받아 수정 없이 포함했다. 저작권은 Dot Inc.에 있으며 이 저장소의 이용 조건이 적용되지 않는다. 그 밖의 사용은 Dot Inc.의 조건을 따른다. 출처: [dotincorp/dotpad-sdk-guide](https://github.com/dotincorp/dotpad-sdk-guide/tree/78661ff559eee6831dc85b5dea9e1e92b2a5798f/Web/3.0.3)의 고정 커밋. 크기와 SHA-256은 `engine/launcher/prepare_pad.py`에 고정되어 있다.

@@ -24,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 WEB = ROOT / "engine" / "web"
 GAME = ROOT / "game"
 RECORDED = Path(__file__).with_name("recorded-urls.txt")
-OPTIONAL = re.compile(r"/vendor/DotPadSDK-")
+# The SDK loads liblouis.js only for its text-to-braille translation, which the game never calls.
+OPTIONAL = re.compile(r"/vendor/(DotPadSDK-|liblouis)")
 QUOTED = re.compile(r"""['"`]([^'"`\s<>]*?\.(?:json|js|mjs|css|png|mp3|html)(?:\?[^'"`\s<>]*)?)['"`]""")
 API_GET = ("/api/state", "/api/speech/voices", "/openapi.json")
 
@@ -138,7 +139,7 @@ def main():
     urls = sorted(set(recorded) | set(current))
     failures, optional = check(urls)
     for url, status in optional:
-        print(f"optional  {status}  {url}  (Dot Pad SDK not downloaded)")
+        print(f"optional  {status}  {url}  ({'SDK text translation, never loaded by the game' if 'liblouis' in url else 'Dot Pad SDK not downloaded'})")
     for url, status in failures:
         print(f"FAIL      {status}  {url}")
     print(f"{len(urls)} URLs checked ({len(recorded)} recorded, {len(set(current) - set(recorded))} new): "
