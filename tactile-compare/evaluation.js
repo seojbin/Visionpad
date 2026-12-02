@@ -91,9 +91,10 @@ function iconBoxes(side) {
 }
 // A question: `count` icons of `kinds` different items (each kind at least once), in random order,
 // filling the slots in reading order from the top left (row 1 left to right, then row 2 ...).
-function makeQuestion(minIcons, maxIcons) {
-    const count = randInt(minIcons, maxIcons);
-    const kinds = randInt(Math.min(2, count), count);
+// There must be at least as many icons as kinds, so the icon count starts at minKinds.
+function makeQuestion(minIcons, maxIcons, minKinds, maxKinds) {
+    const count = randInt(Math.max(minIcons, minKinds), maxIcons);
+    const kinds = randInt(minKinds, Math.min(maxKinds, count));
     const chosen = shuffle(SLOTS.map((_, i) => i)).slice(0, kinds);
     const items = shuffle([...chosen, ...Array.from({length: count - kinds}, () => chosen[randInt(0, kinds - 1)])]);
     return {count, kinds, placed: items.map((item, i) => ({item, slot: i}))};
@@ -154,11 +155,15 @@ function startTest() {
     const min = Math.max(2, Math.min(12, Number($("test-min").value) || 4));
     const max = Math.max(min, Math.min(12, Number($("test-max").value) || 8));
     $("test-min").value = min; $("test-max").value = max;
+    // Kinds: 1 to the largest icon count (12 different icons exist).
+    const kmin = Math.max(1, Math.min(max, Number($("test-kmin").value) || 2));
+    const kmax = Math.max(kmin, Math.min(max, Number($("test-kmax").value) || max));
+    $("test-kmin").value = kmin; $("test-kmax").value = kmax;
     const n = Math.max(1, Math.min(40, Number($("test-count").value) || 10));
     $("test-count").value = n;
     const choice = $("test-set").value;
     const sets = choice === "both" ? shuffle(["old", "new"]) : choice === "both-fixed" ? ["old", "new"] : [choice];
-    const questions = Array.from({length: n}, () => makeQuestion(min, max));
+    const questions = Array.from({length: n}, () => makeQuestion(min, max, kmin, kmax));
     run = {sets, setIndex: 0, questions, order: shuffle(questions.map((_, i) => i)), trial: 0, answer: null,
            feedback: $("test-feedback").checked, maxAnswer: max, session: Date.now().toString(36)};
     run.frame = questionFrame(side(), question());

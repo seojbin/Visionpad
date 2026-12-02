@@ -62,6 +62,7 @@ kbd{font:11px monospace;background:#2a3828;border:1px solid #4d6145;border-radiu
 <div><h2>2. 아이콘 구분 테스트 (몇 종류?)</h2><p class="scene-sub">한 버전의 아이콘 몇 개(기본 4–8개, 같은 아이콘이 반복될 수 있음)를 무작위 순서로 뽑아 12칸의 맨 위 왼쪽부터 차례로 채웁니다. 참가자는 손으로 탐색한 뒤 <b>몇 종류인지</b> 답합니다. 패드에서는 ← → 로 숫자를 고르고 F4로 답하고, 진행자는 숫자 키나 아래 버튼으로 입력합니다. F3은 문제 다시 듣기. 구버전과 신버전은 같은 문항(개수·종류·배치 동일)을 순서만 바꿔 냅니다.</p>
 <div class="test-options"><label>버전 <select id="test-set"><option value="both">구버전 + 신버전 (순서 무작위)</option><option value="both-fixed">구버전 → 신버전</option><option value="old">구버전만</option><option value="new">신버전만</option></select></label>
 <label>아이콘 수 <input id="test-min" type="number" min="2" max="12" value="4" style="width:58px"> – <input id="test-max" type="number" min="2" max="12" value="8" style="width:58px"> 개</label>
+<label>종류 수 <input id="test-kmin" type="number" min="1" max="12" value="2" style="width:58px"> – <input id="test-kmax" type="number" min="1" max="12" value="8" style="width:58px"> 종류 <small class="scene-sub">(아이콘 수 최대값을 넘지 않음)</small></label>
 <label>문항 수 (버전마다) <input id="test-count" type="number" min="1" max="40" value="10" style="width:58px"></label>
 <label><input type="checkbox" id="test-feedback"> 정답·오답 알려 주기 (끄면 "기록했습니다"만 말함)</label></div>
 <div class="toolbar"><button id="test-start" type="button">테스트 시작</button><button id="test-stop" type="button" disabled>중단</button></div>
