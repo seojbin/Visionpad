@@ -1,5 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+require('../../../engine/tests/js/feature-sounds.cjs');  // the page's feature sound map (reg.sound)
 const {GameAudio}=require('../../../engine/web/core/game-audio.js');
 const state=()=>({page:'home',pets:{animals:[{id:1,species:'dog',pitch:.88},{id:2,species:'cat',pitch:1.04}],selected:1,audio:{routine_interval_seconds:[8,14],routine_gain:.35,main_gain:1.3},brush_region:{x:12,y:14,width:36,height:24}}});
 test('routine scheduler rotates owned pets, isolates detail, stops on departure/mute',()=>{

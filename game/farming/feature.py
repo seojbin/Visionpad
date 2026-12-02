@@ -35,6 +35,8 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound("water", "audio/water.mp3")
+        reg.sound("soil", "audio/soil.mp3")
         reg.owns("farm_plots", "seed_select_plot_id", "detail_plot_id", "care_mode", "care_targets",
                  "care_dragging", "care_collected_ids", "care_visible_until")
         reg.page("farm", objects=self.farm_objects, scene=self.draw_farm_exits,

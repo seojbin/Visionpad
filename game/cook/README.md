@@ -16,7 +16,7 @@ Fried egg uses one egg and one carrot. Select both ingredients in the kitchen to
 | Saves | Existing food inventory and active_buff save paths |
 | Engine API provided/used | No new exposed API; existing cooking and research methods |
 | Config | `engine/config/game.json` → recipes.fried_egg; interaction.audio.work_gain.crack and work_gain_during_tts.crack |
-| Client (web) | `game/cook/audio/crack.mp3`; GameAudio maps crack to the work channel, preserving reward and spatial audio. |
+| Client (web) | `game/cook/audio/crack.mp3`; GameAudio maps crack to the work channel, preserving reward and spatial audio. The sound is registered by cooking: `reg.sound("crack", "../cook/audio/crack.mp3")`, so it is served at `/static/features/cook/audio/crack.mp3`. |
 | Tests | `game/cook/tests/test_egg.py`, `game/pasture/tests/test_animal_audio.cjs` |
 
 The shared `pasture-items.png` sprite sheet includes fried egg, steamed egg and fish egg pancake. Only fried egg is a playable recipe; the other two images are reserved for later recipes. Existing cooking code remains in `game/cooking/` to preserve feature registration and saved-game compatibility.

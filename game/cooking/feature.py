@@ -35,6 +35,9 @@ class Cooking(Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound("crack", "../cook/audio/crack.mp3")  # egg cracking; the file lives with the egg helpers in game/cook/
+        reg.sound("cut", "audio/cut.mp3")
+        reg.sound("cook", "audio/cook.mp3")
         reg.owns(*STATE_FIELDS)
         reg.page("recipe_select", objects=self.recipe_objects, icon_grid=True,
                  detail=lambda: "Recipes. Choose a recipe to cook.")

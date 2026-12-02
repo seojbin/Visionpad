@@ -18,7 +18,7 @@ Rowan's sequential tutorials (soup → farming → cooking → mining → chicke
 | Engine API used | from NPC: `recent_reaction`, `npc_voice_profile`, `rowan_advice`, `next_rowan_advice`; core: `sale_price`, `purchase_price`, `start_food_effect`; fishing/mining: price methods; cooking feature: `food_sell_price` |
 | Config | `engine/config/game.json` → `rowan.*`, `weekly_market.*`, `town.objects`, `seeds`; page name `pages.town` |
 | Slots | none |
-| Client (web) | `game/village/client.js` (town task text) |
+| Client (web) | `game/village/client.js` (town task text). `client.js` is added to the game page automatically, load position `order.ClientScripts.VILLAGE`. |
 | Tests | `engine/tests/python/items/test_item_users.py` (catalog pinned, shop Tools counter); `game/village/tests/test_quests.py` (sequence, rewards, daily rollover, grades, soups, saves);  `game/village/tests/test_seed_help.py` (seed help, quest priority, speech channel, repeat prevention and save restore), `engine/tests/python/audio/test_team_audio.py`, `engine/tests/python/speech/test_speech.py` (5 of 8 known Rowan failures, follow-up F1) The scene is audited by `engine/tests/python/display/test_tactile_rules.py` (gaps, outlines, symbols per page). |
 | Note | The home/town icon sort in `engine/display/icons.py` still names the `town` page. |
 

@@ -14,7 +14,7 @@ The server owns game state and checks every action. The browser sends pointer an
 | `services/` | `saves.py` (save files and migrations), `speech.py` (Piper and WAV cache), `speech_queue.py` |
 | `spectator/` | `state.py`: public data for the companion window |
 | `config/` | `game.json` (rules), `npc.json` (Rowan's lines), `speech.json` (voices), `tracking.json` (camera); `load_config()` in `__init__.py` |
-| `web/` | `game.html`; `core/` (`game.js` page script, `pages.js` feature hooks, `game-audio.js`, `game-speech.js`, `game-keys.js`, `pad/`); `audio/` (shared sounds); `spectator/` (companion window) |
+| `web/` | `game.html` (served at `/` with the feature sounds and client scripts filled in, see below); `core/` (`game.js` page script, `pages.js` feature hooks, `game-audio.js`, `game-speech.js`, `game-keys.js`, `pad/`); `audio/` (shared sounds); `spectator/` (companion window) |
 | `launcher/` | `launch_game.py`, `setup_game.py` (`--with-pad`), `check_setup.py`, `prepare_pad.py` (optional Dot Pad SDK): the logic behind the root `start-*` and `install-*` files |
 | `tools/` | Dev tools (below) |
 | `tracking/` | Camera hand and ArUco tracking (below) |
@@ -58,6 +58,7 @@ Holding F3 saves to a new slot before the key is released (releasing it does not
 ## Browser page, Dot Pad and tracking
 
 - `web/core/game.js` draws the dot matrix, sends pointer input (queued and throttled), plays responses and exposes `window.DotdewInput` for the pad and tracking code. Feature-specific texts come from `game/<name>/client.js` through `web/core/pages.js`.
+- `server/features.py` fills two placeholders when `/` serves `web/game.html`: `<!-- feature-sounds -->` becomes `window.DOTDEW_FEATURE_SOUNDS` (every sound registered with `reg.sound`, before `game-audio.js`, which reads it), and `<!-- feature-scripts -->` becomes a script tag for each enabled feature's `client.js`, between `pages.js` and `game.js`. Script order comes from `core/order.py` `ClientScripts`, then `game.ENABLED`; `?v=` is a hash of the file. `python -m engine.server.features --sounds` prints the sound map.
 - `web/core/pad/hardware.mjs`: USB pad (Web Serial) output and buttons, and the hand-tracking WebSocket client (coordinates; a server that sends no press state needs the press button or F4). `bluetooth-pad.mjs`: Bluetooth pad through the Dot Inc. SDK in `web/core/pad/vendor/` (gitignored). It is optional: `install-windows.bat --with-pad` / `install-mac.command --with-pad` (or `python engine/launcher/prepare_pad.py`) downloads SDK 3.0.3 from Dot Inc.'s public SDK guide at a fixed commit and checks the pinned size and SHA-256. Without it the setup check prints a WARN line, the game still starts, and `test_hardware.mjs` is skipped with a message. The Dot Pad itself does not sense touch.
 - **Hand tracking** (`tracking/`): a camera finds the pad with ArUco markers and the hand with MediaPipe, maps the fingertip onto the pad and sends coordinates over WebSocket (port in `config/tracking.json`, default 8765, the page's default too). Its dependencies (`opencv-python`, `mediapipe`, `numpy`, `websockets`) are not in `requirements.txt`; install them into `.venv` yourself. Run `engine\tracking\tracking_server.bat` (or `python engine/tracking/tracking_server.py`) for the server, `tracking_test.bat` / `tracking_test.py` for a local preview window. The `.bat` files look for `venv`, `.venv`, `..\venv`, `..\.venv` relative to the project folder, in that order.
 - After changing web files, hard-refresh the game page and reopen the companion window. Serve the page through the server; opening the HTML file directly does not work.
@@ -72,7 +73,7 @@ A separate, read-only window (`web/spectator/`) that follows locations, selectio
 
 ## Audio
 
-Recorded sounds are 18 MP3 files: shared ones in `engine/web/audio/`, feature sounds in `game/<name>/audio/`. The original recordings are unchanged. Short synthetic cues are defined in `engine/web/core/game-audio.js` (`SOUND_CUES`, `feedback`, `cue`); all playback goes through `GameAudio`.
+Recorded sounds are 18 MP3 files: shared ones in `engine/web/audio/`, feature sounds in `game/<name>/audio/`, registered by their feature with `reg.sound(name, "audio/<file>.mp3")` (the browser gets the map from the page; gains and playback stay in `game-audio.js`). The original recordings are unchanged. Short synthetic cues are defined in `engine/web/core/game-audio.js` (`SOUND_CUES`, `feedback`, `cue`); all playback goes through `GameAudio`.
 
 | Situation | Sound | Playback |
 |---|---|---|

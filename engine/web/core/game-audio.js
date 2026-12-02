@@ -12,10 +12,10 @@ const SOUND_CUES = {
     night: [[392,0,0.12,0.06],[294,0.15,0.18,0.05]],
     morning: [[392,0,0.1,0.06],[523,0.13,0.16,0.055]]
 };
-// Feature sounds live next to their feature; shared sounds stay in engine/web/audio/.
-const FEATURE_SOUND_URLS = {'feed':'/static/features/pasture/audio/feed.mp3','brush':'/static/features/pasture/audio/brush.mp3?v=2','shear':'/static/features/pasture/audio/cut.mp3','chicken_main':'/static/features/pasture/audio/chicken_main.mp3','chicken_routine':'/static/features/pasture/audio/chicken_routine.mp3','chicken_morning':'/static/features/pasture/audio/chicken_morning.mp3','sheep_main':'/static/features/pasture/audio/sheep_main.mp3','sheep_routine':'/static/features/pasture/audio/sheep_routine.mp3','crack':'/static/features/cook/audio/crack.mp3','water':'/static/features/farming/audio/water.mp3', 'soil':'/static/features/farming/audio/soil.mp3', 'crop':'/static/features/harvest/audio/crop.mp3', 'cut':'/static/features/cooking/audio/cut.mp3', 'cook':'/static/features/cooking/audio/cook.mp3', 'pickaxe':'/static/features/mining/audio/pickaxe.mp3', 'break':'/static/features/mining/audio/break.mp3', 'splash':'/static/features/fishing/audio/splash.mp3'};
-for (const name of ['dog_main','dog_routine','cat_main','cat_routine']) FEATURE_SOUND_URLS[name]=`/static/features/pets/audio/${name}.mp3`;
-FEATURE_SOUND_URLS.roulette='/static/features/roulette/audio/roulette.mp3';
+// Feature sounds live next to their feature; shared sounds stay in engine/web/audio/. Each feature
+// registers its sounds (reg.sound in game/<name>/feature.py) and the server puts the map on the page
+// as window.DOTDEW_FEATURE_SOUNDS before this script (engine/server/features.py).
+const FEATURE_SOUND_URLS = globalThis.DOTDEW_FEATURE_SOUNDS || {};
 class GameAudio {
     constructor(options = {}) {
         this.contextFactory = options.contextFactory || (() => new (window.AudioContext || window.webkitAudioContext)());

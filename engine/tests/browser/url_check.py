@@ -4,7 +4,8 @@
     python engine/tests/browser/url_check.py            # start a server, check recorded + currently referenced URLs
 
 URLs come from a static scan of engine/web/ (HTML, JS, JSON, CSS): quoted asset paths, /static/ and /api/
-references, the GameAudio sound list and the texture paths in the companion's asset registry.
+references, the GameAudio sound list and the texture paths in the companion's asset registry; plus
+the feature sounds and client scripts the server puts on the game page (engine/server/features.py).
 The Dot Pad SDK (gitignored, downloaded by hand) is reported but not required.
 """
 import argparse
@@ -53,8 +54,21 @@ def resolve(base_dir, ref):
     return url + ("?" + query if query else "")
 
 
+def feature_urls():
+    """Feature sounds (reg.sound) and client scripts are listed by the server, not written in a file."""
+    import tempfile
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from engine.config import load_config
+    from engine.core.engine import GameEngine
+    from engine.server.features import client_scripts, sound_urls
+    with tempfile.TemporaryDirectory() as tmp:
+        registry = GameEngine(load_config("game"), save_dir=tmp).registry
+    return set(sound_urls(registry).values()) | set(client_scripts())
+
+
 def scan():
-    urls = {"/"} | set(API_GET)
+    urls = {"/"} | set(API_GET) | feature_urls()
     for path in web_files():
         if path.suffix not in (".html", ".js", ".mjs", ".json", ".css") or not path.is_file():
             continue

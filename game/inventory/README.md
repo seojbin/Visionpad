@@ -18,7 +18,7 @@ The F2 item pages, built from the item registry (`engine/items`): pages follow `
 | Engine methods kept for callers | `engine.open_inventory()` (tests, `engine/tools/prepare_demo.py`), `engine.get_inventory_objects()` |
 | Config | `engine/config/game.json` → `interaction.inventory.items_per_page` (`hide_zero_items` is no longer read: empty items are always hidden, as they were); page name `pages.inventory` |
 | Engine API used | none from other features (entries come from `engine.registry.items`); core `_perform_action` (Left/Right paging), `leave_activities`, `set_page` |
-| Client (web) | `game/inventory/client.js` (page N/M task text) |
+| Client (web) | `game/inventory/client.js` (page N/M task text). `client.js` is added to the game page automatically, load position `order.ClientScripts.INVENTORY`. |
 | Tests | `game/inventory/tests/test_navigation.py` covers paging and returning at both edges. `engine/tests/python/audio/test_team_audio.py` uses `open_inventory`. `engine/tests/python/items/test_item_map.py` (page order, hidden items, the 55 items), `engine/tests/python/items/test_item_icons.py` (item icons). |
 
 ## Gameplay

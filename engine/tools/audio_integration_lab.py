@@ -10,6 +10,7 @@ import uvicorn
 from fastapi.responses import HTMLResponse
 from engine.server import runtime
 from engine.server.main import app
+from engine.server.features import game_html
 from engine.core.engine import GameEngine
 from engine.tools.audio_flow import fixture_config
 
@@ -47,7 +48,8 @@ def main():
         @app.middleware('http')
         async def label_test_progress(request,call_next):
             if request.url.path=='/':
-                text=(ROOT/'engine/web/game.html').read_text(encoding="utf-8-sig")
+                # The served page (feature sounds and scripts filled in), relabelled for the test.
+                text=game_html(runtime.engine.registry)
                 text=text.replace('>Tactile garden<','>INTEGRATION TEST · SEPARATE PROGRESS<')
                 text=text.replace('<title>Dotdew Valley · Tactile garden</title>',
                     '<title>Dotdew Valley · Separate audio test</title>')

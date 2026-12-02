@@ -135,6 +135,14 @@ class Pasture(Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound('feed', 'audio/feed.mp3')
+        reg.sound('brush', 'audio/brush.mp3', version='2')
+        reg.sound('shear', 'audio/cut.mp3')
+        reg.sound('chicken_main', 'audio/chicken_main.mp3')
+        reg.sound('chicken_routine', 'audio/chicken_routine.mp3')
+        reg.sound('chicken_morning', 'audio/chicken_morning.mp3')
+        reg.sound('sheep_main', 'audio/sheep_main.mp3')
+        reg.sound('sheep_routine', 'audio/sheep_routine.mp3')
         reg.owns('pasture_animals', 'pasture_goods', 'pasture_selected', 'pasture_sheared',
                  'pasture_move_at', 'pasture_stroke', 'pasture_morning_id')
         reg.on('reset',self.reset)
