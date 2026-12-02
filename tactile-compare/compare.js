@@ -1,4 +1,4 @@
-/* Standalone tactile comparison test: 4 pages (old/new graphics, old/new icons).
+/* Standalone tactile comparison test: 6 pages in old/new pairs (Village, Home, icons).
  * Frames come from data/frames.js (rendered by each commit's own engine; see tools/build_data.py).
  * The Dot Pad modules (/pad/hardware.mjs + DotPadSDK) are the game's files, loaded unchanged; they talk
  * to this page only through window.DotdewInput and the "dotdew-state" event, as in the game.
@@ -10,11 +10,14 @@ const D = window.COMPARE_DATA;
 const W = 60, H = 40, TW = 40, TH = 4;
 const DETAIL_TEXT = "이것은 상세 설명입니다.";
 const CLICK_TEXT = "이것은 클릭입니다.";
+// Old/new pairs sit next to each other, so the pad's left/right keys compare them directly.
 const PAGES = [
-    {side:"old", kind:"scene", title:"구버전 그래픽", short:"그래픽"},
-    {side:"new", kind:"scene", title:"신버전 그래픽", short:"그래픽"},
-    {side:"old", kind:"icons", title:"구버전 아이콘", short:"아이콘"},
-    {side:"new", kind:"icons", title:"신버전 아이콘", short:"아이콘"},
+    {side:"old", kind:"scene", scene:"town", title:"구버전 마을", short:"마을 그래픽"},
+    {side:"new", kind:"scene", scene:"town", title:"신버전 마을", short:"마을 그래픽"},
+    {side:"old", kind:"scene", scene:"home", title:"구버전 집", short:"집 그래픽"},
+    {side:"new", kind:"scene", scene:"home", title:"신버전 집", short:"집 그래픽"},
+    {side:"old", kind:"icons", title:"구버전 아이콘", short:"아이콘 12칸"},
+    {side:"new", kind:"icons", title:"신버전 아이콘", short:"아이콘 12칸"},
 ];
 const SIDE = {old:"구버전", new:"신버전"};
 const LABELS_KO = {
@@ -40,26 +43,32 @@ const NOTES = {
     },
 };
 
-let page = 0, scene = 0;
+let page = 0;
 let pointerX = 30, pointerY = 20, pointerInside = false, pointerPressed = false;
 let detailMode = false, lastDetailId, lastSpoken = "", muted = false;
 let state = null;
+// While the icon test (evaluation.js) runs it owns the pad: {frame, timeDots(), describe(o), onClick(o), onKey(k), panel}.
+let testHook = null;
 
 const $ = id => document.getElementById(id);
 const canvas = $("dotpad"), ctx = canvas.getContext("2d");
 const timeCanvas = $("timepad"), tctx = timeCanvas.getContext("2d");
 
 function frame() {
+    if (testHook) return testHook.frame;
     const p = PAGES[page];
-    return p.kind === "scene" ? D[p.side].scenes[D.scenes[scene].key] : D[p.side].icons;
+    return p.kind === "scene" ? D[p.side].scenes[p.scene] : D[p.side].icons;
 }
+function sceneTitle(p = PAGES[page]) { return D.scenes.find(s => s.key === p.scene)?.title || p.scene; }
 function grid(rows) { return rows.map(r => Array.from(r, c => c === "1" ? 1 : 0)); }
 function timeDots() {
-    // Lower 40 x 4 pins: four 8-pin segments, the current page raised in full, the others as a base line.
+    // Lower 40 x 4 pins: one 5-pin segment per page (pairs grouped), the current page raised in full,
+    // the others as a base line.
+    if (testHook) return testHook.timeDots();
     const rows = Array.from({length:TH}, () => Array(TW).fill(0));
     for (let i = 0; i < PAGES.length; i++) {
-        const left = i * 10 + 1;
-        for (let x = left; x < left + 8; x++) {
+        const left = 2 + i * 6 + (i >> 1);
+        for (let x = left; x < left + 5; x++) {
             if (i === page) for (let y = 0; y < TH; y++) rows[y][x] = 1;
             else rows[TH - 1][x] = 1;
         }
@@ -69,7 +78,7 @@ function timeDots() {
 function rebuild() {
     const f = frame();
     state = {width:W, height:H, time_width:TW, time_height:TH, dots:grid(f.dots), time_dots:timeDots(),
-             page:["old_graphics","new_graphics","old_icons","new_icons"][page], objects:f.objects};
+             page:testHook ? "icon_test" : `${PAGES[page].side}_${PAGES[page].scene || "icons"}`, objects:f.objects};
     window.dispatchEvent(new CustomEvent("dotdew-state", {detail:state}));
     renderPanel();
     draw();
@@ -119,43 +128,59 @@ function draw() {
     $("hover-text").textContent = hovered ? describe(hovered) : "—";
 }
 function describe(o) {
+    if (testHook) return testHook.describe(o);
     const p = PAGES[page];
     if (p.kind === "icons") {
         const slot = D.iconRows.flatMap(r => r.slots)[Number(String(o.id).replace("slot_", ""))];
         return `${o.group} · ${o.label} · ${SIDE[p.side]} 기호 "${slot ? slot[p.side] : o.type}"`;
     }
     const name = LABELS_KO[o.label] || (String(o.label || "").startsWith("Dog") || String(o.label || "").startsWith("Cat") ? "애완동물 (" + o.label + ")" : o.label || o.id);
-    return `${D.scenes[scene].title} · ${name}`;
+    return `${sceneTitle(p)} · ${name}`;
 }
 
 /* ---------- side panel ---------- */
 function renderPanel() {
+    $("pin-text").textContent = state.dots.flat().filter(Boolean).length;
+    document.querySelectorAll("#page-tabs button").forEach(b => b.disabled = !!testHook);
+    if (testHook) {
+        // The panel must not name the icons while a participant is being tested.
+        const t = testHook.panel;
+        $("page-no").textContent = "테스트";
+        $("side-text").textContent = SIDE[t.side];
+        $("kind-text").textContent = "아이콘 구분 테스트";
+        $("page-title").innerHTML = `아이콘 구분 테스트<span class="side-badge ${t.side}">${t.side.toUpperCase()} · ${D.commits[t.side]}</span>`;
+        $("page-sub").textContent = t.sub;
+        $("scene-tabs").innerHTML = "";
+        $("notes").innerHTML = "<li>아이콘 위에서 F4·Space·클릭으로 답합니다.</li><li>→ 는 모르겠음(오답 처리), F3 은 문제 다시 듣기.</li><li>상세 설명 제스처는 위치만 알려 주고 이름은 말하지 않습니다.</li>";
+        $("icon-groups").hidden = true;
+        return;
+    }
     const p = PAGES[page];
     $("page-no").textContent = `${page + 1} / ${PAGES.length}`;
     $("side-text").textContent = SIDE[p.side];
-    $("kind-text").textContent = p.kind === "scene" ? `그래픽 · ${D.scenes[scene].title}` : "아이콘 12칸";
-    $("pin-text").textContent = state.dots.flat().filter(Boolean).length;
+    $("kind-text").textContent = p.kind === "scene" ? `그래픽 · ${sceneTitle(p)}` : "아이콘 12칸";
     $("page-title").innerHTML = `${p.title}<span class="side-badge ${p.side}">${p.side.toUpperCase()} · ${D.commits[p.side]}</span>`;
     $("page-sub").textContent = p.kind === "scene"
-        ? "상단 버튼 아이콘 줄을 지운 장면 그래픽. F1/F2 또는 아래 버튼으로 마을 ↔ 집."
-        : "인벤토리 12칸 격자에 종류별로 배치. 같은 칸은 신·구 페이지에서 같은 뜻.";
+        ? `상단 버튼 아이콘 줄을 지운 ${sceneTitle(p)} 그래픽. F1 또는 아래 버튼으로 신·구 전환.`
+        : "인벤토리 12칸 격자에 종류별로 배치. 같은 칸은 신·구 페이지에서 같은 뜻. F1로 신·구 전환.";
+    // The same content in the other version: this page's old/new partner.
     const tabs = $("scene-tabs");
-    tabs.hidden = p.kind !== "scene";
     tabs.innerHTML = "";
-    D.scenes.forEach((s, i) => {
+    for (const side of ["old", "new"]) {
         const b = document.createElement("button");
-        b.type = "button"; b.textContent = s.title; b.setAttribute("aria-pressed", String(i === scene));
-        b.addEventListener("click", () => setScene(i, true));
+        b.type = "button"; b.textContent = `${SIDE[side]} ${p.kind === "scene" ? sceneTitle(p) : "아이콘"}`;
+        b.setAttribute("aria-pressed", String(side === p.side));
+        b.addEventListener("click", () => setPage(PAGES.findIndex(q => q.kind === p.kind && q.scene === p.scene && q.side === side)));
         tabs.append(b);
-    });
+    }
     document.querySelectorAll("#page-tabs button").forEach((b, i) => b.setAttribute("aria-current", String(i === page)));
     const notes = $("notes");
     notes.innerHTML = "";
     for (const text of NOTES[p.kind][p.side]) { const li = document.createElement("li"); li.textContent = text; notes.append(li); }
     if (p.kind === "scene") {
-        const count = side => D[side].scenes[D.scenes[scene].key].dots.join("").split("1").length - 1;
+        const count = side => D[side].scenes[p.scene].dots.join("").split("1").length - 1;
         const li = document.createElement("li");
-        li.textContent = `올라간 핀: 구버전 ${count("old")}개 → 신버전 ${count("new")}개 (${D.scenes[scene].title})`;
+        li.textContent = `올라간 핀: 구버전 ${count("old")}개 → 신버전 ${count("new")}개 (${sceneTitle(p)})`;
         notes.append(li);
     }
     const groups = $("icon-groups");
@@ -200,26 +225,24 @@ function speak(text, show = text) {
 }
 function announcePage() {
     const p = PAGES[page];
-    const what = p.kind === "scene" ? `${D.scenes[scene].title} 장면` : "아이콘 12칸. 첫째 줄 아이템, 둘째 줄 사물과 재화, 셋째 줄 사람과 이동";
+    const what = p.kind === "scene" ? "그래픽" : "아이콘 12칸. 첫째 줄 아이템, 둘째 줄 사물과 재화, 셋째 줄 사람과 이동";
     speak(`${page + 1}페이지. ${p.title}. ${what}.`);
 }
 
 /* ---------- actions ---------- */
 function setPage(i, announce = true) {
+    if (testHook) return;
     page = (i + PAGES.length) % PAGES.length;
     lastDetailId = undefined;
     rebuild();
     if (announce) announcePage();
 }
-function setScene(i, announce = true) {
-    if (PAGES[page].kind !== "scene") { if (announce) speak("장면 전환은 그래픽 페이지에서만 됩니다."); return; }
-    scene = (i + D.scenes.length) % D.scenes.length;
-    lastDetailId = undefined;
-    rebuild();
-    if (announce) speak(`${D.scenes[scene].title} 장면.`);
-}
+// F1: the other version of the same content. F2: the next pair (마을 → 집 → 아이콘), same version.
+function flipVersion() { setPage(page ^ 1); }
+function nextPair() { setPage(page + 2); }
 function click() {
     const o = objectAt(pointerX, pointerY);
+    if (testHook) return testHook.onClick(o);
     speak(CLICK_TEXT, o ? `${CLICK_TEXT} (${describe(o)})` : CLICK_TEXT);
 }
 function inspect(force = false) {
@@ -252,10 +275,11 @@ function keyDown(key) {
     const k = key.toUpperCase();
     if (held.has(k)) return;
     held.add(k);
-    if (k === "ARROWLEFT") setPage(page - 1);
+    if (testHook && k !== "F4") testHook.onKey(k);
+    else if (k === "ARROWLEFT") setPage(page - 1);
     else if (k === "ARROWRIGHT") setPage(page + 1);
-    else if (k === "F1") setScene(scene - 1);
-    else if (k === "F2") setScene(scene + 1);
+    else if (k === "F1") flipVersion();
+    else if (k === "F2") nextPair();
     else if (k === "F3") speak(lastSpoken || "다시 들을 안내가 없습니다.");
     else if (k === "F4") click();
     document.querySelector(`.controls button[data-key="${k}"]`)?.classList.add("active");
@@ -301,7 +325,7 @@ window.addEventListener("keydown", e => {
     if (e.key === "Shift") { if (!e.repeat) setDetailMode(true); return; }
     if (["F1", "F2", "F3", "F4"].includes(e.key)) { e.preventDefault(); if (!e.repeat) keyDown(e.key); return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) keyDown(e.key); return; }
-    if (/^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { setPage(Number(e.key) - 1); return; }
+    if (/^[1-6]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { setPage(Number(e.key) - 1); return; }
     if ((e.code === "Space" || e.key === "Enter") && !e.target.closest?.("button, a, summary")) {
         e.preventDefault(); if (!e.repeat) click(); return;
     }
@@ -324,8 +348,8 @@ document.querySelectorAll(".controls button[data-key]").forEach(b => {
     b.addEventListener("pointerleave", () => keyUp(b.dataset.key));
     b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); keyDown(b.dataset.key); keyUp(b.dataset.key); } });
 });
-$("nav-prev").addEventListener("click", () => setPage(page - 1));
-$("nav-next").addEventListener("click", () => setPage(page + 1));
+// The on-screen arrows act like the pad's panning keys (so → also skips during the icon test).
+for (const [id, key] of [["nav-prev", "ArrowLeft"], ["nav-next", "ArrowRight"]]) $(id).addEventListener("click", () => { keyDown(key); keyUp(key); });
 $("repeat-button").addEventListener("click", () => speak(lastSpoken || "다시 들을 안내가 없습니다."));
 $("mute-button").addEventListener("click", e => {
     muted = !muted;
@@ -338,6 +362,15 @@ $("click-test").addEventListener("click", () => speak(CLICK_TEXT));
 
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.addEventListener("voiceschanged", pickVoice); }
 else $("voice-info").textContent = "이 브라우저는 음성 합성을 지원하지 않습니다.";
+// Used by evaluation.js (the Likert questions and the icon discrimination test).
+window.CompareApp = {
+    data: D, pages: PAGES, speak,
+    showPage: i => { setPage(i); canvas.scrollIntoView({block:"center", behavior:"smooth"}); },
+    startTest: hook => { testHook = hook; lastDetailId = undefined; rebuild(); canvas.scrollIntoView({block:"center", behavior:"smooth"}); canvas.focus({preventScroll:true}); },
+    updateTest: () => { lastDetailId = undefined; rebuild(); },
+    endTest: () => { testHook = null; lastDetailId = undefined; rebuild(); },
+};
+
 buildPageTabs();
 setPage(0, false);
 $("caption").textContent = "← → 로 페이지를 넘기고, Shift를 누른 채 움직이면 상세 설명, Space·F4는 클릭입니다.";

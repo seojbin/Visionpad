@@ -16,16 +16,20 @@ Double-click `start-compare.bat`, or run:
 
 Open http://localhost:8013/ in Chrome or Edge. Web Serial and Web Bluetooth only work on localhost.
 
-## Pages (← / →, the pad's panning keys, or 1–4)
+## Pages (← / →, the pad's panning keys, or 1–6)
+
+Each old page sits right before its new partner, so one press of → compares them.
 
 | Page | Content |
 |---|---|
-| 1 Old graphics | Village and Home scene, with the top row of button icons removed. Home shows the pet and the flower pot. F1/F2 switches the scene. |
-| 2 New graphics | The same scenes rendered by the new engine. |
-| 3 Old icons | The inventory's 12-slot grid (3 rows × 4), one kind per row: items, objects and money, people and movement. |
-| 4 New icons | The same 12 slots. Slot N means the same thing on pages 3 and 4: Rowan → person, stove → pot, chest → page, shop owner → bag, nav arrows → arrows. |
+| 1 Old Village / 2 New Village | The Village scene, with the top row of button icons removed. |
+| 3 Old Home / 4 New Home | The Home scene, the same way. It shows the pet and the flower pot. |
+| 5 Old icons | The inventory's 12-slot grid (3 rows × 4), one kind per row: items, objects and money, people and movement. |
+| 6 New icons | The same 12 slots. Slot N means the same thing on pages 5 and 6: Rowan → person, stove → pot, chest → page, shop owner → bag, nav arrows → arrows. |
 
-The lower 20 cells (40 × 4 pins) show which of the 4 pages is open.
+F1 switches to the other version of the same content (old ↔ new). F2 jumps to the next pair (Village → Home → icons).
+
+The lower 20 cells (40 × 4 pins) show which of the 6 pages is open.
 
 ## Sample inputs kept from the game
 
@@ -37,6 +41,19 @@ The lower 20 cells (40 × 4 pins) show which of the 4 pages is open.
 | W/A/S/D (canvas focused), mouse, or hand tracking | Moves the pointer. |
 
 Speech uses the browser's TTS with a Korean voice when one is installed.
+
+## Evaluation (bottom of the page)
+
+Enter a participant ID first. Answers are kept in this browser until **결과 CSV 저장** downloads them; **기록 지우기** clears them.
+
+| Part | How it works |
+|---|---|
+| 1. Graphic recognition (5-point Likert) | For Village, Home and the icons: "old was easy to recognize" (1–5), "new was easy to recognize" (1–5), and "which had the higher recognition rate?" (1 = old much higher … 5 = new much higher). Buttons put each version on the pad. |
+| 2. Icon discrimination test | The 12 icons of one version are placed at random in the 12 slots (reshuffled for every question by default). Speech names a target ("씨앗을 찾아 누르세요"); the participant finds it and clicks (F4, Space, mouse or the tracking Press). → or "모르겠음" counts as wrong, F3 repeats the question. Detail mode gives only the slot position, never the name. The table shows the success count (e.g. 9 / 12), rate, mean time and the confusions (target → chosen) per version. |
+
+The test can run old then new, new only, old only, or both in random order. The target name follows what each version's icon shows ("로완 → 사람": the old test asks for 로완, the new test for 사람).
+
+The CSV has one row per Likert question and one row per test question (version, commit, target, chosen, correct, milliseconds).
 
 ## Regenerate the frames
 
