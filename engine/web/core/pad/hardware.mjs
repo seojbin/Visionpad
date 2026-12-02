@@ -10,6 +10,20 @@ export function packCells(dots, y, columns) {
         return bits;
     });
 }
+// Line 0 is sent in text mode (128 below), where the pad reads each byte in braille dot order:
+// dots 1-2-3 / 4-5-6 in bits 0-2 / 3-5, dots 7 / 8 in bits 6 / 7. Pin rows 0-3 of the left
+// column are dots 1, 2, 3, 7; of the right column dots 4, 5, 6, 8. (Same as bluetooth-pad.mjs.)
+const TEXT_BITS = [[0, 3], [1, 4], [2, 5], [6, 7]];
+export function packTextCells(dots, y, columns) {
+    return Uint8Array.from({length:columns},(_,cell)=>{
+        let bits=0;
+        for(let row=0;row<4;row++) {
+            if(dots[y+row]?.[cell*2]) bits|=1<<TEXT_BITS[row][0];
+            if(dots[y+row]?.[cell*2+1]) bits|=1<<TEXT_BITS[row][1];
+        }
+        return bits;
+    });
+}
 export function displayPacket(line, cells) {
     const body=Uint8Array.from([line,2,0,line===0?128:0,0,...cells]);
     let check=0xa5;for(const byte of body)check^=byte;
@@ -109,7 +123,7 @@ export class SerialPad {
         try{
             while(this.pending&&this.connected){
                 const state=this.pending;this.pending=null;
-                const lines=[packCells(state.time_dots,0,20),...Array.from({length:10},(_,i)=>packCells(state.dots,i*4,30))];
+                const lines=[packTextCells(state.time_dots,0,20),...Array.from({length:10},(_,i)=>packCells(state.dots,i*4,30))];
                 for(let line=0;line<lines.length;line++){
                     const key=Array.from(lines[line]).join(',');
                     if(this.previous[line]===key)continue;
