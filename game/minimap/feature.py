@@ -14,7 +14,7 @@ class Minimap(Feature):
         reg.slot("minimap.objects", "Extra objects on the F1 map (for example the Guide button). "
                                     "Provider returns a list of objects placed clear of the location nodes.")
         reg.page("minimap", objects=self.page_objects, navigate=self.navigate,
-                 menu_text=lambda: 'Map. Select a place.' + (' The guide is at the top left.' if self.engine.registry.collect("minimap.objects") else ''))
+                 menu_text=lambda: 'Map')
         reg.renderer("node", self.draw_node)
         reg.renderer("route", self.draw_route)
         reg.hit_test("route", self.route_contains)
