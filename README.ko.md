@@ -269,6 +269,8 @@ F3를 0.8초 길게 누르면 새 파일에 저장한다. 누르고 있는 도�
 
 `saves/`에는 최근 12개의 JSON 저장 파일만 유지하며 오래된 슬롯은 삭제한다. 골드·아이템·날짜·밭·연구·음식 효과·퀘스트·광산·낚시·화초·반려동물 상태와 선택한 펫, 금 도구 강화, 다음 룰렛 보상 5개를 복원한다. 게임이 업데이트되도 로드 가능하도록 예외처리를 하였다. 장치 연결·카메라 보정·브라우저 음향 설정은 진행 저장과 별개다. 서버 메모리의 진행은 자동 영구 저장이 아니므로 종료 전에 저장이 필요하다.
 
+데모와 테스트용 공통 세이브는 `demo/cheat_save.json`에 있다(2000골드, 밭 3칸, 연구 재료, 모든 가축·반려동물·꽃씨, 알과 양털 수확 대기, Rowan 일일 요청 직전). `demo/use-demo-save-windows.bat`(macOS는 `demo/use-demo-save-mac.command`) 또는 `python engine/tools/demo_save.py`를 실행하면 **Save 1**을 덮어쓰고, 기존 파일은 `saves/backup/`에 복사한다. 자세한 내용은 [demo/README.md](demo/README.md)를 참고한다.
+
 ## 촉각 디자인 규칙
 
 촉각 화면은 공개된 촉각 그래픽 지침을 닷패드(60 × 40 단일 높이 핀, 핀 간격 약 2.5 mm)에 맞게 적용한다. 규칙은 `engine/display/tactile.py`에 있다. `python engine/tools/tactile_audit.py [--show] [--png DIR]`는 모든 화면을 그려([도트 검토](#도트-검토) 참고) 위반 사항을 보여 주고, `engine/tests/python/display/test_tactile_rules.py`는 규칙을 어긴 화면이 있으면 실패한다. 대괄호 숫자는 [참고 문헌](#촉각-디자인-참고-문헌) 번호다.
@@ -482,6 +484,7 @@ F3를 0.8초 길게 누르면 새 파일에 저장한다. 누르고 있는 도�
 | `engine/` | 공통 코드: 서버, 엔진 핵심, Dot Pad 화면, 저장, 음성, 브라우저 재생기(오디오·키·패드), Visual Companion, 설정, 실행기·설치 로직, 카메라 추적, 개발 도구, 공통 테스트. [engine/README.md](engine/README.md) 참고(영어). |
 | `game/` | 기능마다 한 폴더(cook, cooking, farming, fishing, flowers, harvest, home, inventory, minimap, mining, npc, pasture, pets, research, roulette, seafood, shop, village). 각 폴더에 Python 코드, 브라우저 문구, 소리, 이미지, 테스트, README가 있다. [game/README.md](game/README.md) 참고(영어). |
 | `install-*`, `start-*` | `engine/launcher/`를 호출하는 얇은 실행 파일. |
+| `demo/` | 데모·테스트용 공통 세이브 `cheat_save.json`과 이를 Save 1에 넣는 실행 파일. [demo/README.md](demo/README.md) 참고. |
 | `.audio/`, `saves/` | 설치하고 플레이하면 생기며 저장소에 올리지 않는다: 음성 모델, 음성 캐시, 오디오 보고서와 저장 파일. 이전 버전의 음성과 캐시(`models/`, `.cache/`, `output/`)는 자동으로 `.audio/`로 옮겨진다. |
 | `AGENTS.md` | 사람과 AI 에이전트를 위한 규칙: 폴더 담당, 승인이 필요한 변경, 저장 형식. |
 
@@ -676,6 +679,7 @@ Bluetooth는 `engine/web/core/pad/vendor/`의 Dot Inc. SDK 3.0.3을 쓰며, 이 
 | `python engine/tools/audio_integration_lab.py` | 포트 8001의 임시 브라우저 음향 실험 화면 |
 | `python engine/tools/prepare_effects_preview.py` | 효과음 모음 생성. FFmpeg·Node 필요, 실시간 HRTF 재현은 아님 |
 | `python engine/tools/tactile_audit.py [--show]` | 주요 화면이 촉각 디자인 규칙(간격, 외곽선, 화면당 기호 수)을 지키는지 검사 |
+| `python engine/tools/demo_save.py [build]` | 공통 데모 세이브를 Save 1에 덮어쓰기(기존 파일은 `saves/backup/`). `build`는 `demo/cheat_save.json`을 다시 생성 |
 
 실행 실패가 항상 포트 점유를 뜻하지는 않는다. 앞서 출력된 설치·음성 오류를 먼저 읽고 `check_setup.py`로 모델을 확인한다. 다운로드가 없거나 손상되었으면 설치 파일을 다시 실행한다. 접속 주소는 실행기에 표시된 값을 사용하며, 요청한 포트를 쓴다는 이유만으로 다른 프로그램을 종료하지 않는다.
 

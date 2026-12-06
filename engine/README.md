@@ -150,6 +150,7 @@ It collects about 210 lines at rate 1.0 (fixed guidance, Rowan's tutorial and ad
 | `python engine/tools/audio_integration_lab.py` | Browser lab on `http://127.0.0.1:8001/` starting in a temporary watering scene; does not touch real saves |
 | `python engine/tools/prepare_speech.py [--download]` | Download the voice models (verified against the pinned size and SHA-256, three attempts, the old file is kept if a download fails, matching files are reused offline); write preview samples to `.audio/reports/` |
 | `python engine/tools/prepare_effects_preview.py` | Effects reel (above) |
+| `python engine/tools/demo_save.py [build]` | Shared demo save: overwrite Save 1 in `saves/` with `demo/cheat_save.json` (the replaced file is copied to `saves/backup/`); `build` regenerates the file through real game code paths with a fixed seed. Tested by `engine/tests/python/saves/test_demo_save.py`; see `demo/README.md` |
 | `python engine/tools/tactile_audit.py [--show] [--png DIR]` | Render every registered page plus minigame, cooking and flower states (temporary saves) and list tactile design rule violations, including symbols that touch another drawing (`tactile.SymbolTrace`); `--show` prints each page as dots, `--png DIR` saves pictures for a visual dot review. `engine/tests/python/display/test_tactile_rules.py` runs the same scenarios |
 | `python engine/launcher/check_setup.py [--synthesize]` | Diagnose packages, files, sounds, voices and writable folders without starting a game |
 
