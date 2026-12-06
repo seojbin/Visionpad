@@ -54,8 +54,8 @@ class Mining(Feature):
         return "Mine." if self.engine.resources["pickaxe"] else "Mine. Buy a pickaxe"
 
     def detail(self):
-        e = self.engine
-        return "Mine. Tap rocks to break them." if e.resources.get("pickaxe") else "Mine. Buy a pickaxe to break rocks."
+        """Location description: the place only (instructions are in the arrival text and the guide)."""
+        return "Mine."
 
     def guidance(self):
         targets = [{"id": obj["id"], "x": obj["x"], "y": obj["y"]}

@@ -88,6 +88,8 @@ The lower 20-cell panel normally shows activity time. On a multi-page list it be
 
 Hold Shift in the demo, or use the pointing gesture with hand tracking, to hear detailed speech about the current location and the object under the pointer.
 
+Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name and what is there or its exits (for example **Farm. Exits: pasture at the bottom left, home at the bottom right.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
+
 ### Inventory and item recognition
 
 Press F2 to check belongings. Pages come in a fixed order: gold, usable items (vouchers, gold tool kits) and supplies (fertilizer, feed, plant nutrient, pet medicine); then food; then seeds and crops; then fish; then minerals, tools and products (wood, egg, wool). Each group starts a new page and continues on the next page when it holds more than 12 entries. Empty items are hidden and each page holds up to 12 entries in three rows of four. Select food to eat it. Adoption vouchers, care supplies and gold tool kits can also be used from inventory; other entries are for inspection.
@@ -264,6 +266,8 @@ At home, routine calls rotate through owned pets; the detail page plays only the
 Hold F3 for 0.8 seconds to save into a new file. **Game saved.** plays while the button is held; releasing it leaves the current screen unchanged. A short press opens the save list; select a slot to restore it.
 
 The latest 12 JSON saves are kept in `saves/`; older slots are removed. Gold, items, day, plots, research, food effects, quests, mine/fishing state, the houseplant, individual pets, the active pet, gold tool upgrades and the next five prize-draw rewards are restored. Older formats receive defaults and feature migrations. Connections, camera calibration and browser audio preferences are separate. Save before shutting down: the server's in-memory game is not an automatic persistent save.
+
+A shared save for demos and tests is in `demo/cheat_save.json` (2000 gold, three plots, research materials, every animal, pet and flower seed, eggs and wool ready, Rowan one step before the daily requests). Run `demo/use-demo-save-windows.bat` (macOS: `demo/use-demo-save-mac.command`) or `python engine/tools/demo_save.py` to overwrite **Save 1**; the old file is copied to `saves/backup/`. See [demo/README.md](demo/README.md).
 
 ## Tactile design rules
 
@@ -478,6 +482,7 @@ No peer-reviewed study of icon or shape recognition on the Dot Pad itself was fo
 | `engine/` | Shared code: server, engine core, Dot Pad display, saves, speech, browser player (audio, keys, pad), Visual Companion, configuration, launcher and installer logic, camera tracking, dev tools and shared tests. See [engine/README.md](engine/README.md). |
 | `game/` | One folder per feature (cook, cooking, farming, fishing, flowers, harvest, home, inventory, minimap, mining, npc, pasture, pets, research, roulette, seafood, shop, village) with its Python code, browser texts, sounds, images, tests and README. See [game/README.md](game/README.md). |
 | `install-*`, `start-*` | Thin wrappers that call `engine/launcher/`. |
+| `demo/` | Shared demo and test save `cheat_save.json` and the scripts that put it in Save 1. See [demo/README.md](demo/README.md). |
 | `.audio/`, `saves/` | Created when you install and play, not committed: voices, speech cache and audio reports; saved games. Voices and cache from older versions (`models/`, `.cache/`, `output/`) are moved into `.audio/` automatically. |
 | `AGENTS.md` | Rules for people and AI agents: who owns which folder, what needs approval, the save format. |
 
@@ -672,6 +677,7 @@ All entries below are under `interaction.audio`:
 | `python engine/tools/audio_integration_lab.py` | Temporary browser audio lab on port 8001 |
 | `python engine/tools/prepare_effects_preview.py` | Effect reel; requires FFmpeg and Node, does not reproduce live HRTF |
 | `python engine/tools/tactile_audit.py [--show]` | Check the main pages against the tactile design rules (gaps, outlines, symbols per page) |
+| `python engine/tools/demo_save.py [build]` | Overwrite Save 1 with the shared demo save (old file copied to `saves/backup/`); `build` regenerates `demo/cheat_save.json` |
 
 A failed launch does not always mean the port is occupied. Check the preceding setup/speech error first, verify voices with `check_setup.py`, and rerun the installer for missing or damaged downloads. Use the address printed by the launcher. Do not close an unrelated process merely because it uses the requested port.
 

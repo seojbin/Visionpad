@@ -88,6 +88,8 @@ python engine/tools/prepare_speech.py --download
 
 데모에서는 shift, 실제 실행에서는 point 제스처를 취하는 것으로 각각의 장소와 호버링 물체에 대한 상세 tts를 출력 가능하다.
 
+맵을 이동하면 이전 장소의 음성은 끊긴다. 장소 설명(빈 곳의 상세 음성)은 기본 위치 정보만 읽는다: 장소 이름과 그곳에 있는 것 또는 출구(예: **Farm. Exits: pasture at the bottom left, home at the bottom right.**, **Mine.**, **Fishing lake.**, **Pasture.**). 조작 안내는 도착 음성(예: **Mine. Buy a pickaxe**)과 가이드에 있다.
+
 ### 인벤토리와 아이템 구분
 
 F2를 눌러 소지품을 확인한다. 페이지 순서는 고정이다: 골드·사용 아이템(교환권, 금 도구 키트)·소모품(비료, 사료, 식물 영양제, 반려동물 약), 다음 음식, 다음 씨앗과 작물, 다음 물고기, 마지막으로 광물·도구·생산물(나무, 달걀, 양털). 묶음마다 새 페이지에서 시작하며 12개를 넘으면 다음 페이지로 이어진다. 수량이 0인 항목은 숨기며 페이지당 최대 12개를 3행 4열로 배치한다. 음식은 선택해서 먹을 수 있다. 반려동물 교환권·돌봄 용품·금 도구 키트도 인벤토리에서 사용하며, 나머지 항목은 정보를 확인한다.
@@ -266,6 +268,8 @@ Rowan은 상점 옆에 있다. 선택하면 마을 화면을 유지한 채 대�
 F3를 0.8초 길게 누르면 새 파일에 저장한다. 누르고 있는 도중 **Game saved.** 가 나오며, 손을 떼도 현재 화면을 유지한다. 짧게 누르면 저장 목록을 열고 슬롯을 선택해 불러온다.
 
 `saves/`에는 최근 12개의 JSON 저장 파일만 유지하며 오래된 슬롯은 삭제한다. 골드·아이템·날짜·밭·연구·음식 효과·퀘스트·광산·낚시·화초·반려동물 상태와 선택한 펫, 금 도구 강화, 다음 룰렛 보상 5개를 복원한다. 게임이 업데이트되도 로드 가능하도록 예외처리를 하였다. 장치 연결·카메라 보정·브라우저 음향 설정은 진행 저장과 별개다. 서버 메모리의 진행은 자동 영구 저장이 아니므로 종료 전에 저장이 필요하다.
+
+데모와 테스트용 공통 세이브는 `demo/cheat_save.json`에 있다(2000골드, 밭 3칸, 연구 재료, 모든 가축·반려동물·꽃씨, 알과 양털 수확 대기, Rowan 일일 요청 직전). `demo/use-demo-save-windows.bat`(macOS는 `demo/use-demo-save-mac.command`) 또는 `python engine/tools/demo_save.py`를 실행하면 **Save 1**을 덮어쓰고, 기존 파일은 `saves/backup/`에 복사한다. 자세한 내용은 [demo/README.md](demo/README.md)를 참고한다.
 
 ## 촉각 디자인 규칙
 
@@ -480,6 +484,7 @@ F3를 0.8초 길게 누르면 새 파일에 저장한다. 누르고 있는 도�
 | `engine/` | 공통 코드: 서버, 엔진 핵심, Dot Pad 화면, 저장, 음성, 브라우저 재생기(오디오·키·패드), Visual Companion, 설정, 실행기·설치 로직, 카메라 추적, 개발 도구, 공통 테스트. [engine/README.md](engine/README.md) 참고(영어). |
 | `game/` | 기능마다 한 폴더(cook, cooking, farming, fishing, flowers, harvest, home, inventory, minimap, mining, npc, pasture, pets, research, roulette, seafood, shop, village). 각 폴더에 Python 코드, 브라우저 문구, 소리, 이미지, 테스트, README가 있다. [game/README.md](game/README.md) 참고(영어). |
 | `install-*`, `start-*` | `engine/launcher/`를 호출하는 얇은 실행 파일. |
+| `demo/` | 데모·테스트용 공통 세이브 `cheat_save.json`과 이를 Save 1에 넣는 실행 파일. [demo/README.md](demo/README.md) 참고. |
 | `.audio/`, `saves/` | 설치하고 플레이하면 생기며 저장소에 올리지 않는다: 음성 모델, 음성 캐시, 오디오 보고서와 저장 파일. 이전 버전의 음성과 캐시(`models/`, `.cache/`, `output/`)는 자동으로 `.audio/`로 옮겨진다. |
 | `AGENTS.md` | 사람과 AI 에이전트를 위한 규칙: 폴더 담당, 승인이 필요한 변경, 저장 형식. |
 
@@ -674,6 +679,7 @@ Bluetooth는 `engine/web/core/pad/vendor/`의 Dot Inc. SDK 3.0.3을 쓰며, 이 
 | `python engine/tools/audio_integration_lab.py` | 포트 8001의 임시 브라우저 음향 실험 화면 |
 | `python engine/tools/prepare_effects_preview.py` | 효과음 모음 생성. FFmpeg·Node 필요, 실시간 HRTF 재현은 아님 |
 | `python engine/tools/tactile_audit.py [--show]` | 주요 화면이 촉각 디자인 규칙(간격, 외곽선, 화면당 기호 수)을 지키는지 검사 |
+| `python engine/tools/demo_save.py [build]` | 공통 데모 세이브를 Save 1에 덮어쓰기(기존 파일은 `saves/backup/`). `build`는 `demo/cheat_save.json`을 다시 생성 |
 
 실행 실패가 항상 포트 점유를 뜻하지는 않는다. 앞서 출력된 설치·음성 오류를 먼저 읽고 `check_setup.py`로 모델을 확인한다. 다운로드가 없거나 손상되었으면 설치 파일을 다시 실행한다. 접속 주소는 실행기에 표시된 값을 사용하며, 요청한 포트를 쓴다는 이유만으로 다른 프로그램을 종료하지 않는다.
 
