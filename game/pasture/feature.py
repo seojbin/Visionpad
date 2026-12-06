@@ -156,7 +156,7 @@ class Pasture(Feature):
         reg.save_fields(defaults=('pasture_animals','pasture_goods','pasture_selected','pasture_sheared','pasture_morning_id'),
                         transient={'pasture_move_at':None,'pasture_stroke':None}, migrate=self.migrate)
         reg.page('pasture', name='Pasture', objects=self.objects, scene=self.draw_scene,
-                 live=True, arrival=self.arrival, detail=lambda:self.arrival()+' Animals graze freely. Select a chicken or sheep to care for it.')
+                 live=True, arrival=self.arrival, detail=self.arrival)
         reg.page('animal_detail', name='Animal care', objects=self.detail_objects, scene=self.draw_detail, live=True, pointer_move=self.pet_motion, pointer_drag=self.pet_motion,
                  detail=lambda:'Pet or feed your animal. Collect eggs below the chicken, or select Shear when wool is ready.')
         reg.page('shearing', name='Shearing', objects=lambda:[self.engine.back_arrow('shear_back','Animal care','animal:cancel')], scene=self.draw_wool,

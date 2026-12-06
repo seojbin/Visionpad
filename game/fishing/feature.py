@@ -69,9 +69,8 @@ class Fishing(Feature):
         return "Fishing lake." if self.engine.resources.get("fishing_rod") else "Fishing lake. Buy a fishing rod"
 
     def detail(self):
-        if self.engine.resources.get("fishing_rod"):
-            return "Fishing lake. Follow the water sound. Tap to fish."
-        return "Fishing lake. Buy a fishing rod to catch fish."
+        """Location description: the place only (instructions are in the arrival text and the guide)."""
+        return "Fishing lake."
 
     def shop_sell_rows(self):
         e = self.engine

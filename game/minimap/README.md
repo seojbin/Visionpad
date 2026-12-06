@@ -5,7 +5,7 @@ The F1 map: location nodes and the paths between them, compressed to fit the pad
 | Item | Value |
 |---|---|
 | Code | `feature.py` (`Minimap`) |
-| Pages | `minimap` (opened with F1 through `toggle_menu`; spoken "Map. Select a place.", plus "The guide is at the top left." when the Guide button is present; Left/Right closes it) |
+| Pages | `minimap` (opened with F1 through `toggle_menu`; spoken "Map" only (location descriptions are kept to basic location information); Left/Right closes it) |
 | Actions | none of its own; nodes carry `travel:<location>`, handled by core navigation |
 | Object types | `node` (7×7 outline; the current place adds a solid 3×3 centre mark), `route` (line that stops one lowered pin before each node); hover speech is the label; hover sounds `hover_node`, `hover_route` |
 | Owned engine attributes | none |

@@ -88,6 +88,8 @@ The lower 20-cell panel normally shows activity time. On a multi-page list it be
 
 Hold Shift in the demo, or use the pointing gesture with hand tracking, to hear detailed speech about the current location and the object under the pointer.
 
+Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name and what is there or its exits (for example **Farm. Exits: pasture at the bottom left, home at the bottom right.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
+
 ### Inventory and item recognition
 
 Press F2 to check belongings. Pages come in a fixed order: gold, usable items (vouchers, gold tool kits) and supplies (fertilizer, feed, plant nutrient, pet medicine); then food; then seeds and crops; then fish; then minerals, tools and products (wood, egg, wool). Each group starts a new page and continues on the next page when it holds more than 12 entries. Empty items are hidden and each page holds up to 12 entries in three rows of four. Select food to eat it. Adoption vouchers, care supplies and gold tool kits can also be used from inventory; other entries are for inspection.

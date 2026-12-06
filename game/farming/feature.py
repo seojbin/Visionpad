@@ -40,7 +40,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         reg.owns("farm_plots", "seed_select_plot_id", "detail_plot_id", "care_mode", "care_targets",
                  "care_dragging", "care_collected_ids", "care_visible_until")
         reg.page("farm", objects=self.farm_objects, scene=self.draw_farm_exits,
-                 detail=lambda: "Farm. Choose a plot to manage your crops. Exits: pasture at the bottom left, home at the bottom right.")
+                 detail=lambda: "Farm. Exits: pasture at the bottom left, home at the bottom right.")
         reg.object_tts("farm_hitbox", lambda obj: str(obj.get("label") or "Object").strip())
         reg.page("plot_detail", objects=self.plot_detail_objects, scene=self.draw_detail_scene,
                  icon_grid=True, icon_only=("care_button",), layout=self.detail_layout,

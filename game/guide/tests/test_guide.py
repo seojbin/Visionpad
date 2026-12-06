@@ -18,7 +18,8 @@ class GuideTests(unittest.TestCase):
     def test_map_has_a_guide_button_that_opens_the_topics(self):
         e = self.e
         reply = e.toggle_menu("minimap")
-        self.assertIn("guide", reply["tts"].lower())
+        # Opening the map speaks only its name (511f856); the Guide button is found by touch.
+        self.assertEqual(reply["tts"].strip(), "Map")
         button = next(o for o in e.get_objects() if o["id"] == "map_guide")
         self.assertEqual(e.find_object(button["x"], button["y"])["id"], "map_guide")
         e.pointer_down(button["x"], button["y"]); e.pointer_up(button["x"], button["y"])
