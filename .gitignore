@@ -100,3 +100,6 @@ desktop.ini
 
 # Claude Code per-user settings (the shared .claude/CLAUDE.md is committed)
 .claude/
+
+# Local AI agent working files (never uploaded)
+.agent/
