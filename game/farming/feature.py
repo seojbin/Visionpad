@@ -40,7 +40,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         reg.owns("farm_plots", "seed_select_plot_id", "detail_plot_id", "care_mode", "care_targets",
                  "care_dragging", "care_collected_ids", "care_visible_until")
         reg.page("farm", objects=self.farm_objects, scene=self.draw_farm_exits,
-                 detail=lambda: "Farm. Exits: pasture at the bottom left, home at the bottom right.")
+                 detail=lambda: "Farm. Exits: pasture on the left, home on the right.")
         reg.object_tts("farm_hitbox", lambda obj: str(obj.get("label") or "Object").strip())
         reg.page("plot_detail", objects=self.plot_detail_objects, scene=self.draw_detail_scene,
                  icon_grid=True, icon_only=("care_button",), layout=self.detail_layout,
@@ -237,9 +237,11 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         e = self.engine
         farm = e.config.get("farm", {})
         objects = []
+        # Plots are 13 pins wide (width 14) so the exits at rows 24-28, the same place as on the home
+        # page, keep at least two lowered pins from the lower row of plots.
         grid_positions = [
-            (11, 10), (30, 10), (49, 10),
-            (11, 27), (30, 27), (49, 27),
+            (12, 10), (30, 10), (48, 10),
+            (12, 27), (30, 27), (48, 27),
         ]
 
         for idx, plot in enumerate(self.unlocked_plot_defs()):
@@ -247,7 +249,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             obj["type"] = "plot"
             if idx < len(grid_positions):
                 px, py = grid_positions[idx]
-                obj.update(x=px, y=py, width=16, height=14, hit_width=16, hit_height=14)
+                obj.update(x=px, y=py, width=14, height=14, hit_width=14, hit_height=14)
             state = e.farm_plots[plot["id"]]
             seed_id = state["seed_id"]
 
@@ -271,20 +273,20 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             objects.append(obj)
 
         objects.append(dict(id="farm_pasture",type="arrow",direction="left",x=3,y=35,label="Pasture",action="travel:pasture"))
-        # Tactile exits at both bottom corners, so the player can travel from the graphic itself
-        # (Pasture <- Farm -> Home), clear of the plots by one lowered pin.
-        objects.append(dict(id="farm_road_pasture", type="farm_hitbox", skip_grid=True, x=1, y=37, width=3, height=5,
-                            hit_width=5, hit_height=7, label="Pasture", tts="Pasture. Go west.", action="travel:pasture"))
-        objects.append(dict(id="farm_road_home", type="farm_hitbox", skip_grid=True, x=58, y=37, width=3, height=5,
-                            hit_width=5, hit_height=7, label="Home", tts="Home. Go east.", action="travel:home"))
+        # Tactile exits on both sides, at the same place and size as the home page's doorway arrows
+        # (rows 24-28), so the player can travel from the graphic itself (Pasture <- Farm -> Home).
+        objects.append(dict(id="farm_road_pasture", type="farm_hitbox", skip_grid=True, x=2, y=26, width=5, height=7,
+                            hit_width=7, hit_height=9, label="Pasture", tts="Pasture. Go west.", action="travel:pasture"))
+        objects.append(dict(id="farm_road_home", type="farm_hitbox", skip_grid=True, x=57, y=26, width=5, height=7,
+                            hit_width=7, hit_height=9, label="Home", tts="Home. Go east.", action="travel:home"))
         for obj in farm.get("objects", []):
             objects.append(dict(obj))
         return objects
 
     def draw_farm_exits(self):
         e = self.engine
-        e.draw_icon_pattern(1, 37, ('001', '011', '111', '011', '001'))
-        e.draw_icon_pattern(58, 37, ('100', '110', '111', '110', '100'))
+        e.draw_icon_pattern(1, 26, ('001', '011', '111', '011', '001'))     # same as draw_room on the home page
+        e.draw_icon_pattern(58, 26, ('100', '110', '111', '110', '100'))
 
     def plot_detail_objects(self):
         e = self.engine

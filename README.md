@@ -74,7 +74,7 @@ Travel runs Farm ↔ Home ↔ Village, with separate up/down controls in the vil
 
 ### Navigation and the lower panel
 
-Use Left and Right to travel along **Farm ↔ Home ↔ Village**. Arrival speech names the destination; an unavailable direction gives a short message. F1 opens the minimap: explore its nodes and select a destination. The node with a small solid square in its centre marks the current location; paths stop one pin short of every node. The **Guide** button in the map's top-left corner opens the tutorial and symbol key (see [Learning support](#learning-support-the-guide)). In the village, use the separate on-screen up/down controls to reach the **mine** and **lake**. The farm has tactile exit arrows in both bottom corners (pasture on the left, home on the right) and the pasture one on its east fence, so travel works from the graphic as well as from the keys; on the home Care page Left and Right travel as on the home page.
+Use Left and Right to travel along **Farm ↔ Home ↔ Village**. Arrival speech names the destination; an unavailable direction gives a short message. F1 opens the minimap: explore its nodes and select a destination. The node with a small solid square in its centre marks the current location; paths stop one pin short of every node. The **Guide** button in the map's top-left corner opens the tutorial and symbol key (see [Learning support](#learning-support-the-guide)). In the village, use the separate on-screen up/down controls to reach the **mine** and **lake**. The farm has tactile exit arrows on both sides, at the same place as the home page's doorway arrows (pasture on the left, home on the right) and the pasture one on its east fence, so travel works from the graphic as well as from the keys; on the home Care page Left and Right travel as on the home page.
 
 The menu window that turns on the device is displayed above the current region; pressing the same key again in the F1 or F2 menu returns you to the current region. The menu does not overlap even when navigating through other menus. In menus without multiple pages, the right arrow key can also be used to go back. The minimap that appears when you press F1 and the save file list that appears when you press F3 can also be navigated back to the previous screen using the arrow keys. 
 
@@ -88,7 +88,7 @@ The lower 20-cell panel normally shows activity time. On a multi-page list it be
 
 Hold Shift in the demo, or use the pointing gesture with hand tracking, to hear detailed speech about the current location and the object under the pointer.
 
-Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name and what is there or its exits (for example **Farm. Exits: pasture at the bottom left, home at the bottom right.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
+Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name and what is there or its exits (for example **Farm. Exits: pasture on the left, home on the right.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
 
 ### Inventory and item recognition
 
@@ -342,12 +342,12 @@ Test these pairs first, with the Nolan & Morris criteria under [References](#ref
 | Village | House outline with door and windows, road edges that stop before the arrows, Rowan as one figure | Team's scene, simplified | Remove decoration [1 §2.8]; break lines [1 §2.11] |
 | Shop | Calendar, shopkeeper, prize wheel, three counters 12 pins wide showing coin, bag and tool | Team's scene, redrawn; counters widened in the third round | One lowered pin inside each counter; the same symbol for the same thing everywhere [1 §2.18] |
 | Map | Square nodes, paths that end one pin before a node; the current node has a 3 × 3 centre mark | Team's map; marks redesigned in the first round | You-are-here marking on a pin display [9]; break lines [1 §2.11] |
-| Farm | Plot outlines, growth as a vertical-line texture, exit arrows in the bottom corners | Team's plots; texture in the first round, exits in the second | Line texture from the pin-display pattern set [16, 23] |
+| Farm | Plot outlines, growth as a vertical-line texture, exit arrows at the sides | Team's plots; texture in the first round, exits in the second; after the third round the exits moved to the home page's doorway rows (24–28) and the plots narrowed from 15 to 13 pins to keep two lowered pins from them | Line texture from the pin-display pattern set [16, 23] |
 | Plot detail | Growth gauge with vertical lines, field outline | Team; gauge moved one row down in the third round | One lowered row below the divider |
 | Mine | Filled rocks with damage patterns | Team's original (restored) | Owner decision; exempt from the outline rule |
 | Fishing lake | Large ellipse outline | Team | Outline rule |
 | Pasture | Fence with a gate gap and exit arrow; woolly sheep filled; chicken textured | Team's pasture; exit added in the second round | Texture or fill on the identifying part (wool), as with the textured mane [17] |
-| Cat and dog | 36 × 24 side view: solid legs, tail and ears; one-pin outline; line texture on the body only | Proportions of the team's original drawings (long body, head set on the body); identifying features exaggerated | See the *Animals* rule above; full-body side view, the same view for every animal, bigger is better [3, 24] |
+| Cat and dog | 36 × 24 side view: solid legs, tail and ears; one-pin outline; line texture on the body only | Proportions of the team's original drawings (long body, head set on the body); identifying features exaggerated. The standing cat's back once ended in a single raised pin (the top of an exact ellipse); the body is now slightly taller (ry 5.4), so the back and belly end in flat 9- and 7-pin runs | See the *Animals* rule above; full-body side view, the same view for every animal, bigger is better [3, 24] |
 | Chicken, shorn sheep | Same treatment as the cat and dog | Team's drawings | Same |
 | Flower pot | Pot outline; plant stages drawn pin by pin | Team; pot outlined in the third round (the watering area is unchanged) | Outline rule |
 | Cooking path | A line with a solid 4 × 4 start marker one pin away | Team; gap added in the third round | Break lines at symbols [1 §2.11] |
@@ -405,7 +405,7 @@ Second round (owner feedback after the first update):
 | Area | Change |
 |---|---|
 | `game/pets/` | **Bug fix:** the home Care page drew the doorway arrows but had no arrow objects, so Left/Right answered "Cannot go left/right"; they now travel to the farm and the village like on the home page. New `shapes.py`: cat and dog redrawn from simple shapes so the species differ in ears, snout, legs and tail in every pose; new 7 × 5 icons (cat: ear points and raised tail; dog: snout and floppy ear); the large drawing has solid limbs and a fur texture |
-| `game/farming/`, `game/pasture/` | Tactile exits at both ends of the farm (bottom left: pasture, bottom right: home) and on the pasture's east fence (to the farm), selectable and spoken, one lowered pin clear of the plots and fence |
+| `game/farming/`, `game/pasture/` | Tactile exits at both ends of the farm (left: pasture, right: home; now at the home page's doorway rows) and on the pasture's east fence (to the farm), selectable and spoken, one lowered pin clear of the plots and fence |
 | `game/mining/` | Rolled back to the original filled rocks with damage patterns (owner decision) |
 | `game/pasture/` | The woolly sheep stays filled (scene and detail); the chicken and the shorn sheep get solid legs and a textured body |
 | `engine/display/icons.py` | `person` joined into one shape (head, neck, shoulders); `bag` is now an open basket so it differs in structure from the coin and page next to it; `fish` without a separate eye pin and `pot` without separate steam dots, so each is one shape |
