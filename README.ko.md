@@ -88,7 +88,7 @@ python engine/tools/prepare_speech.py --download
 
 데모에서는 shift, 실제 실행에서는 point 제스처를 취하는 것으로 각각의 장소와 호버링 물체에 대한 상세 tts를 출력 가능하다.
 
-맵을 이동하면 이전 장소의 음성은 끊긴다. 장소 설명(빈 곳의 상세 음성)은 기본 위치 정보만 읽는다: 장소 이름과 그곳에 있는 것 또는 출구(예: **Farm. Exits: pasture on the left, home on the right.**, **Mine.**, **Fishing lake.**, **Pasture.**). 조작 안내는 도착 음성(예: **Mine. Buy a pickaxe**)과 가이드에 있다.
+맵을 이동하면 이전 장소의 음성은 끊긴다. 장소 설명(빈 곳의 상세 음성)은 기본 위치 정보만 읽는다: 장소 이름이며, 집과 마을은 그곳에 있는 것까지 읽는다(예: **Farm.**, **Mine.**, **Fishing lake.**, **Pasture.**). 조작 안내는 도착 음성(예: **Mine. Buy a pickaxe**)과 가이드에 있다.
 
 ### 인벤토리와 아이템 구분
 

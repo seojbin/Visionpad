@@ -88,7 +88,7 @@ The lower 20-cell panel normally shows activity time. On a multi-page list it be
 
 Hold Shift in the demo, or use the pointing gesture with hand tracking, to hear detailed speech about the current location and the object under the pointer.
 
-Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name and what is there or its exits (for example **Farm. Exits: pasture on the left, home on the right.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
+Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name, and for Home and Village what is there (for example **Farm.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
 
 ### Inventory and item recognition
 
