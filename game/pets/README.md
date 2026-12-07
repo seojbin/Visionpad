@@ -8,7 +8,7 @@ Affection stages are getting to know you / recognizes you / trusts you. At the t
 
 | Area | Implementation |
 |---|---|
-| Code | `game/pets/feature.py`, `game/pets/patterns.py` (icons; the detail drawings now come from `shapes.py`), `game/pets/shapes.py` (cat and dog at 36 × 24 with the proportions of the original drawings, one silhouette per pose; `TEXTURE` marks the body; `drawing(species, pose, facing_left)` returns the drawing as shown) |
+| Code | `game/pets/feature.py`, `game/pets/patterns.py` (icons; the detail drawings now come from `shapes.py`), `game/pets/shapes.py` (cat and dog at 36 × 24 with the proportions of the original drawings, one silhouette per pose; `TEXTURE` marks the body; the standing cat's body ellipse has ry 5.4 so the back and belly end in flat runs instead of one lone pin; `drawing(species, pose, facing_left)` returns the drawing as shown) |
 | Pages | care (shows the home scene; Left/Right travel to the farm and the village like on the home page), pets, pet_detail, pet_release, pet_give, pet_names |
 | Actions | pet:care/list/home/open/give/feed/treat/medicine/gift/release/release_confirm/detail/name/empty |
 | Object types | pet_icon, pet_button, pet_body; the large drawing is shown with `engine.display.tactile.fur_rows` (solid limbs, textured body) |
