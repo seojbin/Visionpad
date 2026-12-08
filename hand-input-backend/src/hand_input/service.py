@@ -302,6 +302,40 @@ class TrackingService:
             self._reset_gestures()
             self.data["gesture_event"] = None
 
+    def _configure(self, cv2, cap):
+        c = self.settings.camera
+        for key, value in [
+            (cv2.CAP_PROP_FRAME_WIDTH, c.width),
+            (cv2.CAP_PROP_FRAME_HEIGHT, c.height),
+            (cv2.CAP_PROP_FPS, c.fps),
+            (cv2.CAP_PROP_BUFFERSIZE, 1),
+        ]:
+            cap.set(key, value)
+
+    def _open_v4l2(self, cv2):
+        # /dev/videoN numbers include metadata nodes and loopback devices, so
+        # camera.index counts only nodes that deliver frames, in device order.
+        index = self.settings.camera.index
+        nodes = sorted(
+            int(p.name[5:])
+            for p in Path("/dev").glob("video*")
+            if p.name[5:].isdigit()
+        )
+        found = []
+        for n in nodes:
+            cap = cv2.VideoCapture(n, cv2.CAP_V4L2)
+            if cap.isOpened():
+                self._configure(cv2, cap)
+                if cap.read()[0]:
+                    if len(found) == index:
+                        return cap
+                    found.append(f"/dev/video{n}")
+            cap.release()
+        raise RuntimeError(
+            f"Camera {index} not found; cameras delivering frames: "
+            f"{', '.join(found) or 'none'}"
+        )
+
     def _run(self):
         cap = tracker = None
         try:
@@ -310,23 +344,20 @@ class TrackingService:
 
             tracker = VisionTracker(self.settings)
             c = self.settings.camera
-            backend = {
-                "auto": cv2.CAP_ANY,
-                "dshow": cv2.CAP_DSHOW,
-                "msmf": cv2.CAP_MSMF,
-            }[c.backend]
-            cap = cv2.VideoCapture(c.index, backend)
-            if not cap.isOpened():
-                raise RuntimeError(
-                    f"Cannot open camera {c.index}; check permission, index and backend"
-                )
-            for key, value in [
-                (cv2.CAP_PROP_FRAME_WIDTH, c.width),
-                (cv2.CAP_PROP_FRAME_HEIGHT, c.height),
-                (cv2.CAP_PROP_FPS, c.fps),
-                (cv2.CAP_PROP_BUFFERSIZE, 1),
-            ]:
-                cap.set(key, value)
+            if c.backend == "v4l2":
+                cap = self._open_v4l2(cv2)
+            else:
+                backend = {
+                    "auto": cv2.CAP_ANY,
+                    "dshow": cv2.CAP_DSHOW,
+                    "msmf": cv2.CAP_MSMF,
+                }[c.backend]
+                cap = cv2.VideoCapture(c.index, backend)
+                if not cap.isOpened():
+                    raise RuntimeError(
+                        f"Cannot open camera {c.index}; check permission, index and backend"
+                    )
+                self._configure(cv2, cap)
             sequence, failures = 0, 0
             while not self.stop_event.is_set():
                 ok, frame = cap.read()

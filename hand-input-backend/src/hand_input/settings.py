@@ -19,7 +19,7 @@ class CameraSettings(StrictModel):
     width: int = Field(default=1280, gt=0)
     height: int = Field(default=720, gt=0)
     fps: int = Field(default=30, gt=0)
-    backend: Literal["auto", "dshow", "msmf"] = "dshow"
+    backend: Literal["auto", "dshow", "msmf", "v4l2"] = "dshow"
 
 
 class PadSettings(StrictModel):
