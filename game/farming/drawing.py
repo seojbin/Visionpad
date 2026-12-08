@@ -61,6 +61,11 @@ class FarmDrawing:
             e.draw_icon_pattern(cx, cy, mature_patterns.get(seed_id, mature_patterns["tomato"]))
             return
 
+        self.draw_growing_crop(cx, cy, seed_id, growth)
+
+    def draw_growing_crop(self, cx, cy, seed_id, growth):
+        """The sprout (no growth yet) or the half-grown plant, centred on (cx, cy)."""
+        e = self.engine
         if growth <= 0:
             sprout_patterns = {
                 "tomato": ("00100", "01110", "00100"),
@@ -152,12 +157,16 @@ class FarmDrawing:
                 for ox, oy in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]:
                     e.dotpad.set_dot(x + dx + ox, y + dy + oy)
         else:
-            e.dotpad.set_dot(x, y)
+            # The growing plant as on the farm plot (a single centre pin was too small to find),
+            # the watered line below it and two small squares above it when fertilized.
+            self.draw_growing_crop(x, y, state["seed_id"], int(state.get("growth", 0)))
             if state.get("watered"):
                 e.dotpad.draw_line(x - 8, y + 5, x + 8, y + 5)
             if state.get("fertilized"):
-                e.dotpad.set_dot(x - 10, y - 5)
-                e.dotpad.set_dot(x + 10, y - 5)
+                for mark_x in (x - 11, x + 10):
+                    for dx in (0, 1):
+                        for dy in (-5, -4):
+                            e.dotpad.set_dot(mark_x + dx, y + dy)
 
     def draw_detail_gauge(self, obj):
         e = self.engine

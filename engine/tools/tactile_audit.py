@@ -22,7 +22,7 @@ from engine.display import tactile
 # Objects that must stand alone: every selectable shape on a map scene and every framed icon.
 ISOLATED_TYPES = frozenset((
     "home_hitbox", "town_hitbox", "shop_hitbox", "animal_hitbox", "node", "plot", "farm_hitbox", "pasture_exit",
-    "guide_animal",
+    "guide_animal", "mine_hitbox", "fishing_hitbox",
 ))
 # Pages whose task is to raise or clear a field of targets (minigames) may show solid areas.
 # The mine keeps its filled rocks with damage patterns (owner decision: the filled rock and its cracks

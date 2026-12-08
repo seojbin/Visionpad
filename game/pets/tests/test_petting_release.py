@@ -12,13 +12,13 @@ class ReleaseTests(unittest.TestCase):
                 pet=kind in ('cat','dog');f=e.registry.features['pets' if pet else 'pasture']
                 if pet:
                     f.adopt(kind);a=f.selected();e.set_page('pet_detail');move=f.stroke;stat='affection'
-                    f.rows=lambda a:tuple('1'*36 for _ in range(24));f.position=lambda a,detail=False:(29,25)
+                    f.rows=lambda a:tuple('1'*36 for _ in range(24));f.position=lambda a,detail=False:f.DETAIL_CENTRE
                 else:
                     a=e.pasture_animals[kind];a['owned']=True;e.pasture_selected=kind;e.set_page('animal_detail');move=f.pet_motion;stat='friendship'
                 with patch(('game.pets.feature.' if pet else 'game.pasture.feature.')+'time.monotonic') as clock:
                     def stroke(start,seconds):
                         for i in range(int(seconds*10)+1):
-                            clock.return_value=start+i*.1;move(28+i%2,22)
+                            clock.return_value=start+i*.1;move(28+i%2,12)   # row 12: inside the cat/dog, the chicken and the sheep
                     stroke(100,1)
                     clock.return_value=101.1;move(0,0)
                     self.assertIsNone(f._pet_feedback);self.assertEqual(a[stat],0)

@@ -65,8 +65,8 @@ class PurchaseEscapeTests(unittest.TestCase):
         self.action('gather');self.assertEqual(e.current_page,'animal_detail')
         e.pasture_animals['chicken'].update(ready=True,quantity=1,ready_day=e.day)
         self.action('gather');self.assertEqual(e.current_page,'egg_collect');self.assertEqual(e.pasture_goods['egg'],0)
-        e.pointer_down(30,35);self.assertEqual(e.pasture_goods['egg'],1);self.assertEqual(e.time_used_cells,3)
-        e.pointer_up(30,35);self.assertEqual(e.time_used_cells,3)
+        e.pointer_down(30,24);self.assertEqual(e.pasture_goods['egg'],1);self.assertEqual(e.time_used_cells,3)
+        e.pointer_up(30,24);self.assertEqual(e.time_used_cells,3)
     def test_sheep_body_opens_shearing_and_partial_save(self):
         e=self.e;self.buy('sheep');e.travel_to('pasture');self.action('open:sheep')
         self.assertIn('animal_shear',[o['id'] for o in e.get_objects()])

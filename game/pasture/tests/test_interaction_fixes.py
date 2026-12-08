@@ -24,12 +24,12 @@ class InteractionFixes(unittest.TestCase):
     def test_egg_direct_click_and_raised_texture(self):
         e=self.e;e.travel_to('pasture');e.perform_action('animal:open:chicken',{})
         e.pasture_animals['chicken'].update(ready=True,quantity=1,ready_day=e.day);e.render()
-        self.assertEqual(e.find_object(30,35)['action'],'animal:collect')
-        region=[e.dotpad.matrix[y][x] for y in range(33,38) for x in range(26,35)]
+        self.assertEqual(e.find_object(30,24)['action'],'animal:collect')
+        region=[e.dotpad.matrix[y][x] for y in range(22,27) for x in range(26,35)]
         self.assertGreater(sum(region),len(region)//2);self.assertIn(0,region)
-        self.assertEqual(e.dotpad.matrix[35][24],0)
-        e.pointer_down(30,35);self.assertEqual(e.pasture_goods['egg'],1);self.assertEqual(e.time_used_cells,3)
-        e.pointer_up(30,35);self.assertEqual(e.pasture_goods['egg'],1)
+        self.assertEqual(e.dotpad.matrix[24][24],0)
+        e.pointer_down(30,24);self.assertEqual(e.pasture_goods['egg'],1);self.assertEqual(e.time_used_cells,3)
+        e.pointer_up(30,24);self.assertEqual(e.pasture_goods['egg'],1)
     def test_lower_counters_voice_hitboxes_actions(self):
         e=self.e
         for oid,mode in [('shop_scene_sell','sell'),('shop_scene_buy','buy'),('shop_scene_tools','tools')]:
@@ -42,10 +42,10 @@ class InteractionFixes(unittest.TestCase):
         e=self.e;e.travel_to('pasture')
         def check(obj):
             e.dotpad.clear();e.icons.draw(obj);cx,cy=obj['x'],obj['y']
-            for dx in range(-4,5):
-                for dy in (-3,3):self.assertEqual(e.dotpad.matrix[cy+dy][cx+dx],0)
-            for dy in range(-3,4):
-                for dx in (-4,4):self.assertEqual(e.dotpad.matrix[cy+dy][cx+dx],0)
+            for dx in range(-5,6):
+                for dy in (-4,4):self.assertEqual(e.dotpad.matrix[cy+dy][cx+dx],0)
+            for dy in range(-4,5):
+                for dx in (-5,5):self.assertEqual(e.dotpad.matrix[cy+dy][cx+dx],0)
             return [[e.dotpad.matrix[cy+dy][cx+dx] for dx in range(-3,4)] for dy in range(-2,3)]
         icons={o['animal']:check(o) for o in e.get_objects() if o['type']=='animal_icon'}
         e.open_shop();e.perform_action('shop_mode:tools',{})
@@ -69,4 +69,4 @@ class InteractionFixes(unittest.TestCase):
             clock.return_value=300;s0=e.get_state();m0=[r[:] for r in e.dotpad.matrix]
             clock.return_value=301.6;s1=e.get_state();m1=e.dotpad.matrix
         self.assertEqual(s0['pasture']['breath_offset']-s1['pasture']['breath_offset'],1)
-        for y in range(13,30):self.assertEqual(m0[y][14:46],m1[y-1][14:46])
+        for y in range(4,25):self.assertEqual(m0[y][14:46],m1[y-1][14:46])

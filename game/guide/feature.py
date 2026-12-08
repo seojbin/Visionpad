@@ -137,8 +137,8 @@ class Guide(Feature):
     @staticmethod
     def map_button():
         """The Guide button in the free top-left corner of the F1 map."""
-        return [dict(id="map_guide", type="guide_button", x=8, y=6, width=12, height=10, hit_width=10,
-                     hit_height=8, label="Guide", tts="Guide. Learn the symbols and controls.",
+        return [dict(id="map_guide", type="guide_button", x=7, y=5, width=13, height=11, hit_width=11,
+                     hit_height=9, label="Guide", tts="Guide. Learn the symbols and controls.",
                      action="guide_open")]
 
     def topic_objects(self):

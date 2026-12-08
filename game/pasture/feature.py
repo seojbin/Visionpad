@@ -123,6 +123,22 @@ DETAIL_PATTERNS = {
     )
 }
 
+# Pasture scene (rows 0-SCENE_BOTTOM, above the divider and the bottom icon row). Each animal walks
+# around its home spot through STEPS; with breathing (one pin up) the sheep stays on rows 6-20 and
+# x 32-53, the chicken on rows 8-18 and x 9-22, so the exit arrow (x 57-59) keeps three lowered pins.
+HOME = {'chicken': (16, 12), 'sheep': (43, 12)}
+STEPS = ((0, 0), (3, 0), (3, 3), (0, 4), (-3, 2), (-3, 0))
+EXIT_ARROW = ('100', '110', '111', '110', '100')
+# While the hand rests on an animal (or within CALM_MARGIN pins of it) its steps and turns come
+# about CALM_FACTOR times less often, so it does not slip out from under the fingers.
+CALM_MARGIN = 2
+CALM_FACTOR = 4
+# Animal care: the figure stays above the bottom icon row (y 29-39) with at least two lowered rows.
+# The chicken's ready egg lies below it, at the same place on the egg collection page.
+DETAIL_TOP = {'chicken': 1, 'sheep': 4}
+EGG = dict(x=30, y=24, width=12, height=7, hit_width=12, hit_height=7)
+
+
 class Pasture(Feature):
     name = 'pasture'
 
@@ -196,6 +212,8 @@ class Pasture(Feature):
         goods['animal_feed']=goods.get('animal_feed',0)+goods.pop('chicken_feed',0)+goods.pop('sheep_feed',0)
         if goods:state['pasture_goods']=goods
         animals=state.get('pasture_animals',{})
+        for kind,animal in animals.items():
+            if kind in HOME:Pasture.place(kind,animal)  # older saves stored positions in the old, lower scene
         chicken=animals.get('chicken',{})
         if chicken.get('ready'):chicken['quantity']=min(3,max(1,chicken.get('quantity',1)))
         sheep=animals.get('sheep',{})
@@ -220,13 +238,32 @@ class Pasture(Feature):
         return getattr(self,'_breath_offset',0)
 
     def cfg(self): return self.engine.config['pasture']
+
+    @staticmethod
+    def place(kind,animal):
+        """Put an animal at its walking step around its home spot."""
+        step=animal.get('step',0)%len(STEPS);dx,dy=STEPS[step]
+        animal['x'],animal['y']=HOME[kind][0]+dx,HOME[kind][1]+dy
+
+    def scene_rows(self,kind,animal):
+        rows=SCENE_PATTERNS['shorn' if kind=='sheep' and not animal['ready'] else kind]
+        return tuple(row[::-1] for row in rows) if animal.get('facing_left',False) else rows
+
+    def hand_on(self,kind,animal):
+        """True while the pointer rests on the animal's drawing or within CALM_MARGIN pins of it."""
+        x,y=self.engine.last_pointer
+        if x is None or y is None:return False
+        rows=self.scene_rows(kind,animal);width,height=max(map(len,rows)),len(rows)
+        left=animal['x']-width//2;top=animal['y']+self.breathe()-height//2
+        return (left-CALM_MARGIN<=x<=left+width-1+CALM_MARGIN
+                and top-CALM_MARGIN<=y<=top+height-1+CALM_MARGIN)
     def reset(self):
         self._pet_session=PettingSession();self._pet_feedback=None
         e=self.engine
         self._pet_contact=None; self._pet_seconds=0.0; self._motion={};self._breath_offset=0
         e.pasture_animals={kind:dict(owned=False, friendship=0, remaining=cfg['days'],ready=False,
             ready_day=None, quantity=0, next_boost=False, last_feed_day=e.day, fed_day=0,pet_day=0,
-            x=16 if kind=='chicken' else 43,y=25,step=0,facing_left=False,escaped=False,shear_format='dots_v1') for kind,cfg in self.cfg()['animals'].items()}
+            x=HOME[kind][0],y=HOME[kind][1],step=0,facing_left=False,escaped=False,shear_format='dots_v1') for kind,cfg in self.cfg()['animals'].items()}
         e.pasture_goods={'egg':0,'wool':0,'animal_feed':0}
         e.pasture_selected='chicken';e.pasture_sheared=[];e.pasture_move_at=None;e.pasture_stroke=None;e.pasture_morning_id=0
     def release_drag(self):
@@ -300,7 +337,6 @@ class Pasture(Feature):
             e.pasture_move_at=now;self._motion={};return
         if e.pasture_move_at is None:
             self._motion={};e.pasture_move_at=now
-        offsets=[(0,0),(3,0),(3,3),(0,4),(-3,2),(-3,0)]
         bounds=c.get('move_interval_seconds',[c.get('move_seconds',4)-1,c.get('move_seconds',4)+1])
         flips=c.get('flip_interval_multipliers',[3,5])
         for k,a in e.pasture_animals.items():
@@ -311,14 +347,29 @@ class Pasture(Feature):
                 interval=random.uniform(*bounds)
                 self._motion[k]=dict(move_at=now+interval,flip_at=now+interval*random.uniform(*flips))
                 continue
+            # A hand resting on the animal calms it: a due step or turn first waits CALM_FACTOR-1 more
+            # intervals, then happens, and the next step under the hand is CALM_FACTOR intervals away.
+            held=self.hand_on(k,a)
             if now>=clock['move_at']:
-                a['step']=(a['step']+1)%len(offsets);dx,dy=offsets[a['step']]
-                a['x']=(16 if k=='chicken' else 43)+dx;a['y']=25+dy
-                clock['move_at']=now+random.uniform(*bounds);e.pasture_move_at=now
+                if held and not clock.get('calmed'):
+                    clock['move_at']=now+random.uniform(*bounds)*(CALM_FACTOR-1);clock['calmed']=True
+                else:
+                    a['step']=(a['step']+1)%len(STEPS);self.place(k,a)
+                    clock['move_at']=now+random.uniform(*bounds)*(CALM_FACTOR if held else 1)
+                    clock['calmed']=False;e.pasture_move_at=now
             if now>=clock['flip_at']:
-                a['facing_left']=not a.get('facing_left',False)
-                clock['flip_at']=now+random.uniform(*bounds)*random.uniform(*flips)
+                if held and not clock.get('flip_calmed'):
+                    clock['flip_at']=now+random.uniform(*bounds)*(CALM_FACTOR-1);clock['flip_calmed']=True
+                else:
+                    a['facing_left']=not a.get('facing_left',False)
+                    clock['flip_at']=now+random.uniform(*bounds)*random.uniform(*flips);clock['flip_calmed']=False
     def back(self):return self.engine.back_arrow('animal_back','Pasture','return_scene')
+
+    def slot(self,column):
+        """Bottom-row icon grid slot (13x11 box, 11x9 hit area)."""
+        grid=self.engine.icon_layout.grid
+        x,y=grid.slot(grid.rows-1,column)
+        return dict(x=x,y=y,width=grid.width,height=grid.height,hit_width=grid.width-2,hit_height=grid.height-2)
 
     def objects(self):
         e=self.engine; result=[]
@@ -326,8 +377,8 @@ class Pasture(Feature):
             if not a['owned']:continue
             desc=self.short(k)+' Select to pet, feed or collect.'
 
-            # UI 아이콘은 점선 프레임 안에 맞도록 다시 작은 사이즈(12x10)로 롤백
-            result.append(dict(id='animal_'+k,type='animal_icon',animal=k,x=8+14*i,y=6,width=12,height=10,hit_width=10,hit_height=8,
+            # Animal icons in the bottom menu row (13x11 grid slots); the scene is above the divider.
+            result.append(dict(id='animal_'+k,type='animal_icon',animal=k,**self.slot(i),
                 label=k.title(),short=self.short(k),tts=desc,action='animal:open:'+k))
 
             # 씬 히트박스는 씬 패턴(SCENE_PATTERNS)의 커진 사이즈에 맞게 유지
@@ -340,13 +391,14 @@ class Pasture(Feature):
                 hit_width=hw,hit_height=hh,label=k.title(),short=self.short(k),tts=desc,action='animal:open:'+k,
                 filled_by_design=k=='sheep' and a['ready']))  # grown wool is drawn filled on purpose
         result.append(dict(id='pasture_exit',type='arrow',direction='right',x=56,y=5,label='Farm',action='travel:farm'))
-        result.append(dict(id='road_farm_exit',type='pasture_exit',skip_grid=True,x=58,y=26,width=3,height=5,
+        result.append(dict(id='road_farm_exit',type='pasture_exit',skip_grid=True,x=58,y=e.DOOR_ARROW_Y,width=3,height=5,
             hit_width=5,hit_height=7,label='Farm',short='Farm. Go east.',tts='Farm. Go east.',action='travel:farm'))
         return result
 
     def brush_region(self):
         # Match the uploaded detail drawing, excluding the egg collection area.
-        return dict(x=22,y=12+self.breathe(),width=18,height=19) if self.engine.pasture_selected=='chicken' else dict(x=14,y=12+self.breathe(),width=32,height=19)
+        b=self.breathe()
+        return dict(x=22,y=DETAIL_TOP['chicken']+b,width=18,height=19) if self.engine.pasture_selected=='chicken' else dict(x=14,y=DETAIL_TOP['sheep']+1+b,width=32,height=19)
 
     def pet_complete(self,a,now):
         e=self.engine
@@ -376,18 +428,21 @@ class Pasture(Feature):
         e=self.engine;k=e.pasture_selected;a=e.pasture_animals[k]
         buttons=[('feed','Feed','feed')]
         buttons.append(('shear','Shear wool','shear') if k=='sheep' else ('gather','Collect eggs','collect'))
-        result=[dict(id='animal_'+action,type='animal_care',care_kind=icon,x=8+14*i,y=6,width=12,height=10,hit_width=12,hit_height=10,
+        result=[dict(id='animal_'+action,type='animal_care',care_kind=icon,**self.slot(i),
                      label=label,tts=label+'. '+('Once each day.' if action in ('pet','feed') else 'Select the egg below the chicken.' if action=='gather' else 'Move over the wool to collect it.'),action='animal:'+action)
                 for i,(action,label,icon) in enumerate(buttons)]
-        result.append(dict(id='animal_body',type='animal_hitbox',skip_grid=True,x=30,y=21+self.breathe(),width=36,height=20,hit_width=36,hit_height=20,
+        # Body box over the figure only: the chicken's stops above its egg (rows 21-27).
+        body=dict(x=31,y=DETAIL_TOP[k]+9,width=20,height=18) if k=='chicken' else dict(x=30,y=DETAIL_TOP[k]+10,width=34,height=20)
+        result.append(dict(id='animal_body',type='animal_hitbox',skip_grid=True,x=body['x'],y=body['y']+self.breathe(),
+                           width=body['width'],height=body['height'],hit_width=body['width'],hit_height=body['height'],
                            label=k.title(),short=self.short(k),tts=self.short(k)+' Animals graze without feed. Feed can shorten production.',action='animal:shear' if k=='sheep' else 'animal:gather',
                            filled_by_design=k=='sheep' and a['ready']))  # grown wool is drawn filled on purpose
         if k=='chicken' and a['ready']:
-            result.append(dict(id='animal_egg',type='egg_target',skip_grid=True,x=30,y=35,width=12,height=7,hit_width=12,hit_height=7,
+            result.append(dict(id='animal_egg',type='egg_target',skip_grid=True,**EGG,
                                label='Egg',tts='Eggs ready. Select to collect.',action='animal:collect'))
         return result+[self.back()]
     def egg_objects(self):
-        return [dict(id='animal_egg',type='egg_target',skip_grid=True,x=30,y=35,width=12,height=7,hit_width=12,hit_height=7,
+        return [dict(id='animal_egg',type='egg_target',skip_grid=True,**EGG,
                      label='Egg',tts='Eggs ready. Select to collect.',action='animal:collect'),
                 self.engine.back_arrow('egg_back','Animal care','animal:cancel')]
 
@@ -460,19 +515,15 @@ class Pasture(Feature):
         e.render();return e.response(sound_events=[{'kind':'correct','activity':'shearing','count':len(hit)-len(before)}] if hit!=before else [])
 
     def draw_scene(self):
-        e=self.engine;p=e.dotpad
-        p.draw_line(0,12,59,12);p.draw_line(0,13,59,13)
-        for x in range(2,58):p.set_dot(x,38)
-        # The east fence opens around the exit arrow to the farm (one tactile exit, clear of the fence).
-        for y in range(15,39):
-            p.set_dot(2,y)
-            if not 22<=y<=30:p.set_dot(57,y)
-        e.draw_icon_pattern(58,26,('100','110','111','110','100'))
+        # No fence around the display (user test 2: the outermost outline was felt as one more object);
+        # the scene keeps to rows 0-SCENE_BOTTOM above the divider and the bottom icon row.
+        e=self.engine
+        e.draw_divider()
+        e.draw_icon_pattern(58,e.DOOR_ARROW_Y,EXIT_ARROW)
         for k,a in e.pasture_animals.items():
             # 씬 안의 동물은 SCENE_PATTERNS 사용
             if a['owned']:
-                rows=SCENE_PATTERNS['shorn' if k=='sheep' and not a['ready'] else k]
-                if a.get('facing_left',False):rows=tuple(row[::-1] for row in rows)
+                rows=self.scene_rows(k,a)
                 if k=='sheep' and not a['ready']:rows=fur_rows(rows)  # shorn: textured body; woolly stays filled
                 e.draw_icon_pattern(a['x'],a['y']+self.breathe(),rows)
 
@@ -490,7 +541,7 @@ class Pasture(Feature):
             rows = fur_rows(close_gaps(rows) if k == 'chicken' else rows)
 
         start_x = 22 if k == 'chicken' else 14
-        start_y = (12 if k == 'chicken' else 11)+self.breathe()
+        start_y = DETAIL_TOP[k] + self.breathe()
 
         for y, row in enumerate(rows):
             for x, d in enumerate(row):
@@ -499,10 +550,11 @@ class Pasture(Feature):
 
         if k == 'chicken' and e.pasture_animals[k]['ready']:
             # Raised oval with diagonal grooves; the surrounding space stays flat.
-            for y in range(32,39):
-                for x in range(24,37):
-                    d=((x-30)/5)**2+((y-35)/2.5)**2
-                    raised=d<=1 and (d>=0.52 or (x-y)%4!=0)
+            ex,ey=EGG['x'],EGG['y']
+            for y in range(ey-3,ey+4):
+                for x in range(ex-6,ex+7):
+                    d=((x-ex)/5)**2+((y-ey)/2.5)**2
+                    raised=d<=1 and (d>=0.52 or (x-ex-(y-ey)-1)%4!=0)  # same grooves as before the move
                     p.set_dot(x,y,int(raised))
 
     @staticmethod

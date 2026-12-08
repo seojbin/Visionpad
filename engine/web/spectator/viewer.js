@@ -422,12 +422,12 @@ function petSprite(p,x,y,w,h) {
 }
 function petHome() {
  const p=state.pets?.home_pet;if(!p)return;
- const x=590+(p.position[0]-42)*16,y=400+(p.position[1]-33)*12;
+ const x=590+(p.position[0]-42)*16,y=400+(p.position[1]-19)*12;   // anchored to HOME_CENTRE (42, 19) in game/pets
  petSprite(p,x,y,180,135);outline(x,y,180,135,'home_pet_'+p.id);text(p.name,x,y+150);
 }
 function petDetail() {
  environment('pet_room');const p=state.pets?.detail;
- if(p){const x=300+(p.position[0]-29)*16,y=245+(p.position[1]-25)*12;
+ if(p){const x=300+(p.position[0]-24)*16,y=245+(p.position[1]-13)*12;   // anchored to DETAIL_CENTRE (24, 13)
  petSprite(p,x,y,360,290);outline(x,y,360,290,'pet_body');text(p.name,390,555);}
  for(const o of (state.objects||[]).filter(o=>o.type==='pet_button')) {
   const x=o.x*16-65,y=o.y*15-45;

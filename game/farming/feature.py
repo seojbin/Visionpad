@@ -133,18 +133,21 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             return f"{names} ready to harvest."
         return None
 
+    # Plot detail scene above the divider (rows 25 and 27) and the bottom menu row: the growth gauge
+    # on rows 0-4, two lowered rows, then the field (the plot itself, the object being touched) on
+    # rows 7-23 (engine.display.icons.SCENE_BOTTOM).
+    GAUGE_BOX = dict(x=30, y=2, width=41, height=5, hit_width=41, hit_height=5)   # odd: the texture never meets the frame
+    FIELD_BOX = dict(x=30, y=15, width=44, height=16, hit_width=44, hit_height=16)
+
     def detail_layout(self, objects):
         for obj in objects:
             if obj['type'] == 'growth_gauge':
-                # Rows 15-19: one lowered row below the double divider (rows 12-13) and above the field.
-                obj.update(x=30, y=17, hit_width=42, hit_height=5)
+                obj.update(self.GAUGE_BOX)
             elif obj['type'] == 'plot_detail_field':
-                obj.update(x=30, y=30, hit_width=44, hit_height=18)
+                obj.update(self.FIELD_BOX)
 
     def draw_detail_scene(self):
-        pad = self.engine.dotpad
-        pad.draw_line(0, 12, pad.width - 1, 12)
-        pad.draw_line(0, 13, pad.width - 1, 13)
+        self.engine.draw_divider()
 
     def plot_tts(self, obj):
         e = self.engine
@@ -237,8 +240,8 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         e = self.engine
         farm = e.config.get("farm", {})
         objects = []
-        # Plots are 13 pins wide (width 14) so the exits at rows 24-28, the same place as on the home
-        # page, keep at least two lowered pins from the lower row of plots.
+        # Plots are 13 pins wide (width 14) so the side exits, at the same rows as the home page's
+        # doorway arrows, keep at least two lowered pins from the plots beside them.
         grid_positions = [
             (12, 10), (30, 10), (48, 10),
             (12, 27), (30, 27), (48, 27),
@@ -274,10 +277,11 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
 
         objects.append(dict(id="farm_pasture",type="arrow",direction="left",x=3,y=35,label="Pasture",action="travel:pasture"))
         # Tactile exits on both sides, at the same place and size as the home page's doorway arrows
-        # (rows 24-28), so the player can travel from the graphic itself (Pasture <- Farm -> Home).
-        objects.append(dict(id="farm_road_pasture", type="farm_hitbox", skip_grid=True, x=2, y=26, width=5, height=7,
+        # (engine DOOR_ARROW_Y), so the player can travel from the graphic itself (Pasture <- Farm -> Home).
+        door_y = e.DOOR_ARROW_Y
+        objects.append(dict(id="farm_road_pasture", type="farm_hitbox", skip_grid=True, x=2, y=door_y, width=5, height=7,
                             hit_width=7, hit_height=9, label="Pasture", tts="Pasture. Go west.", action="travel:pasture"))
-        objects.append(dict(id="farm_road_home", type="farm_hitbox", skip_grid=True, x=57, y=26, width=5, height=7,
+        objects.append(dict(id="farm_road_home", type="farm_hitbox", skip_grid=True, x=57, y=door_y, width=5, height=7,
                             hit_width=7, hit_height=9, label="Home", tts="Home. Go east.", action="travel:home"))
         for obj in farm.get("objects", []):
             objects.append(dict(obj))
@@ -285,8 +289,8 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
 
     def draw_farm_exits(self):
         e = self.engine
-        e.draw_icon_pattern(1, 26, ('001', '011', '111', '011', '001'))     # same as draw_room on the home page
-        e.draw_icon_pattern(58, 26, ('100', '110', '111', '110', '100'))
+        e.draw_icon_pattern(1, e.DOOR_ARROW_Y, ('001', '011', '111', '011', '001'))     # same as draw_room on the home page
+        e.draw_icon_pattern(58, e.DOOR_ARROW_Y, ('100', '110', '111', '110', '100'))
 
     def plot_detail_objects(self):
         e = self.engine
@@ -300,9 +304,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         if seed_id is None:
             return [
                 {
-                    "id": "plot_detail_empty", "type": "plot_detail_field",
-                    "x": 30, "y": 17, "width": 44, "height": 18,
-                    "hit_width": 48, "hit_height": 18,
+                    "id": "plot_detail_empty", "type": "plot_detail_field", **self.FIELD_BOX,
                     "label": f"{plot_label} details",
                     "tts": f"{plot_label}. Empty plot.",
                     "action": ""
@@ -336,14 +338,10 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             field_tts = f"{plot_label}. {seed_label}. Ready to harvest."
 
         objects = [{
-            "id": "plot_detail_field", "type": "plot_detail_field",
-            "x": 30, "y": 17, "width": 44, "height": 18,
-            "hit_width": 48, "hit_height": 18,
+            "id": "plot_detail_field", "type": "plot_detail_field", **self.FIELD_BOX,
             "label": f"{plot_label} details", "tts": field_tts, "action": ""
         }, {
-            "id": "plot_detail_growth_gauge", "type": "growth_gauge",
-            "x": 30, "y": 4, "width": 42, "height": 5,
-            "hit_width": 44, "hit_height": 6,
+            "id": "plot_detail_growth_gauge", "type": "growth_gauge", **self.GAUGE_BOX,
             "label": "Growth",
             "tts": f"Growth. {seed_label}. {needed if state['mature'] else state['growth']} of {needed} days",
             "action": ""
@@ -408,8 +406,8 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             growth_days = int(seed_config.get("growth_days", 3))
             objects.append({
                 "id": f"seed_{seed_id}", "type": "seed", "seed_id": seed_id,
-                "x": x, "y": y, "width": 12, "height": 10,
-                "hit_width": 15, "hit_height": 13,
+                "x": x, "y": y, "width": 13, "height": 11,           # the icon grid places and sizes these
+                "hit_width": 11, "hit_height": 9,
                 "label": f"{seed_config.get('label', seed_id)} seeds", "count": count,
                 "tts": f"{seed_config.get('label', seed_id)} seeds {count}. Growth {growth_days} days, Harvest {yield_count}, Seed recovery level {e.research_levels.get('seed_return', 0)}",
                 "action": f"plant:{e.seed_select_plot_id}:{seed_id}"
