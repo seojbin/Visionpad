@@ -45,7 +45,7 @@ let state = null;
 let testHook = null;
 // The running minigame: {key, state (the engine's), done, error}; null on other pages.
 let play = null;
-let playQueue = Promise.resolve(), playTimer = null, playToken = 0, tickBusy = false;
+let playQueue = Promise.resolve(), playTimer = null, resetTimer = null, playToken = 0, tickBusy = false;
 const gameAudio = window.GameAudio ? new window.GameAudio({onNarration: text => speak(text, text, "en-US"), onStatus: () => {}}) : null;
 
 const $ = id => document.getElementById(id);
@@ -163,7 +163,9 @@ function renderPanel() {
     $("page-title").textContent = p.title;
     $("page-sub").textContent = p.group === "display" ? p.version.text : p.group === "icons" ? p.desc
         : play?.error ? `게임 엔진에 연결하지 못해 첫 화면만 보입니다 (${play.error}). tactile-compare/server.py 로 열었는지 확인하세요.`
-        : play?.done ? "완료. 다시 하려면 '처음부터'." : "실제 게임 엔진으로 진행 중 · 점을 쓸거나 눌러서 진행";
+        : play?.waiting ? "초기화 완료 · 카드의 시작 또는 처음부터를 누르세요."
+        : play?.done ? `${play.outcome === "clear" ? "클리어!" : "종료"} · 잠시 후 초기화합니다.`
+        : "실제 게임 엔진으로 진행 중 · 점을 쓸거나 눌러서 진행";
     const tabs = $("scene-tabs");
     tabs.innerHTML = "";
     for (const [q, i] of siblings(p)) {
@@ -265,29 +267,60 @@ async function post(url, body) {
 // Requests run one at a time, in order, like the game client's queue; a newer minigame drops older replies.
 function queue(url, body, token = playToken) {
     playQueue = playQueue.then(async () => {
-        if (!play || token !== playToken) return;
+        if (!play || play.done || token !== playToken) return;
         try { applyPlay(await post(url, body), token); }
-        catch (error) { if (play && token === playToken) { play.error = String(error.message || error); rebuild(); } }
+        catch (error) { if (play && token === playToken) {
+            play.error = String(error.message || error);
+            clearInterval(playTimer);
+            window.dispatchEvent(new CustomEvent("minigame-error", {detail: {key: play.key}}));
+            rebuild();
+        } }
     });
     return playQueue;
 }
 function applyPlay(data, token) {
-    if (!play || token !== playToken) return;
+    if (!play || play.done || token !== playToken) return;
     const first = !play.state;
+    if (data.done) { finishPlay(data.outcome || "clear"); return; }
     play.state = data.state;
+    if (first) {
+        play.initialState = structuredClone(data.state);
+        window.dispatchEvent(new CustomEvent("minigame-ready", {detail: {key: play.key}}));
+    }
     if (gameAudio) {
         if (first) gameAudio.configure(data.state.client_settings?.audio || {});
         gameAudio.handle(data.state, data.sound_events || [], data.sfx || null);
     }
     if (data.tts) {
-        const say = () => { if (play && token === playToken) speak(data.tts, data.tts, "en-US"); };
+        const say = () => { if (play && !play.done && token === playToken) speak(data.tts, data.tts, "en-US"); };
         if (data.tts_after_sound) setTimeout(say, Math.max(0, Number(data.tts_delay_ms) || 1000)); else say();
     }
-    if (data.done && !play.done) {
-        play.done = true;
-        window.dispatchEvent(new CustomEvent("minigame-done", {detail: {key: play.key}}));
-    }
     rebuild();
+}
+function finishPlay(outcome = "clear") {
+    if (!play || play.done) return;
+    play.done = true; play.outcome = outcome;
+    pointerPressed = false;
+    clearInterval(playTimer); playTimer = null;
+    gameAudio?.stopAll?.();
+    const token = playToken;
+    // A small raised check mark accompanies the spoken/visible result, never the main game.
+    const dots = Array.from({length: H}, () => Array(W).fill(0));
+    if (outcome === "clear") {
+        for (let i = 0; i < 6; i++) dots[19 + i][21 + i] = dots[20 + i][21 + i] = 1;
+        for (let i = 0; i < 14; i++) dots[24 - i][26 + i] = dots[25 - i][26 + i] = 1;
+    }
+    play.state = {...play.state, page: "minigame_result", dots,
+        time_dots: Array.from({length: TH}, () => Array(TW).fill(0)), inspect_objects: []};
+    playQueue = playQueue.then(() => post("/api/mg/stop").catch(() => {}));
+    window.dispatchEvent(new CustomEvent("minigame-done", {detail: {key: play.key, outcome}}));
+    speak(outcome === "clear" ? "클리어!" : "미니게임을 종료했습니다.");
+    rebuild();
+    resetTimer = setTimeout(() => {
+        if (!play || token !== playToken) return;
+        play.state = play.initialState; play.waiting = true;
+        rebuild();
+    }, 1500);
 }
 function startPlay(key) {
     stopPlay(false);
@@ -297,20 +330,24 @@ function startPlay(key) {
     queue("/api/mg/start", {key}, token);
     // Fading pins and delayed completions move with time: tick as the game client does (every 100 ms).
     playTimer = setInterval(() => {
-        if (!play || play.error || tickBusy) return;
+        if (!play || play.done || play.error || tickBusy) return;
         tickBusy = true;
         queue("/api/mg/tick", {}, token).finally(() => { tickBusy = false; });
     }, 100);
 }
 function stopPlay(tell = true) {
     if (!play) return;
+    const previous = play;
     clearInterval(playTimer); playTimer = null;
+    clearTimeout(resetTimer); resetTimer = null;
     play = null; playToken++; tickBusy = false;
     gameAudio?.stopAll?.();
-    if (tell) post("/api/mg/stop").catch(() => {});
+    if (tell) playQueue = playQueue.then(() => post("/api/mg/stop").catch(() => {}));
+    if (!previous.done) window.dispatchEvent(new CustomEvent("minigame-interrupted", {detail: {key: previous.key}}));
 }
 // Returns false when no minigame is being played, so the caller falls back to the sample answers.
 function playPointer(kind, x, y) {
+    if (play?.done) return true;
     if (!play || play.error || !play.state) return false;
     if (gameAudio) {
         if (kind === "move" || kind === "drag") gameAudio.move(x, y);
@@ -490,6 +527,8 @@ window.CompareApp = {
         canvas.scrollIntoView({block: "center", behavior: "smooth"}); canvas.focus({preventScroll: true});
         return true;
     },
+    finishMinigame: (key, outcome) => { if (play?.key === key) finishPlay(outcome); },
+    stopMinigame: () => { stopPlay(); rebuild(); },
     startTest: hook => { stopPlay(); testHook = hook; lastDetailId = undefined; rebuild(); canvas.scrollIntoView({block: "center", behavior: "smooth"}); canvas.focus({preventScroll: true}); },
     updateTest: () => { lastDetailId = undefined; rebuild(); },
     endTest: () => { testHook = null; lastDetailId = undefined; rebuild(); },

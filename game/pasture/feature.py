@@ -123,6 +123,26 @@ DETAIL_PATTERNS = {
     )
 }
 
+def wool_texture(x, y):
+    """Stable 2 x 2 checker mosaic: half of the wool surface is lowered."""
+    return (x // 2 + y // 2) % 2 == 0
+
+
+def textured_sheep(rows, legs_at):
+    """Keep the silhouette, face and legs; texture the wool inside the body."""
+    def raised(x, y):
+        return 0 <= y < len(rows) and 0 <= x < len(rows[y]) and rows[y][x] == '1'
+    return tuple(''.join(
+        '0' if d == '1' and y < legs_at and
+        all(raised(x + dx, y + dy) for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)))
+        and not wool_texture(x, y) else d
+        for x, d in enumerate(row)) for y, row in enumerate(rows))
+
+
+ICON_PATTERNS['sheep'] = textured_sheep(ICON_PATTERNS['sheep'], 4)
+SCENE_PATTERNS['sheep'] = textured_sheep(SCENE_PATTERNS['sheep'], 7)
+DETAIL_PATTERNS['sheep'] = textured_sheep(DETAIL_PATTERNS['sheep'], 14)
+
 # Pasture scene (rows 0-SCENE_BOTTOM, above the divider and the bottom icon row). Each animal walks
 # around its home spot through STEPS; with breathing (one pin up) the sheep stays on rows 6-20 and
 # x 32-53, the chicken on rows 8-18 and x 9-22, so the exit arrow (x 57-59) keeps three lowered pins.
@@ -389,7 +409,7 @@ class Pasture(Feature):
 
             result.append(dict(id='pasture_'+k,type='animal_hitbox',skip_grid=True,x=a['x'],y=a['y']+self.breathe(),width=w,height=h,
                 hit_width=hw,hit_height=hh,label=k.title(),short=self.short(k),tts=desc,action='animal:open:'+k,
-                filled_by_design=k=='sheep' and a['ready']))  # grown wool is drawn filled on purpose
+                filled_by_design=k=='sheep' and a['ready']))  # mosaic wool surface, not a hollow body
         result.append(dict(id='pasture_exit',type='arrow',direction='right',x=56,y=5,label='Farm',action='travel:farm'))
         result.append(dict(id='road_farm_exit',type='pasture_exit',skip_grid=True,x=58,y=e.DOOR_ARROW_Y,width=3,height=5,
             hit_width=5,hit_height=7,label='Farm',short='Farm. Go east.',tts='Farm. Go east.',action='travel:farm'))
@@ -436,7 +456,7 @@ class Pasture(Feature):
         result.append(dict(id='animal_body',type='animal_hitbox',skip_grid=True,x=body['x'],y=body['y']+self.breathe(),
                            width=body['width'],height=body['height'],hit_width=body['width'],hit_height=body['height'],
                            label=k.title(),short=self.short(k),tts=self.short(k)+' Animals graze without feed. Feed can shorten production.',action='animal:shear' if k=='sheep' else 'animal:gather',
-                           filled_by_design=k=='sheep' and a['ready']))  # grown wool is drawn filled on purpose
+                           filled_by_design=k=='sheep' and a['ready']))  # mosaic wool surface, not a hollow body
         if k=='chicken' and a['ready']:
             result.append(dict(id='animal_egg',type='egg_target',skip_grid=True,**EGG,
                                label='Egg',tts='Eggs ready. Select to collect.',action='animal:collect'))
@@ -524,7 +544,7 @@ class Pasture(Feature):
             # 씬 안의 동물은 SCENE_PATTERNS 사용
             if a['owned']:
                 rows=self.scene_rows(k,a)
-                if k=='sheep' and not a['ready']:rows=fur_rows(rows)  # shorn: textured body; woolly stays filled
+                if k=='sheep' and not a['ready']:rows=fur_rows(rows)
                 e.draw_icon_pattern(a['x'],a['y']+self.breathe(),rows)
 
     def draw_detail(self):
@@ -533,8 +553,8 @@ class Pasture(Feature):
         p = e.dotpad
 
         # 디테일 전용 배열(DETAIL_PATTERNS) 사용
-        # A sheep with grown wool stays a filled shape (the wool is what gets sheared); the chicken and the
-        # shorn sheep get solid legs, a hollow body and a texture to feel while stroking (README.md).
+        # Grown wool uses the same mosaic as the shearing screen. The chicken and shorn sheep
+        # keep their existing hollow body and stroking texture.
         woolly = k == 'sheep' and e.pasture_animals[k]['ready']
         rows = DETAIL_PATTERNS['sheep' if woolly else 'shorn' if k == 'sheep' else k]
         if not woolly:
@@ -564,7 +584,8 @@ class Pasture(Feature):
     def draw_wool(self):
         e=self.engine;erased=set(e.pasture_sheared)
         for x,y in self.wool_dots():
-            if y*e.dotpad.width+x not in erased:e.dotpad.set_dot(x,y)
+            # Keep the original logical sweep area and saved progress; only the raised pins change.
+            if wool_texture(x,y) and y*e.dotpad.width+x not in erased:e.dotpad.set_dot(x,y)
     def buy_rows(self):
         return [('animal_feed','animal_feed','Animal feed',self.engine.pasture_goods['animal_feed'],self.cfg()['feed_price'])] + [
             ('animal',k,k.title(),int(self.engine.pasture_animals[k]['owned']),cfg['buy_price']) for k,cfg in self.cfg()['animals'].items()]

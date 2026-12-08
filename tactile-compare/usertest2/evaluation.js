@@ -21,8 +21,14 @@ const VARIANT = Object.fromEntries(D.iconVariants.map((v, i) => [v.key, {...v, l
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { saved = {}; }
 const result = {participant: saved.participant || "", display: saved.display || {}, notes: saved.notes || {},
-                trials: saved.trials || [], attempts: saved.attempts || [], likert: saved.likert || {}};
-function persist() { try { localStorage.setItem(STORE, JSON.stringify(result)); } catch {} }
+                trials: saved.trials || [], attempts: saved.attempts || [], likert: saved.likert || {},
+                surveys: saved.surveys || {}, exportOptions: saved.exportOptions || {}};
+const exports = window.TestExport;
+const included = key => exports.selected(result, key);
+function saveSurvey() {
+    result.surveys[result.participant.trim()] = {display: {...result.display}, notes: {...result.notes}, likert: {...result.likert}};
+}
+function persist() { saveSurvey(); try { localStorage.setItem(STORE, JSON.stringify(result)); } catch { app.speak("브라우저 저장에 실패했습니다. 결과를 CSV로 저장하세요."); } }
 const who = () => $("participant").value.trim();
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 
@@ -35,7 +41,7 @@ function buildDisplay() {
         box.className = "likert-group";
         const show = app.versions.map(v =>
             `<button type="button" data-page="${app.pageIndex(p => p.group === "display" && p.scene === s.key && p.version.key === v.key)}">${v.letter} 띄우기</button>`).join("");
-        box.innerHTML = `<legend>${s.title}</legend><div class="toolbar">${show}</div>` +
+        box.innerHTML = `<legend>${s.title} ${exports.checkbox(result, `display:${s.key}`)}</legend><div class="toolbar">${show}</div>` +
             `<div class="likert-q">가장 마음에 드는 ${s.title} 화면은?</div><div class="choice-grid" role="radiogroup" aria-label="${s.title} 선호">` +
             app.versions.map(v => `<label><input type="radio" name="display_${s.key}" value="${v.key}"${result.display[s.key] === v.key ? " checked" : ""}><span>${v.letter}</span><small>${v.text}</small></label>`).join("") +
             `</div><input class="memo" data-note="${s.key}" placeholder="이유 (선택)" value="${esc(result.notes[s.key] || "")}">`;
@@ -128,6 +134,8 @@ function hook() {
 }
 function startTest() {
     if (run) return;
+    if (!who()) { app.speak("참가자 ID를 먼저 입력하세요."); $("participant").focus(); return; }
+    for (const key of Object.keys(running)) endAttempt(key, "fail");
     const min = Math.max(2, Math.min(12, Number($("test-min").value) || 4));
     const max = Math.max(min, Math.min(12, Number($("test-max").value) || 8));
     $("test-min").value = min; $("test-max").value = max;
@@ -140,7 +148,7 @@ function startTest() {
     const sets = $("test-set").value === "random" ? shuffle(keys) : keys;
     const questions = Array.from({length: n}, () => makeQuestion(min, max, kmin, kmax));
     run = {sets, setIndex: 0, questions, order: shuffle(questions.map((_, i) => i)), trial: 0, answer: null,
-           feedback: $("test-feedback").checked, maxAnswer: max, session: Date.now().toString(36)};
+           feedback: $("test-feedback").checked, maxAnswer: max, session: Date.now().toString(36), participant: who()};
     run.frame = questionFrame(variant(), question());
     app.startTest(hook());
     $("test-start").disabled = true; $("test-stop").disabled = false;
@@ -154,7 +162,7 @@ function submit(value) {
     const q = question(), v = variant();
     const correct = run.answer === q.kinds;
     result.trials.push({
-        participant: who(), session: run.session, variant: v, order: run.setIndex + 1,
+        participant: run.participant, session: run.session, variant: v, order: run.setIndex + 1,
         trial: run.trial + 1, question: run.order[run.trial] + 1, icons: q.count, kinds: q.kinds, answer: run.answer,
         correct, error: run.answer - q.kinds, ms: Math.round(performance.now() - run.started),
         symbols: q.placed.map(p => MEANINGS[p.item].symbol).join(" "), time: new Date().toISOString(),
@@ -226,8 +234,8 @@ function renderResults() {
 const running = {};   // minigame key -> {started, recognized}
 let ticker = null;
 const fmt = ms => (ms / 1000).toFixed(1) + "초";
-function gameStats(key) {
-    const list = result.attempts.filter(a => a.minigame === key && a.participant === who());
+function gameStats(key, participant = who()) {
+    const list = result.attempts.filter(a => a.minigame === key && a.participant === participant);
     const cleared = list.filter(a => a.outcome === "clear");
     return {
         n: list.length, recognized: list.filter(a => a.recognized).length, cleared: cleared.length,
@@ -242,7 +250,7 @@ function buildGames() {
         const card = document.createElement("div");
         card.className = "game"; card.dataset.game = m.key;
         const q = `${m.title} 미니게임은 만족스러웠다.`;
-        card.innerHTML = `<h3>${m.title}</h3>` +
+        card.innerHTML = `<h3>${m.title} ${exports.checkbox(result, `game:${m.key}`)}</h3>` +
             `<div class="toolbar"><button type="button" data-act="show"${page < 0 ? " disabled title=\"패드 화면 없음 (게임의 상점 안에서 진행)\"" : ""}>패드에서 열기</button>` +
             `<button type="button" data-act="start">시작</button><button type="button" data-act="clear" disabled>클리어</button><button type="button" data-act="fail" disabled>실패·포기</button></div>` +
             `<label class="check"><input type="checkbox" data-act="recognized" disabled> 도움 없이 목표를 알아봄 (인식 성공)</label>` +
@@ -252,9 +260,13 @@ function buildGames() {
             `</div>`;
         card.querySelector('[data-act="show"]').addEventListener("click", () => app.showPage(page));
         card.querySelector('[data-act="start"]').addEventListener("click", () => {
+            if (!who()) { app.speak("참가자 ID를 먼저 입력하세요."); $("participant").focus(); return; }
+            if (run) { app.speak("아이콘 테스트를 먼저 종료하세요."); return; }
+            for (const key of Object.keys(running)) endAttempt(key, "fail");
             // Start the minigame from its beginning on the pad, then time it.
-            if (page >= 0) app.playMinigame(m.key);
-            startAttempt(m.key);
+            if (page >= 0 && !app.playMinigame(m.key)) return;
+            if (page < 0) app.stopMinigame();
+            startAttempt(m.key, page >= 0);
         });
         card.querySelector('[data-act="clear"]').addEventListener("click", () => endAttempt(m.key, "clear"));
         card.querySelector('[data-act="fail"]').addEventListener("click", () => endAttempt(m.key, "fail"));
@@ -269,8 +281,8 @@ function buildGames() {
     }
 }
 function card(key) { return document.querySelector(`.game[data-game="${key}"]`); }
-function startAttempt(key) {
-    running[key] = {started: performance.now(), at: new Date().toISOString(), recognized: false};
+function startAttempt(key, pending = false) {
+    running[key] = {started: pending ? null : performance.now(), at: new Date().toISOString(), recognized: false, participant: who()};
     const c = card(key);
     c.querySelector('[data-act="recognized"]').checked = false;
     renderGame(key);
@@ -280,23 +292,33 @@ function endAttempt(key, outcome) {
     const r = running[key];
     if (!r) return;
     delete running[key];
-    result.attempts.push({participant: who(), minigame: key, outcome, recognized: r.recognized,
+    if (r.started !== null) result.attempts.push({participant: r.participant, minigame: key, outcome, recognized: r.recognized,
                           ms: Math.round(performance.now() - r.started), time: r.at});
     persist();
     if (!Object.keys(running).length) { clearInterval(ticker); ticker = null; }
     renderGame(key);
     renderResults();
+    app.finishMinigame(key, outcome);
 }
 // The game finished the minigame on the pad: a running attempt counts as cleared.
-window.addEventListener("minigame-done", e => { if (running[e.detail.key]) endAttempt(e.detail.key, "clear"); });
+window.addEventListener("minigame-ready", e => {
+    const r = running[e.detail.key];
+    if (r) { r.started = performance.now(); r.at = new Date().toISOString(); renderGame(e.detail.key); }
+});
+window.addEventListener("minigame-done", e => endAttempt(e.detail.key, e.detail.outcome));
+window.addEventListener("minigame-interrupted", e => endAttempt(e.detail.key, "fail"));
+window.addEventListener("minigame-error", e => {
+    endAttempt(e.detail.key, "fail");
+    app.speak("미니게임 연결 오류로 중단했습니다. 서버를 확인한 뒤 다시 시작하세요.");
+});
 function renderTimer(key) {
     const r = running[key];
-    card(key).querySelector(".timer").textContent = r ? fmt(performance.now() - r.started) : "—";
+    card(key).querySelector(".timer").textContent = r ? r.started === null ? "불러오는 중…" : fmt(performance.now() - r.started) : "—";
 }
 function renderGame(key) {
     const c = card(key), on = !!running[key];
     c.querySelector('[data-act="start"]').disabled = on;
-    c.querySelector('[data-act="clear"]').disabled = !on;
+    c.querySelector('[data-act="clear"]').disabled = !on || running[key].started === null;
     c.querySelector('[data-act="fail"]').disabled = !on;
     c.querySelector('[data-act="recognized"]').disabled = !on;
     renderTimer(key);
@@ -310,26 +332,35 @@ function renderGame(key) {
 
 /* ---------- CSV export ---------- */
 function csv(rows) {
-    const cell = v => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    return rows.map(r => r.map(cell).join(",")).join("\r\n");
+    return exports.csv(rows);
 }
 function exportCsv() {
-    const rows = [["section", "participant", "session", "item", "choice_or_answer", "detail", "trial", "question", "icons_shown", "kinds_actual", "correct", "error", "ms", "symbols", "time", "engine"]];
-    for (const s of D.scenes) {
-        const v = app.versions.find(x => x.key === result.display[s.key]);
-        rows.push(["display_preference", who(), "", s.title, v ? v.letter : "", v ? v.text : "", "", "", "", "", "", "", "", "", result.notes[s.key] || "", D.commit]);
+    saveSurvey();
+    const rows = [["section", "participant", "session", "item", "choice_or_answer", "detail", "trial", "question", "icons_shown", "kinds_actual", "correct", "error", "ms", "symbols", "time", "engine", "notes", "recognized", "attempts", "cleared"]];
+    const participants = new Set([...Object.keys(result.surveys), ...result.attempts.map(a => a.participant)]);
+    for (const participant of participants) {
+        const survey = result.surveys[participant] || {display: {}, notes: {}, likert: {}};
+        if (included("display")) for (const s of D.scenes) {
+            if (!included(`display:${s.key}`) || (!survey.display[s.key] && !survey.notes[s.key])) continue;
+            const v = app.versions.find(x => x.key === survey.display[s.key]);
+            rows.push(["display_preference", participant, "", s.title, v ? v.letter : "", v ? v.text : "", "", "", "", "", "", "", "", "", "", D.commit, survey.notes[s.key] || ""]);
+        }
+        if (included("games")) for (const m of D.minigames) {
+            if (!included(`game:${m.key}`)) continue;
+            const s = gameStats(m.key, participant);
+            if (s.n) rows.push(["minigame_summary", participant, "", m.title, (s.recognized / s.n).toFixed(3), "recognition rate in choice column", "", "", "", "", "", "", s.meanClear === null ? "" : Math.round(s.meanClear), "", "", D.commit, "", s.recognized, s.n, s.cleared]);
+            if (survey.likert[m.key] != null) rows.push(["minigame_likert", participant, "", `${m.title} 미니게임은 만족스러웠다.`, survey.likert[m.key], "1-5", "", "", "", "", "", "", "", "", "", D.commit]);
+        }
     }
-    for (const t of result.trials)
+    if (included("icons")) for (const t of result.trials)
         rows.push(["icon_kinds", t.participant, t.session, VARIANT[t.variant]?.title || t.variant, t.answer, `frame order ${t.order}`, t.trial, t.question, t.icons, t.kinds, t.correct ? 1 : 0, t.error, t.ms, t.symbols, t.time, D.commit]);
-    for (const m of D.minigames) {
-        const s = gameStats(m.key);
-        rows.push(["minigame_summary", who(), "", m.title, s.n ? (s.recognized / s.n).toFixed(3) : "", `attempts ${s.n}, cleared ${s.cleared}, recognition rate in choice column`, "", "", "", "", "", "", s.meanClear === null ? "" : Math.round(s.meanClear), "", "", D.commit]);
-        rows.push(["minigame_likert", who(), "", `${m.title} 미니게임은 만족스러웠다.`, result.likert[m.key] ?? "", "1-5", "", "", "", "", "", "", "", "", "", D.commit]);
-    }
-    for (const a of result.attempts) {
+    if (included("games")) for (const a of result.attempts) {
+        if (!included(`game:${a.minigame}`)) continue;
         const m = D.minigames.find(x => x.key === a.minigame);
-        rows.push(["minigame_attempt", a.participant, "", m ? m.title : a.minigame, a.outcome, a.recognized ? "recognized" : "not recognized", "", "", "", "", a.outcome === "clear" ? 1 : 0, "", a.ms, "", a.time, D.commit]);
+        rows.push(["minigame_attempt", a.participant, "", m ? m.title : a.minigame, a.outcome, a.recognized ? "recognized" : "not recognized", "", "", "", "", a.outcome === "clear" ? 1 : 0, "", a.ms, "", a.time, D.commit, "", a.recognized ? 1 : 0]);
     }
+    if (rows.length === 1) { app.speak("선택한 항목에 저장된 응답이 없습니다. CSV 포함 체크와 응답을 확인하세요."); return; }
+    rows.forEach(row => { while (row.length < rows[0].length) row.push(""); });
     const blob = new Blob(["﻿" + csv(rows)], {type: "text/csv;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -341,15 +372,24 @@ function resetAll() {
     if (!confirm("이 브라우저에 저장된 유저테스트 2차 응답과 기록을 모두 지웁니다. CSV로 저장했는지 확인하세요.")) return;
     if (run) finish("");
     for (const k of Object.keys(running)) delete running[k];
-    Object.assign(result, {display: {}, notes: {}, trials: [], attempts: [], likert: {}, participant: ""});
+    clearInterval(ticker); ticker = null;
+    app.stopMinigame();
+    Object.assign(result, {display: {}, notes: {}, trials: [], attempts: [], likert: {}, surveys: {}, participant: ""});
     $("participant").value = "";
     persist(); buildDisplay(); buildGames(); renderResults();
 }
 
 $("participant").value = result.participant;
 $("participant").addEventListener("input", e => {
-    result.participant = e.target.value; persist(); renderResults();
-    D.minigames.forEach(m => renderGame(m.key));
+    if (run || Object.keys(running).length) {
+        e.target.value = result.participant;
+        app.speak("진행 중인 테스트를 종료한 뒤 참가자를 변경하세요."); return;
+    }
+    saveSurvey();
+    result.participant = e.target.value;
+    const survey = result.surveys[who()] || {display: {}, notes: {}, likert: {}};
+    result.display = {...survey.display}; result.notes = {...survey.notes}; result.likert = {...survey.likert};
+    persist(); buildDisplay(); buildGames(); renderResults();
 });
 $("test-start").addEventListener("click", startTest);
 $("test-stop").addEventListener("click", () => finish("테스트를 중단했습니다."));
@@ -357,6 +397,7 @@ $("export-csv").addEventListener("click", exportCsv);
 $("reset-results").addEventListener("click", resetAll);
 buildDisplay();
 buildGames();
+exports.bind(result, persist);
 renderResults();
 renderTestStatus();
 })();

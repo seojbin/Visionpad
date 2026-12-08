@@ -5,9 +5,10 @@ as in the game (pins that disappear when swept, fading, target sounds, completio
 fresh engine in a temporary save folder and sets it up the way engine/tools/tactile_audit.py reaches
 that minigame; the participant's own saves are never touched.
 
-A run counts as finished ("done") when the game leaves the minigame's page (watering, fertilizer,
-harvest, cooking, egg collecting, shearing) or a resource goes up (a mineral at the mine, a fish at the
-lake). A missed cast or a broken-off attempt is recorded by the experimenter (실패·포기).
+A run freezes when the game leaves its minigame page or gains a reward/completes crop care.
+Only rewards/care completion count as a clear; leaving through back/cancel counts as failure.
+The terminal reply retains the last minigame frame and ignores further input/ticks, so the main
+game is never returned to the test client. A missed cast can be ended by the experimenter.
 """
 import copy
 import random
@@ -56,6 +57,8 @@ class MinigameSession:
         self.before = {}
         self.tmp = None
         self.done = False
+        self.last_state = None
+        self.terminal = None
 
     def start(self, key):
         from engine.config import load_config
@@ -74,12 +77,15 @@ class MinigameSession:
             dict(tactile_audit.scenarios())[SCENARIOS[key]](e)
             e.render()   # set_page alone leaves the previous picture on pages that are not live (mine, lake)
             self.engine, self.key, self.page, self.done = e, key, e.current_page, False
-            self.before = _counts(copy.deepcopy(e.resources))
+            self.last_state = self.terminal = None
+            self.before = self._progress()
             return self._reply(e.response(tts=e.get_page_name(e.current_page)))
 
     def pointer(self, kind, x, y):
         with self.lock:
             e = self._require()
+            if self.terminal:
+                return copy.deepcopy(self.terminal)
             handler = {"move": e.pointer_move, "down": e.pointer_down, "drag": e.pointer_drag,
                        "up": e.pointer_up}[kind]
             return self._reply(handler(float(x), float(y)))
@@ -87,6 +93,8 @@ class MinigameSession:
     def tick(self):
         """Fading pins and delayed completions advance with time (the game client polls the same way)."""
         with self.lock:
+            if self.terminal:
+                return copy.deepcopy(self.terminal)
             return self._reply(self._require().visual_tick())
 
     def stop(self):
@@ -99,21 +107,36 @@ class MinigameSession:
             raise LookupError("no minigame running")
         return self.engine
 
+    def _progress(self):
+        e = self.engine
+        counts = _counts({'resources': e.resources, 'pasture': e.pasture_goods})
+        for key, plot in e.farm_plots.items():
+            for flag in ('watered', 'fertilized'):
+                counts[f'plot.{key}.{flag}'] = int(bool(plot.get(flag)))
+        return counts
+
     def _reply(self, response):
         e = self.engine
-        if not self.done:
-            after = _counts(e.resources)
-            gained = any(after.get(k, 0) > v for k, v in self.before.items()) or any(k not in self.before and v > 0 for k, v in after.items())
-            self.done = e.current_page != self.page or gained
-        state = response.get("state") or e.get_state()
+        after = self._progress()
+        gained = any(v > self.before.get(k, 0) for k, v in after.items())
+        self.done = e.current_page != self.page or gained
+        # Never expose the main-game page reached by success or a back/cancel action.
+        state = copy.deepcopy(self.last_state if self.done else response.get("state") or e.get_state())
         state.pop("spectator", None)   # the visual companion's data: not used by the test page
-        return {"tts": response.get("tts"), "sfx": response.get("sfx"),
+        self.last_state = state
+        reply = {"tts": response.get("tts"), "sfx": response.get("sfx"),
                 "sound_events": response.get("sound_events", []), "state": state,
                 "tts_after_sound": response.get("tts_after_sound"), "tts_delay_ms": response.get("tts_delay_ms"),
-                "minigame": self.key, "start_page": self.page, "done": self.done}
+                "minigame": self.key, "start_page": self.page, "done": self.done,
+                "outcome": ("clear" if gained else "fail") if self.done else None}
+        if self.done:
+            reply.update(tts=None, sfx=None, sound_events=[], tts_after_sound=None)
+            self.terminal = copy.deepcopy(reply)
+        return reply
 
     def _close(self):
         self.engine = None
+        self.terminal = self.last_state = None
         if self.tmp:
             shutil.rmtree(self.tmp, ignore_errors=True)
             self.tmp = None

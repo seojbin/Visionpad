@@ -57,6 +57,10 @@ The results table shows per version: correct answers (e.g. 7 / 10), rate, mean a
 
 The CSV has one row per Likert question and one row per test question (version, commit, icons shown, actual kinds, answer, correct, error, milliseconds, the symbols shown).
 
+Use **CSV 포함** beside each section and Likert group to choose exported results. Unchecking keeps
+the stored answers. Only answered items are exported, including all saved participants. Likert
+answers are stored separately for each participant ID; finish a running test before changing IDs.
+
 ## Regenerate the frames
 
 `data/frames.js` is generated. Each commit is exported with `git archive` and rendered by its own engine:

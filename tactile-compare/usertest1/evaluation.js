@@ -35,8 +35,12 @@ const GROUPS = [
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { saved = {}; }
-const result = {participant: saved.participant || "", likert: saved.likert || {}, trials: saved.trials || []};
-function persist() { try { localStorage.setItem(STORE, JSON.stringify(result)); } catch {} }
+const result = {participant: saved.participant || "", likert: saved.likert || {}, trials: saved.trials || [],
+                surveys: saved.surveys || {}, exportOptions: saved.exportOptions || {}};
+const exports = window.TestExport;
+const included = key => exports.selected(result, key);
+function saveSurvey() { result.surveys[result.participant.trim()] = {...result.likert}; }
+function persist() { saveSurvey(); try { localStorage.setItem(STORE, JSON.stringify(result)); } catch { app.speak("브라우저 저장에 실패했습니다. 결과를 CSV로 저장하세요."); } }
 
 function buildLikert() {
     const root = $("likert");
@@ -46,7 +50,7 @@ function buildLikert() {
         box.className = "likert-group";
         const show = ["old", "new"].map(side =>
             `<button type="button" data-page="${pageOf(side, g.scene)}">${SIDE[side]} 패드에 띄우기</button>`).join("");
-        box.innerHTML = `<legend>${g.title}</legend><div class="toolbar">${show}</div>`;
+        box.innerHTML = `<legend>${g.title} ${exports.checkbox(result, `likert:${g.key}`)}</legend><div class="toolbar">${show}</div>`;
         for (const q of g.items) {
             const row = document.createElement("div");
             row.className = "likert-row";
@@ -152,6 +156,7 @@ function hook() {
 }
 function startTest() {
     if (run) return;
+    if (!$("participant").value.trim()) { app.speak("참가자 ID를 먼저 입력하세요."); $("participant").focus(); return; }
     const min = Math.max(2, Math.min(12, Number($("test-min").value) || 4));
     const max = Math.max(min, Math.min(12, Number($("test-max").value) || 8));
     $("test-min").value = min; $("test-max").value = max;
@@ -253,16 +258,20 @@ function renderResults() {
 
 /* ---------- CSV export ---------- */
 function csv(rows) {
-    const cell = v => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    return rows.map(r => r.map(cell).join(",")).join("\r\n");
+    return exports.csv(rows);
 }
 function exportCsv() {
     const who = $("participant").value.trim();
     const rows = [["section", "participant", "session", "item_or_version", "commit", "trial", "question", "icons_shown", "kinds_actual", "answer", "correct", "error", "ms", "symbols", "time"]];
-    for (const g of GROUPS) for (const q of g.items)
-        rows.push(["likert", who, "", q.text, "", "", "", "", "", result.likert[q.id] ?? "", "", "", "", "", ""]);
-    for (const t of result.trials)
+    saveSurvey();
+    if (included("likert")) for (const [participant, answers] of Object.entries(result.surveys))
+        for (const g of GROUPS) if (included(`likert:${g.key}`)) for (const q of g.items) {
+            if (answers[q.id] == null) continue;
+            rows.push(["likert", participant, "", q.text, "", "", "", "", "", answers[q.id], "", "", "", "", ""]);
+        }
+    if (included("icons")) for (const t of result.trials)
         rows.push(["icon_kinds", t.participant, t.session, t.version, t.commit, t.trial, t.question, t.icons, t.kinds, t.answer, t.correct ? 1 : 0, t.error, t.ms, t.symbols, t.time]);
+    if (rows.length === 1) { app.speak("선택한 항목에 저장된 응답이 없습니다. CSV 포함 체크와 응답을 확인하세요."); return; }
     const blob = new Blob(["﻿" + csv(rows)], {type: "text/csv;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -273,18 +282,24 @@ function exportCsv() {
 function resetAll() {
     if (!confirm("이 브라우저에 저장된 리커트 응답과 테스트 기록을 모두 지웁니다. CSV로 저장했는지 확인하세요.")) return;
     if (run) finish("");
-    result.likert = {}; result.trials = []; result.participant = "";
+    result.likert = {}; result.trials = []; result.participant = ""; result.surveys = {};
     $("participant").value = "";
     persist(); buildLikert(); renderResults();
 }
 
 $("participant").value = result.participant;
-$("participant").addEventListener("input", e => { result.participant = e.target.value; persist(); renderResults(); });
+$("participant").addEventListener("input", e => {
+    if (run) { e.target.value = result.participant; app.speak("진행 중인 테스트를 종료한 뒤 참가자를 변경하세요."); return; }
+    saveSurvey(); result.participant = e.target.value;
+    result.likert = {...(result.surveys[result.participant.trim()] || {})};
+    persist(); buildLikert(); renderResults();
+});
 $("test-start").addEventListener("click", startTest);
 $("test-stop").addEventListener("click", () => finish("테스트를 중단했습니다."));
 $("export-csv").addEventListener("click", exportCsv);
 $("reset-results").addEventListener("click", resetAll);
 buildLikert();
+exports.bind(result, persist);
 renderResults();
 renderTestStatus();
 })();
