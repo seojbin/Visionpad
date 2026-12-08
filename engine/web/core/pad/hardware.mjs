@@ -186,7 +186,10 @@ if(typeof document!=='undefined'){
         if(!valid){trackingStatus.textContent='Waiting for valid hand coordinates.';return;}
         held=!held;window.DotdewInput[held?'press':'release']();hold.textContent=held?'Release':'Press';hold.setAttribute('aria-pressed',String(held));
     });
+    // Cleared by any click (manual or the automatic one below): connect automatically only once.
+    let autoConnect=true;
     button.addEventListener('click',()=>{
+        autoConnect=false;
         if(socket){socket.close();return;}
         try{
             const address=new URL(document.getElementById('tracking-url').value);
@@ -212,5 +215,21 @@ if(typeof document!=='undefined'){
             socket.onclose=()=>{stopHold();valid=false;hold.disabled=true;socket=null;button.disabled=false;button.textContent='Connect hand tracking';trackingStatus.textContent='Disconnected';};
         }catch(error){socket=null;button.disabled=false;trackingStatus.textContent=error.message;}
     });
+    // Connect once on load, as soon as the server reports a camera delivering frames.
+    function probeTracking(){
+        if(!autoConnect||socket)return;
+        let probe,ready=false;
+        try{probe=new WebSocket(new URL(document.getElementById('tracking-url').value).href);}
+        catch{setTimeout(probeTracking,2000);return;}
+        probe.onmessage=event=>{
+            try{const data=JSON.parse(event.data);ready=data.type==='tracking'&&data.camera==='running'&&data.reason!=='frame_timeout';}catch{}
+            if(ready||!autoConnect)probe.close();
+        };
+        probe.onclose=()=>{
+            if(!autoConnect||socket)return;
+            if(ready)button.click();else setTimeout(probeTracking,2000);
+        };
+    }
+    probeTracking();
     setInterval(()=>{if(valid&&Date.now()-lastFrame>1500){valid=false;hold.disabled=true;stopHold();trackingStatus.textContent='Hand tracking timed out';}},500);
 }
