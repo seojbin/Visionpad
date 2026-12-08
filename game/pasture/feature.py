@@ -128,19 +128,19 @@ def wool_texture(x, y):
     return (x // 2 + y // 2) % 2 == 0
 
 
-def textured_sheep(rows, legs_at):
+def textured_sheep(rows, legs_at, tile_size=2):
     """Keep the silhouette, face and legs; texture the wool inside the body."""
     def raised(x, y):
         return 0 <= y < len(rows) and 0 <= x < len(rows[y]) and rows[y][x] == '1'
     return tuple(''.join(
         '0' if d == '1' and y < legs_at and
         all(raised(x + dx, y + dy) for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)))
-        and not wool_texture(x, y) else d
+        and (x // tile_size + y // tile_size) % 2 != 0 else d
         for x, d in enumerate(row)) for y, row in enumerate(rows))
 
 
-ICON_PATTERNS['sheep'] = textured_sheep(ICON_PATTERNS['sheep'], 4)
-SCENE_PATTERNS['sheep'] = textured_sheep(SCENE_PATTERNS['sheep'], 7)
+ICON_PATTERNS['sheep'] = textured_sheep(ICON_PATTERNS['sheep'], 4, tile_size=1)
+SCENE_PATTERNS['sheep'] = textured_sheep(SCENE_PATTERNS['sheep'], 7, tile_size=1)
 DETAIL_PATTERNS['sheep'] = textured_sheep(DETAIL_PATTERNS['sheep'], 14)
 
 # Pasture scene (rows 0-SCENE_BOTTOM, above the divider and the bottom icon row). Each animal walks

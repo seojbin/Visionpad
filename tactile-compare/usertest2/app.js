@@ -45,16 +45,26 @@ let state = null;
 let testHook = null;
 // The running minigame: {key, state (the engine's), done, error}; null on other pages.
 let play = null;
-let playQueue = Promise.resolve(), playTimer = null, resetTimer = null, playToken = 0, tickBusy = false;
+let playQueue = Promise.resolve(), playTimer = null, playToken = 0, tickBusy = false;
 const gameAudio = window.GameAudio ? new window.GameAudio({onNarration: text => speak(text, text, "en-US"), onStatus: () => {}}) : null;
 
 const $ = id => document.getElementById(id);
 const canvas = $("dotpad"), ctx = canvas.getContext("2d");
 const timeCanvas = $("timepad"), tctx = timeCanvas.getContext("2d");
 
+function texturedWoolDots(dots) {
+    // The generated first frame is also the mask for live frames. This keeps the test textured
+    // even when a server opened before a graphics update still sends the old solid wool.
+    const mask = D.minigames.find(m => m.key === "shearing")?.dots;
+    return dots.map((row, y) => row.map((value, x) =>
+        y >= 1 && y < 36 && x >= 2 && x < 57 && mask?.[y]?.[x] === "0" ? 0 : value));
+}
 function frame() {
     if (testHook) return testHook.frame;
-    if (play?.state) return {dots: play.state.dots.map(r => r.map(v => v ? "1" : "0").join("")), objects: play.state.inspect_objects || []};
+    if (play?.state) {
+        const dots = play.key === "shearing" && !play.done ? texturedWoolDots(play.state.dots) : play.state.dots;
+        return {dots: dots.map(r => r.map(v => v ? "1" : "0").join("")), objects: play.state.inspect_objects || []};
+    }
     return PAGES[page].frame;
 }
 function grid(rows) { return rows.map(r => Array.from(r, c => c === "1" ? 1 : 0)); }
@@ -163,8 +173,7 @@ function renderPanel() {
     $("page-title").textContent = p.title;
     $("page-sub").textContent = p.group === "display" ? p.version.text : p.group === "icons" ? p.desc
         : play?.error ? `게임 엔진에 연결하지 못해 첫 화면만 보입니다 (${play.error}). tactile-compare/server.py 로 열었는지 확인하세요.`
-        : play?.waiting ? "초기화 완료 · 카드의 시작 또는 처음부터를 누르세요."
-        : play?.done ? `${play.outcome === "clear" ? "클리어!" : "종료"} · 잠시 후 초기화합니다.`
+        : play?.done ? `${play.outcome === "clear" ? "클리어!" : "종료"} · 결과 화면 유지 중. 다시 하려면 카드의 시작 또는 처음부터를 누르세요.`
         : "실제 게임 엔진으로 진행 중 · 점을 쓸거나 눌러서 진행";
     const tabs = $("scene-tabs");
     tabs.innerHTML = "";
@@ -266,7 +275,7 @@ async function post(url, body) {
 }
 // Requests run one at a time, in order, like the game client's queue; a newer minigame drops older replies.
 function queue(url, body, token = playToken) {
-    playQueue = playQueue.then(async () => {
+    playQueue = playQueue.catch(() => {}).then(async () => {
         if (!play || play.done || token !== playToken) return;
         try { applyPlay(await post(url, body), token); }
         catch (error) { if (play && token === playToken) {
@@ -284,7 +293,6 @@ function applyPlay(data, token) {
     if (data.done) { finishPlay(data.outcome || "clear"); return; }
     play.state = data.state;
     if (first) {
-        play.initialState = structuredClone(data.state);
         window.dispatchEvent(new CustomEvent("minigame-ready", {detail: {key: play.key}}));
     }
     if (gameAudio) {
@@ -303,7 +311,6 @@ function finishPlay(outcome = "clear") {
     pointerPressed = false;
     clearInterval(playTimer); playTimer = null;
     gameAudio?.stopAll?.();
-    const token = playToken;
     // A small raised check mark accompanies the spoken/visible result, never the main game.
     const dots = Array.from({length: H}, () => Array(W).fill(0));
     if (outcome === "clear") {
@@ -316,11 +323,6 @@ function finishPlay(outcome = "clear") {
     window.dispatchEvent(new CustomEvent("minigame-done", {detail: {key: play.key, outcome}}));
     speak(outcome === "clear" ? "클리어!" : "미니게임을 종료했습니다.");
     rebuild();
-    resetTimer = setTimeout(() => {
-        if (!play || token !== playToken) return;
-        play.state = play.initialState; play.waiting = true;
-        rebuild();
-    }, 1500);
 }
 function startPlay(key) {
     stopPlay(false);
@@ -339,7 +341,6 @@ function stopPlay(tell = true) {
     if (!play) return;
     const previous = play;
     clearInterval(playTimer); playTimer = null;
-    clearTimeout(resetTimer); resetTimer = null;
     play = null; playToken++; tickBusy = false;
     gameAudio?.stopAll?.();
     if (tell) playQueue = playQueue.then(() => post("/api/mg/stop").catch(() => {}));

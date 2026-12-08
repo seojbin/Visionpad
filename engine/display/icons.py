@@ -7,10 +7,11 @@ from engine.items import Category, Frame, ItemDef, style_of
 
 @dataclass(frozen=True)
 class IconGrid:
-    """Twelve 13x11 slots: frames two pins apart across, at least three pins apart down.
+    """Twelve 13x11 slots: frames two pins apart across, three pins apart down.
 
-    The top row starts on the first pin row and the bottom row ends on the last one; the four columns
-    leave one pin at each side. Slot boxes: x 1-13, 16-28, 31-43, 46-58; y 0-10, 14-24, 29-39.
+    The bottom row ends on the last pin row; spare vertical space stays above the first row.
+    The four columns leave one pin at each side.
+    Slot boxes: x 1-13, 16-28, 31-43, 46-58; y 1-11, 15-25, 29-39.
     """
     rows: int = 3
     columns: int = 4
@@ -22,7 +23,8 @@ class IconGrid:
         """Centre (x, y) of one slot."""
         margin = (screen_width - self.columns * self.width - (self.columns - 1) * self.gap_x) // 2
         left = margin + column * (self.width + self.gap_x)
-        top = (row * (screen_height - self.height)) // (self.rows - 1) if self.rows > 1 else 0
+        pitch = (screen_height - self.height) // (self.rows - 1) if self.rows > 1 else 0
+        top = screen_height - self.height - (self.rows - 1 - row) * pitch if self.rows > 1 else 0
         return left + self.width // 2, top + self.height // 2
 
     def place(self, objects, screen_width=60, screen_height=40, used_columns=None, bottom=False):

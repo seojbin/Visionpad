@@ -112,13 +112,14 @@ test('test 1 CSV: group selection and previous participants are preserved', asyn
     assert.equal(ctx.download, null);
 });
 
-test('minigame completion stops input, emits one result, resets to an idle first frame', async () => {
+test('minigame keeps its clear screen and an explicit restart accepts input again', async () => {
     const {ctx, window, timeouts} = environment(2);
     let source = fs.readFileSync(path.join(root, 'usertest2/app.js'), 'utf8');
     source = source.slice(0, source.lastIndexOf('\nbuildPageTabs();'));
     source += `
     rebuild = () => {}; speak = () => {};
-    window.testAPI = {applyPlay, finishPlay, playPointer, stopPlay,
+    window.testAPI = {applyPlay, finishPlay, playPointer, stopPlay, startPlay, texturedWoolDots,
+        settled: () => playQueue,
         setup(value) { play = value; playToken = 7; }, current: () => play};
     })();`;
     vm.runInContext(source, ctx);
@@ -132,10 +133,33 @@ test('minigame completion stops input, emits one result, resets to an idle first
     assert.equal(api.playPointer('down', 30, 20), true);
     api.applyPlay({done: true, outcome: 'clear'}, 7);
     assert.equal(events, 1);
-    [...timeouts.values()].at(-1)();
-    assert.equal(api.current().state.page, 'shearing');
-    assert.equal(api.current().waiting, true);
+    for (const callback of timeouts.values()) callback();
+    assert.equal(api.current().state.page, 'minigame_result');
     assert.equal(api.playPointer('move', 30, 20), true);
+    const requests = [];
+    ctx.fetch = async (url) => {
+        requests.push(url);
+        return {ok: true, json: async () => url.endsWith('/stop') ? {stopped: true} :
+            {done: false, state: structuredClone(initial)}};
+    };
+    // Restart before the old stop request has drained: the stop must precede the new start.
+    api.startPlay('shearing');
+    await api.settled();
+    assert.equal(api.current().done, false);
+    assert.equal(api.current().state.page, 'shearing');
+    assert.deepEqual(requests, ['/api/mg/stop', '/api/mg/start']);
+    api.playPointer('move', 20, 20);
+    await api.settled();
+    assert.equal(requests.at(-1), '/api/mg/pointer');
+
+    // An older still-running server may send solid wool: its raised pins must pass the mask.
+    const solid = Array.from({length: 40}, () => Array(60).fill(1));
+    const textured = api.texturedWoolDots(solid);
+    const expected = window.TEST2_DATA.minigames.find(m => m.key === 'shearing').dots;
+    for (let y = 1; y < 36; y++) for (let x = 2; x < 57; x++)
+        assert.equal(textured[y][x], Number(expected[y][x]));
+    solid[20][20] = 0;
+    assert.equal(api.texturedWoolDots(solid)[20][20], 0, 'erased wool never rises again');
     api.stopPlay(false);
     assert.equal(api.current(), null);
     await new Promise(resolve => setImmediate(resolve));

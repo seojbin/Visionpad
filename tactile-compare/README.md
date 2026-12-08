@@ -25,13 +25,12 @@ deletes answers. Exports include recorded answers for all participants and skip 
 Survey answers are stored per participant, and changing participants during a timed test is blocked.
 CSV files use UTF-8 with a BOM for Excel, quote commas/quotes/newlines, and retain numeric milliseconds.
 
-User test 2 ends at the minigame boundary: a clear is shown and spoken, then after 1.5 seconds the
-same minigame's initial frame is restored with input disabled. Press **시작** or **처음부터** to
+User test 2 ends at the minigame boundary: a clear is shown and spoken, and the result screen stays visible with input disabled. Press **시작** or **처음부터** to
 play again. Back/cancel and interrupted attempts are failures, not clears. Loading time is excluded
 from the timer; a failure to load does not create a timed attempt. The main game remains unchanged.
 
 The shared sheep graphics use a stable 2 × 2 mosaic. The shearing surface raises about half the
-previous pins; woolly sheep use the same interior texture while retaining their outlines and legs.
+previous pins; small woolly sheep icons use single-pin holes; large sheep keep the 2 × 2 texture. Outlines and legs remain intact.
 The logical sweep area, completion threshold and saved shearing progress remain unchanged.
 
 Regression checks (no physical pad required):

@@ -37,7 +37,7 @@ Enter a participant ID first.
 
 The CSV has rows `display_preference`, `icon_kinds` (one per question), `minigame_summary`, `minigame_likert` and `minigame_attempt`, each with the engine commit the frames were built from. Use **CSV 포함** beside each section, scene and minigame to choose what to export; the section checkbox controls all its children. Only recorded answers are exported, for all saved participants. Display reasons are in `notes` (not `time`); `recognized`, `attempts` and `cleared` provide numeric values for analysis. Survey answers are kept separately per participant.
 
-On completion, the test freezes input, shows/speaks **클리어**, then restores the initial minigame frame after 1.5 seconds. It waits for **시작** or **처음부터** before accepting input again. Back/cancel is a failure, and switching away ends an active timed attempt as a failure. The timer starts when the engine's first frame arrives; loading errors do not count as attempts. The server never returns a main-game page after a minigame ends.
+On completion, the test freezes input, shows/speaks **클리어**, and keeps the result screen visible indefinitely. It waits for **시작** or **처음부터** before accepting input again. Back/cancel is a failure, and switching away ends an active timed attempt as a failure. The timer starts when the engine's first frame arrives; loading errors do not count as attempts. The server never returns a main-game page after a minigame ends.
 
 ## Regenerate the frames
 
@@ -48,3 +48,5 @@ After the game's graphics change:
 ```
 
 It prints a warning when a scene has no engraved furniture or has pins between the scene and the menu row. The narrow-frame symbol drawings are in `TALL` and `SMALL` in the builder.
+
+Live shearing frames are masked with the generated wool texture in the test viewer as well, so a server still holding the older solid drawing cannot overwrite the texture. Restart the test server and refresh the page after updating files.
