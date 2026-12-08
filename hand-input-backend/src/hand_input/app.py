@@ -1,0 +1,160 @@
+import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+from . import __version__
+from .protocol import TrackingFrame
+from .settings import Settings
+from .service import TrackingService
+
+
+class RegionRequest(BaseModel):
+    token: str
+    points: list[tuple[float, float]] = Field(min_length=4, max_length=4)
+
+
+class SwipeToggleRequest(BaseModel):
+    enabled: bool
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    service = TrackingService(settings)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        await asyncio.to_thread(service.stop)
+
+    app = FastAPI(title="Hand Input Backend", version=__version__, lifespan=lifespan)
+    app.state.settings = settings
+    app.state.tracker = service
+
+    def status() -> dict:
+        return {
+            **service.snapshot(),
+            "capabilities": {
+                "tracking": True,
+                "gestures": True,
+                "swipe": True,
+                "fist_open": True,
+            },
+        }
+
+    @app.post("/gestures/fist")
+    async def toggle_fist(request: SwipeToggleRequest):
+        service.set_fist_enabled(request.enabled)
+        return service.snapshot()
+
+    @app.post("/gestures/swipe")
+    async def toggle_swipe(request: SwipeToggleRequest):
+        service.set_swipe_enabled(request.enabled)
+        return service.snapshot()
+
+    @app.get("/")
+    async def index():
+        return FileResponse(Path(__file__).parent / "web" / "index.html")
+
+    @app.get("/tracking", response_model=TrackingFrame)
+    async def tracking():
+        return service.snapshot()
+
+    @app.post("/camera/start")
+    async def start():
+        await asyncio.to_thread(service.start)
+        return service.snapshot()
+
+    @app.post("/camera/stop")
+    async def stop():
+        await asyncio.to_thread(service.stop)
+        return service.snapshot()
+
+    @app.post("/calibration/reset")
+    async def reset():
+        service.recalibrate()
+        return service.snapshot()
+
+    @app.get("/preview.jpg")
+    async def preview():
+        frame = service.preview()
+        if frame is None:
+            return Response(status_code=204, headers={"Cache-Control": "no-store"})
+        return Response(
+            frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+        )
+
+    @app.post("/calibration/capture")
+    async def capture():
+        try:
+            return service.capture_calibration()
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @app.post("/calibration/region")
+    async def region(request: RegionRequest):
+        try:
+            return service.save_region(request.token, request.points)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+    @app.get("/health")
+    async def health():
+        return {"ok": True, "version": __version__}
+
+    @app.get("/status")
+    async def get_status():
+        return status()
+
+    @app.get("/protocol/schema")
+    async def protocol_schema():
+        return TrackingFrame.model_json_schema()
+
+    @app.websocket("/ws/input")
+    async def input_socket(socket: WebSocket):
+        await socket.accept()
+        await socket.send_json(status())
+        replies = asyncio.Queue(maxsize=32)
+
+        async def send_frames():
+            previous = None
+            while True:
+                while not replies.empty():
+                    await socket.send_json(replies.get_nowait())
+                data = service.snapshot()
+                if data != previous:
+                    await socket.send_json(data)
+                    previous = data
+                await asyncio.sleep(0.033)
+
+        async def receive_messages():
+            while True:
+                message = await socket.receive_json()
+                if isinstance(message, dict) and message.get("type") == "ping":
+                    await replies.put({"type": "pong", "protocol_version": 1})
+                else:
+                    await replies.put({"type": "error", "code": "unsupported_message"})
+
+        sender = asyncio.create_task(send_frames())
+        receiver = asyncio.create_task(receive_messages())
+        try:
+            done, _ = await asyncio.wait(
+                [sender, receiver], return_when=asyncio.FIRST_COMPLETED
+            )
+            for task in done:
+                task.result()
+        except (WebSocketDisconnect, ValueError, RuntimeError):
+            pass
+        finally:
+            sender.cancel()
+            receiver.cancel()
+            await asyncio.gather(sender, receiver, return_exceptions=True)
+
+    return app
+
+
+app = create_app()
