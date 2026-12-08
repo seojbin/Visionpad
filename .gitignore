@@ -103,3 +103,6 @@ desktop.ini
 
 # Local AI agent working files (never uploaded)
 .agent/
+
+# Launcher downloads (scrcpy); fetched again with a pinned SHA-256 when missing.
+/tools/

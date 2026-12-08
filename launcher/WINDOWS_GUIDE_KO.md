@@ -1,0 +1,21 @@
+# 실행 안내 (Windows / Linux)
+
+실행 파일은 하나입니다. Windows는 `START_WINDOWS.bat`, Linux는 `START_LINUX.sh`. 둘 다 `launcher/start.py`를 실행하며 64비트 Python 3.12 또는 3.11이 필요합니다.
+
+1. 처음 실행이면 손 추적과 게임의 Python 환경을 설치합니다(인터넷 필요).
+2. 연결된 카메라에 따라 준비합니다.
+   - **안드로이드 폰**(USB 디버깅 허용, `adb devices`에 표시): scrcpy를 실행합니다. scrcpy가 없으면 공식 배포본을 `tools/`에 자동으로 내려받습니다(SHA-256 확인). 폰 설정은 `launcher/phone.toml`.
+     - Windows: OBS에서 `HCI-PhoneCam` 창을 캡처하고 **가상 카메라 시작**을 누르세요.
+     - Linux: v4l2loopback `/dev/video10`으로 바로 들어갑니다. 장치가 없으면 sudo 비밀번호를 물어봅니다(`v4l2loopback-dkms` 필요).
+   - **아이폰**: Windows는 iVCam PC 클라이언트를 실행합니다(자세한 내용은 `IPHONE_USB_GUIDE_KO.md`). Linux는 iVCam이 없어 웹캠을 사용합니다.
+   - **둘 다 없음**: 웹캠을 사용합니다.
+3. 손 추적 서버와 게임을 같은 창에서 실행합니다. 로그 앞에 `[tracking]`, `[game]`, `[phone]`이 붙습니다.
+   - 카메라: http://127.0.0.1:8766
+   - 게임: http://127.0.0.1:8003 (손 추적은 카메라가 정상 동작하면 자동으로 한 번 연결)
+   - 게임의 손 추적 주소: ws://127.0.0.1:8765
+
+**끄기**: 이 창에서 Ctrl+C를 누르거나 창을 닫으면 손 추적, 게임, scrcpy가 모두 꺼집니다. 손 추적이나 게임 중 하나가 멈춰도 전부 꺼집니다. OBS와 iVCam은 별도 앱이라 그대로 남습니다.
+
+손 추적은 항상 **0번 카메라**(`hand-input-backend/config.windows.toml`, `config.linux.toml`의 `index = 0`)를 엽니다. 폰 영상이 늦게 나와도 3초마다 다시 시도합니다. 웹캠과 폰을 함께 연결하면 0번이 웹캠일 수 있으니, 폰을 쓸 때는 웹캠을 뽑으세요.
+
+이전 안드로이드 안내는 `WINDOWS_ANDROID_REFERENCE_KO.md`에 보관했습니다. 이 문서와 `IPHONE_USB_GUIDE_KO.md`에 나오는 `0_`~`3_` 번호 bat 파일과 `windows/` 폴더는 `START_WINDOWS.bat`, `START_LINUX.sh`, `launcher/`로 바뀌었습니다.
