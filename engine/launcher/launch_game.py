@@ -29,6 +29,10 @@ def port_is_available(url):
         # Do not allow Windows to share a port with an existing listener.
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        # Linux refuses the bind for about a minute after the last game closed (TIME_WAIT),
+        # although uvicorn could bind; a live listener still makes it fail.
+        if sys.platform.startswith("linux"):
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind((address.hostname, address.port))
     return True
 

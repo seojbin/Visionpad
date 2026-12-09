@@ -4,7 +4,8 @@
     python engine/tests/browser/url_check.py            # start a server, check recorded + currently referenced URLs
 
 URLs come from a static scan of engine/web/ (HTML, JS, JSON, CSS): quoted asset paths, /static/ and /api/
-references, the GameAudio sound list and the texture paths in the companion's asset registry.
+references, the GameAudio sound list and the texture paths in the companion's asset registry; plus
+the feature sounds and client scripts the server puts on the game page (engine/server/features.py).
 The Dot Pad SDK (gitignored, downloaded by hand) is reported but not required.
 """
 import argparse
@@ -23,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 WEB = ROOT / "engine" / "web"
 GAME = ROOT / "game"
 RECORDED = Path(__file__).with_name("recorded-urls.txt")
-OPTIONAL = re.compile(r"/vendor/DotPadSDK-")
+# The SDK loads liblouis.js only for its text-to-braille translation, which the game never calls.
+OPTIONAL = re.compile(r"/vendor/(DotPadSDK-|liblouis)")
 QUOTED = re.compile(r"""['"`]([^'"`\s<>]*?\.(?:json|js|mjs|css|png|mp3|html)(?:\?[^'"`\s<>]*)?)['"`]""")
 API_GET = ("/api/state", "/api/speech/voices", "/openapi.json")
 
@@ -53,8 +55,21 @@ def resolve(base_dir, ref):
     return url + ("?" + query if query else "")
 
 
+def feature_urls():
+    """Feature sounds (reg.sound) and client scripts are listed by the server, not written in a file."""
+    import tempfile
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from engine.config import load_config
+    from engine.core.engine import GameEngine
+    from engine.server.features import client_scripts, sound_urls
+    with tempfile.TemporaryDirectory() as tmp:
+        registry = GameEngine(load_config("game"), save_dir=tmp).registry
+    return set(sound_urls(registry).values()) | set(client_scripts())
+
+
 def scan():
-    urls = {"/"} | set(API_GET)
+    urls = {"/"} | set(API_GET) | feature_urls()
     for path in web_files():
         if path.suffix not in (".html", ".js", ".mjs", ".json", ".css") or not path.is_file():
             continue
@@ -124,7 +139,7 @@ def main():
     urls = sorted(set(recorded) | set(current))
     failures, optional = check(urls)
     for url, status in optional:
-        print(f"optional  {status}  {url}  (Dot Pad SDK not downloaded)")
+        print(f"optional  {status}  {url}  ({'SDK text translation, never loaded by the game' if 'liblouis' in url else 'Dot Pad SDK not downloaded'})")
     for url, status in failures:
         print(f"FAIL      {status}  {url}")
     print(f"{len(urls)} URLs checked ({len(recorded)} recorded, {len(set(current) - set(recorded))} new): "

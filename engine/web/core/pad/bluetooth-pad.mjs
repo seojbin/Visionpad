@@ -14,6 +14,20 @@ export function packCells(dots, y, columns) {
         return bits;
     });
 }
+// The text line (line 0, sent in TextMode) reads each byte in braille dot order instead:
+// dots 1-2-3 / 4-5-6 in bits 0-2 / 3-5, dots 7 / 8 in bits 6 / 7 (Unicode braille, U+2800 + byte).
+// Pin rows 0-3 of the left column are dots 1, 2, 3, 7; of the right column dots 4, 5, 6, 8.
+const TEXT_BITS = [[0, 3], [1, 4], [2, 5], [6, 7]];
+export function packTextCells(dots, y, columns) {
+    return Uint8Array.from({length:columns},(_,cell)=>{
+        let bits=0;
+        for(let row=0;row<4;row++) {
+            if(dots[y+row]?.[cell*2]) bits|=1<<TEXT_BITS[row][0];
+            if(dots[y+row]?.[cell*2+1]) bits|=1<<TEXT_BITS[row][1];
+        }
+        return bits;
+    });
+}
 export function cellsToHex(cells) {
     return Array.from(cells,byte=>byte.toString(16).padStart(2,'0')).join('');
 }
@@ -94,7 +108,7 @@ export class BluetoothPad {
         if(!this.connected||!state)return;
         if(state.width!==60||state.height!==40||state.time_width!==40||state.time_height!==4){this.onStatus('Only 60×40 / 40×4 pads are supported.');return;}
         if(this.linkLost){this.pending=state;return;}
-        const text=cellsToHex(packCells(state.time_dots,0,20));
+        const text=cellsToHex(packTextCells(state.time_dots,0,20));
         const graphic=Array.from({length:10},(_,i)=>cellsToHex(packCells(state.dots,i*4,30))).join('');
         // Skip identical frames; the SDK sends only the changed cell range of each line.
         if(text!==this.shown.text){this.shown.text=text;this.sdk.displayTextData(text,this.device,DisplayMode.TextMode);}

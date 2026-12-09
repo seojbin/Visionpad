@@ -13,6 +13,23 @@ from engine.core.registry import Feature
 from engine.items import Action, Category, ItemDef, Store
 
 
+# Tactile exit to the village in the bottom-left corner (user test 2): the same small solid doorway
+# triangle as the home and farm exits (columns 0-2, rows 33-37), with a hitbox around it.
+EXIT_ARROW = ('001', '011', '111', '011', '001')
+EXIT_ARROW_X, EXIT_ARROW_Y = 1, 35
+EXIT_HITBOX = dict(id="mine_exit", type="mine_hitbox", skip_grid=True, x=2, y=35, width=5, height=7,
+                   hit_width=7, hit_height=9, label="Village", tts="Village. Leave the mine.",
+                   hover_sfx="hover_navigation", action="travel:town")
+# Pins kept free of rocks (left, top, right, bottom, inclusive): the hitbox (columns 0-5, rows 31-39)
+# plus two lowered pins above it and to its right.
+EXIT_ZONE = (0, 29, 7, 39)
+
+
+def overlaps_exit_zone(left, top, width, height):
+    zl, zt, zr, zb = EXIT_ZONE
+    return left <= zr and left + width - 1 >= zl and top <= zb and top + height - 1 >= zt
+
+
 class Mining(Feature):
     name = "mining"
 
@@ -25,8 +42,10 @@ class Mining(Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound("pickaxe", "audio/pickaxe.mp3")
+        reg.sound("break", "audio/break.mp3")
         reg.owns("mine_rocks", "_pickaxe_hits")
-        reg.page("mine", objects=self.page_objects, single_press=True, guidance=self.guidance,
+        reg.page("mine", objects=self.page_objects, scene=self.draw_exit, single_press=True, guidance=self.guidance,
                  arrival=self.arrival, detail=self.detail)
         reg.action("mine_hit:", lambda arg, obj: self.hit_rock(arg))
         reg.renderer("mine_rock", self.draw_rock)
@@ -41,6 +60,7 @@ class Mining(Feature):
         reg.contribute("shop.sell_items", self.shop_sell_rows, order=order.ShopSellItems.MINING)
         reg.on("reset", self.reset, order=order.Reset.MINING)
         reg.on("start_of_day", self.regenerate, order=order.StartOfDay.MINING)
+        reg.save_fields(migrate=self.migrate)
         reg.expose("get_mineral_price", self.mineral_price)
         reg.expose("hit_mine_rock", self.hit_rock)
 
@@ -48,12 +68,21 @@ class Mining(Feature):
         self.engine._pickaxe_hits = 0
         self.regenerate()
 
+    @staticmethod
+    def migrate(state, fresh):
+        # A save from before the exit arrow may hold a rock in the exit corner; it is left out for
+        # the rest of that day (the next morning places rocks clear of the corner).
+        rocks = state.get("mine_rocks")
+        if isinstance(rocks, list):
+            state["mine_rocks"] = [r for r in rocks if not (isinstance(r, dict) and overlaps_exit_zone(
+                r.get("left", 0), r.get("top", 0), r.get("width", 0), r.get("height", 0)))]
+
     def arrival(self):
         return "Mine." if self.engine.resources["pickaxe"] else "Mine. Buy a pickaxe"
 
     def detail(self):
-        e = self.engine
-        return "Mine. Tap rocks to break them." if e.resources.get("pickaxe") else "Mine. Buy a pickaxe to break rocks."
+        """Location description: the place only (instructions are in the arrival text and the guide)."""
+        return "Mine."
 
     def guidance(self):
         targets = [{"id": obj["id"], "x": obj["x"], "y": obj["y"]}
@@ -106,8 +135,11 @@ class Mining(Feature):
         exit_left.update(x=3, y=e.dotpad.height-5, direction="left", size=3, hit_width=7, hit_height=9)
         exit_right = e.back_arrow("mine_exit_right", "Village", "travel:town")
         exit_right.update(x=e.dotpad.width-4, y=5, direction="right", size=3, hit_width=7, hit_height=9)
-        objects.extend([exit_left, exit_right])
+        objects.extend([exit_left, exit_right, dict(EXIT_HITBOX)])
         return objects
+
+    def draw_exit(self):
+        self.engine.draw_icon_pattern(EXIT_ARROW_X, EXIT_ARROW_Y, EXIT_ARROW)
 
     def mineral_price(self, mineral, buying=False):
         e = self.engine
@@ -139,6 +171,8 @@ class Mining(Feature):
                 left = origin_x + col * (rw + gap)
                 candidates.append((left, top))
         random.shuffle(candidates)
+        # The exit corner stays free; filtered after the shuffle so the random draws are unchanged.
+        candidates = [(x, y) for x, y in candidates if not overlaps_exit_zone(x, y, rw, rh)]
         limit = max(0, min(7, int(cfg.get("daily_rock_limit", 7))))
         e.mine_rocks = [
             {"id": f"mine_rock_{e.day}_{i}", "left": x, "top": y,

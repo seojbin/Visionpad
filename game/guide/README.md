@@ -16,5 +16,5 @@ A replayable tutorial opened from the F1 map. Topic buttons explain touch, selec
 | Saves | nothing added; a save made on a guide page reopens that page (`current_page`) |
 | Engine API provided/used | provides none; reads `game.pets.patterns` and `game.pasture.feature` drawing tables for the gallery; uses core `back_arrow`, `return_to_scene`, `release_pointer`, `leave_activities`, `clear_hover`, `render`, `response` |
 | Config | none |
-| Client (web) | `client.js`: task texts for `guide` and the four `guide_symbols_N` pages (script tag in `engine/web/game.html`) |
+| Client (web) | `client.js`: task texts for `guide` and the four `guide_symbols_N` pages. `client.js` is added to the game page automatically, load position `order.ClientScripts.GUIDE`. |
 | Tests | `game/guide/tests/test_guide.py`; the pages are also audited by `engine/tests/python/display/test_tactile_rules.py` |

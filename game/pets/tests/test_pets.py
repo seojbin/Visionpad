@@ -75,20 +75,32 @@ class PetTests(unittest.TestCase):
         with patch('game.pets.feature.time.monotonic') as clock:
             for t in range(0,100,6):
                 clock.return_value=t+10000
-                x,y=self.p.position(a);self.assertTrue(41<=x<=43 and 33<=y<=34)
-                dx,dy=self.p.position(a,True);self.assertTrue(27<=dx<=31 and 25<=dy<=26)
+                x,y=self.p.position(a);self.assertTrue(41<=x<=43 and 19<=y<=20)
+                dx,dy=self.p.position(a,True);self.assertTrue(22<=dx<=26 and 13<=dy<=14)
                 self.assertNotEqual(self.p.pose(a),'petting')
         from game.pets.patterns import DETAIL_PATTERNS
         for species,poses in DETAIL_PATTERNS.items():
             for pose,rows in poses.items():self.assertTrue(len(rows)==24 and all(len(r)==36 for r in rows))
         self.assertEqual(DETAIL_PATTERNS['dog']['sitting'][7][-3:],'000')
+    def test_pet_keeps_still_under_the_hand(self):
+        """Owner feedback (user test 2): a pet moves less while the player's hand rests on it."""
+        self.use('cat_voucher');a=self.p.selected()
+        for page,detail in (('pet_detail',True),('home',False)):
+            with self.subTest(page=page),patch('game.pets.feature.random.randint',return_value=1),patch('game.pets.feature.time.monotonic') as clock:
+                clock.return_value=100;self.e.set_page(page);m=self.p.motion(a);m.update(dx=0,dy=0,next=0)
+                still=self.p.box(a,m,detail)[:2];self.e.last_pointer=still
+                for t in range(100,200,5):
+                    clock.return_value=t;self.assertEqual(self.p.position(a,detail),still)
+                self.e.last_pointer=(0,0) if detail else (20,5)   # hand elsewhere: it walks again
+                clock.return_value=300;self.assertNotEqual(self.p.position(a,detail),still)
     def test_pointer_selects_gift_and_shop_shortcut(self):
         self.use('cat_voucher');a=self.p.selected();a['gift']=dict(resource='seeds',item='tomato',count=1,label='Tomato seeds')
         before=self.e.resources['seeds']['tomato']
-        self.e.pointer_down(54,32);self.e.pointer_up(54,32)
+        self.e.pointer_down(52,5);self.e.pointer_up(52,5)
         self.assertEqual(self.e.resources['seeds']['tomato'],before+1)
         self.e.open_shop();gold=self.e.resource('coin')
-        self.e.pointer_down(44,19);self.e.pointer_up(44,19)
+        draw=next(o for o in self.e.get_objects() if o.get('action')=='buy:roulette:draw')   # the shop scene's prize draw
+        self.e.pointer_down(draw['x'],draw['y']);self.e.pointer_up(draw['x'],draw['y'])
         self.assertEqual(self.e.resource('coin'),gold-200)
 
     def test_duplicate_name_rejected_without_spending_voucher(self):

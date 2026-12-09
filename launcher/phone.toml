@@ -1,0 +1,11 @@
+# Android 12+; USB debugging must be enabled and this PC authorized.
+# Empty = find tools/scrcpy/scrcpy.exe, then PATH.
+# Use a literal TOML string for Windows paths: 'C:\Tools\scrcpy\scrcpy.exe'
+scrcpy_path = ''
+# Empty = the one connected USB phone. Set adb serial if multiple devices exist.
+serial = ''
+# Empty = first back camera. The original Linux script used camera_id = '2'.
+# IDs are phone-specific: use LIST_PHONE_CAMERAS.bat before changing this.
+camera_id = ''
+size = '1280x720'
+fps = 30

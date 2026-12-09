@@ -20,7 +20,7 @@ class PastureTests(unittest.TestCase):
         with patch('game.pasture.feature.time.monotonic') as clock:
             for i in range(33):
                 clock.return_value=100+i*.1
-                self.e.pointer_move(28+i%2,22)
+                self.e.pointer_move(28+i%2,12)
             clock.return_value=104
             self.e.pointer_move(0,0)
     def day(self):
@@ -56,9 +56,9 @@ class PastureTests(unittest.TestCase):
         self.day();self.assertEqual(a['friendship'],150)
     def test_egg_pointer_collection_once(self):
         self.day();self.day();self.act('open:chicken');self.act('gather');e=self.e
-        e.pointer_down(30,35);e.pointer_up(30,35)
+        e.pointer_down(30,24);e.pointer_up(30,24)
         self.assertEqual(e.pasture_goods['egg'],1)
-        e.pointer_down(30,35);e.pointer_up(30,35);self.assertEqual(e.pasture_goods['egg'],1)
+        e.pointer_down(30,24);e.pointer_up(30,24);self.assertEqual(e.pasture_goods['egg'],1)
     def test_shear_hover_complete_once(self):
         for _ in range(3):self.day()
         self.act('open:sheep');self.act('shear');e=self.e
@@ -86,7 +86,7 @@ class PastureTests(unittest.TestCase):
         self.assertEqual([o['action'] for o in e.get_objects() if o['type']=='animal_care'],['animal:feed','animal:gather'])
         with patch('game.pasture.feature.time.monotonic') as clock:
             for i in range(40):
-                clock.return_value=i*.1;e.pointer_move(28,22)
+                clock.return_value=i*.1;e.pointer_move(28,12)
         self.assertEqual(a['friendship'],0)
         with patch('game.pasture.feature.time.monotonic') as clock:
             for i in range(40):
@@ -103,7 +103,7 @@ class PastureTests(unittest.TestCase):
         e.paused=False
         with patch('game.pasture.feature.time.monotonic') as clock:
             for i in range(10):
-                clock.return_value=200+i*2;e.pointer_move(28+i%2,22)
+                clock.return_value=200+i*2;e.pointer_move(28+i%2,12)
         self.assertEqual(a['friendship'],0)
         self.pet();self.assertEqual(a['friendship'],10)
 

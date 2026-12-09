@@ -2,3 +2,5 @@
 *.json text eol=lf
 *.command text eol=lf
 *.bat text eol=crlf
+# Dot Inc. DotPadSDK: keep the exact bytes, so its pinned size and SHA-256 match on every checkout.
+engine/web/core/pad/vendor/DotPadSDK-* -text

@@ -45,66 +45,82 @@ class Home(Feature):
             objects.extend(e.registry.collect("home.objects"))
         return objects + self.scene_objects()
 
+    # Scene layout: the arrangement from before user test 2 (furniture along the top, doorway arrows in
+    # the middle, the flower pot and the pet below), moved up 14 rows so it sits above the divider
+    # (rows 0-SCENE_BOTTOM) with the menu icons in the bottom row. Furniture centres (x, y): bed (13, 5),
+    # research chest (30, 5), kitchen stove (46, 5), rows 1-9. Doorway arrows x 0-2 / 57-59, rows 10-14
+    # (Rendering.DOOR_ARROW_Y). Flower pot at x 9-15 on rows up to 23 (game/flowers); pet around
+    # (42, 19) (game/pets).
+    BED_POS, CHEST_POS, STOVE_POS = (13, 5), (30, 5), (46, 5)
+
+    @staticmethod
+    def furniture_box(pos, rows, item_id, label, tts, action, hit):
+        """Hitbox covering an engraved drawing. filled_by_design: the engraved furniture is a raised
+        block with lowered detail lines (owner decision after user test 1)."""
+        (cx, cy), width, height = pos, len(rows[0]), len(rows)
+        return dict(id=item_id, type='home_hitbox', skip_grid=True, filled_by_design=True,
+                    x=cx, y=cy, width=width, height=height, hit_width=hit[0], hit_height=hit[1],
+                    label=label, tts=tts, action=action)
+
     def scene_objects(self):
         e = self.engine
-        bed_item = dict(id='home_scene_bed', type='home_hitbox', skip_grid=True,
-                        x=13, y=19, width=9, height=9, hit_width=11, hit_height=10,
-                        label='Bed', tts='Bed. Sleep until morning.', action='rest')
+        bed_item = self.furniture_box(self.BED_POS, self.BED, 'home_scene_bed', 'Bed', 'Bed. Sleep until morning.', 'rest', (11, 10))
         if e.day_ended:
             return [bed_item]
         craftable = sum(1 for rid in e.config.get("recipes", {}) if e.can_craft_recipe(rid))
+        arrow_y = e.DOOR_ARROW_Y
         return [
             bed_item,
-            dict(id='home_scene_chest', type='home_hitbox', skip_grid=True,
-                 x=30, y=19, width=11, height=8, hit_width=12, hit_height=9,
-                 label='Research', tts='Research. Choose an upgrade.', action='open_research'),
-            dict(id='home_scene_stove', type='home_hitbox', skip_grid=True,
-                 x=46, y=19, width=11, height=8, hit_width=12, hit_height=9,
-                 label='Kitchen', tts=f'Kitchen. Available recipes: {craftable}.', action='open_recipes'),
+            self.furniture_box(self.CHEST_POS, self.CHEST, 'home_scene_chest', 'Research',
+                               'Research. Choose an upgrade.', 'open_research', (12, 9)),
+            self.furniture_box(self.STOVE_POS, self.STOVE, 'home_scene_stove', 'Kitchen',
+                               f'Kitchen. Available recipes: {craftable}.', 'open_recipes', (12, 9)),
             *e.registry.collect("home.scene_objects"),
+            # The doorway arrows (Rendering.draw_room): 3x5 triangles at the side edges.
             dict(id='home_road_farm', type='home_hitbox', skip_grid=True,
-                 x=2, y=26, width=5, height=7, hit_width=7, hit_height=9,
+                 x=1, y=arrow_y, width=3, height=5, hit_width=7, hit_height=9,
                  label='Farm', tts='Farm. Go west.', action='travel:farm'),
             dict(id='home_road_town', type='home_hitbox', skip_grid=True,
-                 x=57, y=26, width=5, height=7, hit_width=7, hit_height=9,
+                 x=58, y=arrow_y, width=3, height=5, hit_width=7, hit_height=9,
                  label='Village', tts='Village. Go east.', action='travel:town'),
         ]
 
-    # Map scene drawn to the tactile design rules (README.md, "Tactile design rules"): furniture is a
-    # raised outline with a lowered interior, and the doorway arrows keep a lowered pin of clearance
-    # from the walls so their outline can be felt whole.
+    # Engraved furniture (음각, owner decision after user test 1, the patterns of commit 92e0519): a
+    # raised block with lowered lines cut into it, so the piece is easy to find and select by touch.
+    # Each piece keeps its own outline and cuts: the bed is narrower with a pillow notch, the chest has
+    # a rounded lid and a keyhole, the stove a chimney and burners.
     BED = ('111111111',
-           '100000001',
-           '101111101',
-           '100000001',
+           '110000011',
+           '110111011',
            '111111111',
            '100000001',
-           '100000001',
-           '100000001',
+           '111111111',
+           '110111011',
+           '111111111',
            '111111111')
-    CHEST = ('01111111110',
-             '10000000001',
-             '11111111111',
-             '10000100001',
-             '10001110001',
-             '10000000001',
-             '10000000001',
-             '11111111111')
-    STOVE = ('11111111111',
-             '10000000001',
-             '10110001101',
-             '10110001101',
-             '10000000001',
+    CHEST = ('..1111111..',
+             '11111011111',
+             '11001010011',
              '11111111111',
              '10000000001',
+             '11111111111',
+             '11001110011',
              '11111111111')
+    STOVE = ('....11111..',
+             '...1110111.',
+             '11111111111',
+             '10001101011',
+             '11111111111',
+             '11011100011',
+             '11011100011',
+             '11111111111')
+
     def draw_scene(self):
         e = self.engine
         e.draw_room(doors=('left', 'right'))
-        e.draw_solid_pattern(13, 19, self.BED)
+        e.draw_solid_pattern(*self.BED_POS, self.BED)
         if e.day_ended:
             return
-        e.draw_solid_pattern(30, 19, self.CHEST)
-        e.draw_solid_pattern(46, 19, self.STOVE)
+        e.draw_solid_pattern(*self.CHEST_POS, self.CHEST)
+        e.draw_solid_pattern(*self.STOVE_POS, self.STOVE)
         e.registry.draw_slot("home.scene")
-

@@ -35,7 +35,7 @@ Farming, cooking, mining, fishing, trading, research, Rowan's tutorial quests an
 
 ## Install
 
-Install Python 3.11 or newer (3.12 64-bit recommended; the Windows installer uses 3.12 when it is present), then open **install-windows.bat** (Windows) or **install-mac.command** (macOS) once. It creates `.venv/` in the project, installs `engine/requirements.txt` and downloads the two English voices into `.audio/voices/`, checking each file's size and SHA-256 (an interrupted or damaged download is fetched again; run the installer again after an error). Nothing is installed globally. Internet is needed for this step; no account or API key is used. For the Bluetooth Dot Pad, run the installer with `--with-pad` (for example `install-windows.bat --with-pad`) to also download Dot Inc.'s SDK; the game, the USB pad and hand tracking work without it.
+Install Python 3.11 or newer (3.12 64-bit recommended; the Windows installer uses 3.12 when it is present), then open **START_WINDOWS.bat** (Windows) or **START_LINUX.sh** (Linux). The first run installs everything; later runs check the install and repair it if needed. It creates `.venv/` in the project, installs `engine/requirements.txt` and downloads the two English voices into `.audio/voices/`, checking each file's size and SHA-256 (an interrupted or damaged download is fetched again; open the launcher again after an error). Nothing is installed globally. Internet is needed for this step; no account or API key is used. The Bluetooth Dot Pad needs no extra step: Dot Inc.'s SDK is included in the repository (see "License note").
 
 ```
 python -m venv .venv
@@ -48,7 +48,7 @@ python engine/tools/prepare_speech.py --download
 
 ## Start
 
-Open **start-windows.bat** (http://127.0.0.1:8003) or **start-mac.command** (http://127.0.0.1:8000), or run `python engine/launcher/launch_game.py --prepare-demo` (port 8000). The launcher checks the setup, starts or reuses the game server, prepares the demo voices and opens the browser. Keep its window open while playing.
+Open **START_WINDOWS.bat** or **START_LINUX.sh** (http://127.0.0.1:8003), or run `python engine/launcher/launch_game.py --prepare-demo` (port 8000). The launcher checks the setup, starts or reuses the game server, prepares the demo voices and opens the browser. Keep its window open while playing.
 
 1. Click or press a key on the game page to enable audio.
 2. Select **Open visual display** for the companion window (allow pop-ups).
@@ -74,7 +74,7 @@ Travel runs Farm ↔ Home ↔ Village, with separate up/down controls in the vil
 
 ### Navigation and the lower panel
 
-Use Left and Right to travel along **Farm ↔ Home ↔ Village**. Arrival speech names the destination; an unavailable direction gives a short message. F1 opens the minimap: explore its nodes and select a destination. The node with a small solid square in its centre marks the current location; paths stop one pin short of every node. The **Guide** button in the map's top-left corner opens the tutorial and symbol key (see [Learning support](#learning-support-the-guide)). In the village, use the separate on-screen up/down controls to reach the **mine** and **lake**. The farm has tactile exit arrows in both bottom corners (pasture on the left, home on the right) and the pasture one on its east fence, so travel works from the graphic as well as from the keys; on the home Care page Left and Right travel as on the home page.
+Use Left and Right to travel along **Farm ↔ Home ↔ Village**. Arrival speech names the destination; an unavailable direction gives a short message. F1 opens the minimap: explore its nodes and select a destination. The node with a small solid square in its centre marks the current location; paths stop one pin short of every node. The **Guide** button in the map's top-left corner opens the tutorial and symbol key (see [Learning support](#learning-support-the-guide)). In the village, use the separate on-screen up/down controls to reach the **mine** and **lake**; both have an exit arrow in their bottom-left corner back to the village. The farm has tactile exit arrows on both sides, at the same place as the home page's doorway arrows (pasture on the left, home on the right) and the pasture one at its east edge, so travel works from the graphic as well as from the keys; on the home Care page Left and Right travel as on the home page.
 
 The menu window that turns on the device is displayed above the current region; pressing the same key again in the F1 or F2 menu returns you to the current region. The menu does not overlap even when navigating through other menus. In menus without multiple pages, the right arrow key can also be used to go back. The minimap that appears when you press F1 and the save file list that appears when you press F3 can also be navigated back to the previous screen using the arrow keys. 
 
@@ -82,15 +82,17 @@ If there are multiple pages, the arrow keys in the inventory that appear when pr
 
 Each shop consists of three levels (Town - Shop Selection Page - Buy/Sell Page). In Buy/Sell, if a page allows navigation beyond two pages, page switching takes priority; on the Buy/Sell page, the arrow key that leaves the page scroll activates the back button, leading to the shop selection screen, while the arrow key on the shop selection screen takes you to the town.
 
-For screens with few icons, such as villages and houses, create a detailed display at the bottom. On the display, you can select objects just like with the buttons, and move them using arrow indicators. Selectable objects on the display are raised outlines with a lowered interior, separated from roads, walls and each other by at least one lowered pin; small solid triangles at the edges are exits. See [Tactile design rules](#tactile-design-rules).
+On screens with few icons, such as the village and the house, a detailed display fills the top (rows 0–23) and the menu icons sit in the bottom row (rows 29–39), separated by a double line at rows 26 and 27 (two touching lines). On the display, you can select objects just like with the buttons, and move them using arrow indicators. Selectable objects are separated from roads and each other by at least one lowered pin; furniture is engraved (a solid block with lowered detail lines), other large objects are outlines; small solid triangles at the edges are exits. See [Tactile design rules](#tactile-design-rules).
 
 The lower 20-cell panel normally shows activity time. On a multi-page list it becomes a page-position strip: the width is divided by the page count and the current segment is raised. On a single-page shop screen it displays Braille **shop**, **buy** or **sell** to indicate the current menu depth. Pagination takes priority over that label; sleep blanks the panel.
 
 Hold Shift in the demo, or use the pointing gesture with hand tracking, to hear detailed speech about the current location and the object under the pointer.
 
+Moving to another map stops the previous place's speech. The location description (detailed speech over empty space) holds only basic location information: the place name, and for Home and Village what is there (for example **Farm.**, **Mine.**, **Fishing lake.**, **Pasture.**). Instructions are in the arrival speech (for example **Mine. Buy a pickaxe**) and the guide.
+
 ### Inventory and item recognition
 
-Press F2 to check belongings. Pages come in a fixed order: gold, usable items (vouchers, gold tool kits) and supplies (fertilizer, feed, plant nutrient, pet medicine); then food; then seeds and crops; then fish; then minerals, tools and products (wood, egg, wool). Each group starts a new page and continues on the next page when it holds more than 12 entries. Empty items are hidden and each page holds up to 12 entries in three rows of four. Select food to eat it. Adoption vouchers, care supplies and gold tool kits can also be used from inventory; other entries are for inspection.
+Press F2 to check belongings. The top row of the display holds four tabs: food (gold always first), seeds and crops, fish and minerals, and tools (usable items such as vouchers and gold tool kits, special supplies such as fertilizer, feed, plant nutrient and pet medicine, tools, and products: wood, egg, wool). The selected tab is open at the bottom; selecting another tab opens its first page. Below the tabs each page holds up to 8 entries in two rows of four, and a tab with more continues on its next page. Left and Right (and the page buttons under the pad) run through every page of every tab in order. Empty items are hidden; a tab with nothing in it says so. Select food to eat it. Adoption vouchers, care supplies and gold tool kits can also be used from inventory; other entries are for inspection.
 
 Every entry has a single-line rectangular frame. Usable items, including food, vouchers, care supplies and gold tool kits, have two nested rectangular outlines with no central symbol. Other entries carry one symbol from the shared 14-symbol vocabulary (seed, crop, fish, mineral, tool, gold and so on; see [Symbol vocabulary](#symbol-vocabulary)), always with a lowered pin between the symbol and its frame; an item without a category shows the frame alone. The shared grid keeps objects in predictable slots. The companion uses image cards and quantities, rather than reproducing every tactile frame. Frames and symbols are set per item category in one table, `CATEGORY_STYLE` in `engine/items/__init__.py` (single frame with the category symbol; food and usable items use the double frame with no symbol); an item can override it, as pet medicine, special feed and plant nutrient do to keep the double frame.
 
@@ -265,38 +267,40 @@ Hold F3 for 0.8 seconds to save into a new file. **Game saved.** plays while the
 
 The latest 12 JSON saves are kept in `saves/`; older slots are removed. Gold, items, day, plots, research, food effects, quests, mine/fishing state, the houseplant, individual pets, the active pet, gold tool upgrades and the next five prize-draw rewards are restored. Older formats receive defaults and feature migrations. Connections, camera calibration and browser audio preferences are separate. Save before shutting down: the server's in-memory game is not an automatic persistent save.
 
+A shared save for demos and tests is in `demo/cheat_save.json` (2000 gold, three plots, research materials, every animal, pet and flower seed, eggs and wool ready, Rowan one step before the daily requests). Run `demo/use-demo-save-windows.bat` (macOS: `demo/use-demo-save-mac.command`) or `python engine/tools/demo_save.py` to overwrite **Save 1**; the old file is copied to `saves/backup/`. See [demo/README.md](demo/README.md).
+
 ## Tactile design rules
 
 The tactile layer follows published guidance for tactile graphics, adapted to the Dot Pad (60 × 40 single-height pins, about 2.5 mm apart). The rules live in `engine/display/tactile.py`. `python engine/tools/tactile_audit.py [--show] [--png DIR]` renders every page (see [Dot review](#dot-review)) and reports violations, and `engine/tests/python/display/test_tactile_rules.py` fails when a page breaks them. Numbers in brackets refer to [References](#references-for-the-tactile-design).
 
 | Rule in this game | Why (source) | Where it is enforced |
 |---|---|---|
-| **Separation.** Every symbol, framed icon, map object and doorway arrow has at least one lowered pin around it. Lines (roads, walls, map paths) stop short of a symbol instead of running into it. | A point symbol needs at least 1/8 inch (3 mm) of space from any other component, and symbols placed closer are felt as one [1 §3.4.3.11, §8.5.3, §8.6.5]. Lines are broken where they meet other elements [1 §2.11]. One pin pitch (about 2.5 mm) is the closest the Dot Pad gets to 3 mm, so one lowered pin is the minimum. | `tactile.isolation_problems()`; `tactile.SymbolTrace` (records which drawing raised each pin, so a symbol touching a wall or its own frame fails); map paths shortened in `game/minimap`; road edges stop before the arrows and the shop in `game/village`; room walls open two pins around the doorway arrows (`Rendering.draw_room`) |
-| **Outlines for large shapes; solid only for small signs.** Large objects (furniture, the shop, counters, the current map node) are a raised outline with a lowered interior. Solid shapes are small signs of at most 4 × 4 solid pins (arrows, the person's head, the "you are here" mark). Progress is a line texture, not a solid bar. **Exceptions by owner decision:** mine rocks keep their filled shape with damage patterns, and a sheep with grown wool (and the shearing field) stays filled, because the wool is what gets sheared. | Project decision from the professor's review: blind readers found filled (engraved) icons hard to read. On pin displays, plain outlines with empty insides were recognised most easily, and filled circles were hard to recognise [14, citing Bellik & Clavel and Velázquez]. Important features should be raised edges, not indents [3]. Outlines were easier than solids in older studies, but that advantage "does not hold when the size is reduced" [15]; BANA likewise finds solid shapes easier for young readers on paper [1 §11.2.1, §6.11.1.2]. That is why small signs stay solid. | `tactile.solid_blocks()`: no solid block larger than 4 × 4 outside the mine and the sweep minigames. `tactile.fill_ratio()`: objects of 8 × 8 pins or more raise at most half of their interior, unless marked `filled_by_design` (the woolly sheep) |
+| **Separation.** Every symbol, framed icon, map object and doorway arrow has at least one lowered pin around it. Lines (roads, walls, map paths) stop short of a symbol instead of running into it. | A point symbol needs at least 1/8 inch (3 mm) of space from any other component, and symbols placed closer are felt as one [1 §3.4.3.11, §8.5.3, §8.6.5]. Lines are broken where they meet other elements [1 §2.11]. One pin pitch (about 2.5 mm) is the closest the Dot Pad gets to 3 mm, so one lowered pin is the minimum. | `tactile.isolation_problems()`; `tactile.SymbolTrace` (records which drawing raised each pin, so a symbol touching a wall or its own frame fails); map paths shortened in `game/minimap`; road edges stop before the arrows and the shop in `game/village`; scenes keep two lowered rows above the double divider (`Rendering.draw_divider`, rows 26 and 27, touching) and the icon frames keep one below it |
+| **Outlines for large shapes; solid only for small signs.** Large objects (furniture, the shop, counters, the current map node) are a raised outline with a lowered interior. Solid shapes are small signs of at most 4 × 4 solid pins (arrows, the person's head, the "you are here" mark). Progress is a line texture, not a solid bar. **Exceptions by owner decision:** mine rocks keep their filled shape with damage patterns; a sheep with grown wool (and the shearing field) stays filled, because the wool is what gets sheared; and after user test 1 the home and shop furniture is **engraved** again (a solid block with lowered detail lines), because participants found the engraved pieces easier to find and select than outlines. | Project decision from the professor's review: blind readers found filled (engraved) icons hard to read. On pin displays, plain outlines with empty insides were recognised most easily, and filled circles were hard to recognise [14, citing Bellik & Clavel and Velázquez]. Important features should be raised edges, not indents [3]. Outlines were easier than solids in older studies, but that advantage "does not hold when the size is reduced" [15]; BANA likewise finds solid shapes easier for young readers on paper [1 §11.2.1, §6.11.1.2]. That is why small signs stay solid. | `tactile.solid_blocks()`: no solid block larger than 4 × 4 outside the mine and the sweep minigames. `tactile.fill_ratio()`: objects of 8 × 8 pins or more raise at most half of their interior, unless marked `filled_by_design` (the woolly sheep, the engraved furniture) |
 | **Animals: solid limbs, outlined body, line texture.** The large cat, dog, chicken and shorn-sheep drawings keep thin parts (legs, tail, ears; at most five pins across, `THIN_PART`) solid. The body is a one-pin outline, then one lowered pin, then horizontal raised lines with one lowered row between them. Texture runs shorter than three pins are dropped, so no single pin stands alone. On the cat and dog only the body gets the texture; the head stays an empty outline. The woolly sheep stays filled: its wool is the part that identifies it and the part that is sheared. | Single interior pins read as eyes or as braille [14], and fewer, isolated dots hurt recognition [21]; the earlier staggered-dot texture looked like a face for this reason (owner feedback). On pin displays the best-tested choices are an empty interior or one uniform line texture [14, citing Bellik & Clavel; 16; 23]. Line pictograms were recognised better than dot pictograms (88.0 % vs 62.6–64.8 %), and at small sizes filled parts beat outlined ones [21], hence solid limbs. Lines need at least one blank row between them and blank space from other elements [23]; at 10 dpi vertical and horizontal lines are confused with each other [16], so only one direction is used. Uniformly textured pictures were recognised better than raised-line ones on paper [17, 25], and a texture on the one identifying part (a lion's mane) helped most [17], which supports the filled wool. No study of fur or petting texture on pins was found. | `tactile.fur_rows()` (optional `mask`), `shapes.TEXTURE` and `shapes.drawing()` in `game/pets`, `tactile.close_gaps()` (fills carved lines in the chicken first), `test_fur_texture_has_no_isolated_pins` |
 | **Symbols differ in structure, not only outline.** Symbols that appear together come from different classes: solid (seed, arrows), open lines (crop, tool, bed, check, bag), closed outlines (mineral, water, page, pot) and closed outlines with one extra feature (fish tail, coin centre pin, person). Each symbol is one connected shape, except the coin's centre pin. | In 194 readers, only 13 of 30 point symbols met discriminability criteria; the most confused pairs were solids of different form, closed outlines of different form, and open outlines of different form [15, citing Jansson 1972]. Readers count corners and treat every pin as meaningful; a small feature works best as a single pin [14]. A gap under the person's head made it read as two objects (owner feedback). | Comment in `SYMBOLS`; `test_each_symbol_is_felt_as_one_object` |
 | **Pixel-art drawing on the pin grid.** Outlines are one pin wide; diagonal steps touch only at their corners; drawings are redrawn for the grid instead of shrunk, and use the full space. | Guidelines G1–G6 for primitives on a pin display (square, rectangle and triangle 100 % recognised; circle 6 of 8) [14]; shrinking pictures to pin resolution lost crucial details, and larger drawings are recognised better [14, citing Bornschein et al. and Wijntjes et al.]. | `game/pets/shapes.py` (cat and dog at 36 × 24, with the proportions of the team's original drawings) |
 | **Few symbols.** One shared vocabulary of 14 symbols (previously 23 names). Each symbol means one thing everywhere, and a page shows at most five different symbols. | No more than five types of point symbols on one graphic [1 §3.2.2]; symbols are assigned consistently throughout [1 §2.18]; raised-line maps support only about 10–15 distinct symbols [3]. | `SYMBOLS` and `SYMBOL_ALIASES` in `engine/display/icons.py`; the audit counts symbols per page |
-| **Size and shape.** Symbols are 3–7 pins wide and at most 5 rows tall. They differ in shape (ring, diamond, drop, plus and so on), never only in size. | Differently shaped symbols need at least 1/4 inch (6 mm) to be told apart [1 §3.4.3.11]. Symbols of the same shape must differ in size by 25–30 % [1 §8.6.5], so the vocabulary avoids differences of size alone. | `test_symbol_vocabulary_is_small_and_fits_inside_a_frame` |
+| **Size and shape.** Icon frames are 13 × 11 pins, two lowered pins apart across and at least three down; the top row starts on the first pin row and the bottom row ends on the last. Symbols are 3–9 pins wide and at most 7 rows tall, so one lowered pin separates them from the frame. They differ in shape (ring, diamond, drop, plus and so on), never only in size. | Differently shaped symbols need at least 1/4 inch (6 mm) to be told apart [1 §3.4.3.11]. Symbols of the same shape must differ in size by 25–30 % [1 §8.6.5], so the vocabulary avoids differences of size alone. | `test_symbol_vocabulary_is_small_and_fits_inside_a_frame` |
 | **Simplify, and let speech be the label.** Decorative detail is removed (the village's dashed centre lines, the shop's carved windows and eaves). Every object speaks its name on hover, and Shift gives the long description. | Simplify as long as the intent survives; drop non-essential information and decorative frames [1 §2.8, §3.7.1, §2.5–2.6]; prefer a direct label to a keyed symbol [1 §2.17]. Blind participants strongly preferred a refreshable display combined with speech [7]. | Scene code in `game/home`, `game/village`, `game/shop` |
 
 ### Symbol vocabulary
 
 | Symbol | Shape | Meaning (old names now pointing to it) |
 |---|---|---|
-| `seed` | small plus | seeds (`plant`) |
-| `crop` | sprout on a stem | crops, harvesting (`harvest`) |
+| `seed` | solid plus | seeds (`plant`) |
+| `crop` | three stalks on a stem | crops, harvesting (`harvest`) |
 | `fish` | fish outline with a tail | fish |
 | `mineral` | diamond outline | stone, copper, iron, diamond |
-| `tool` | bar on a handle | pickaxe, rod, fertilizer, feed, the tool shop (`tools`) |
+| `tool` | hammer head on a handle | pickaxe, rod, fertilizer, feed, the tool shop (`tools`) |
 | `water` | drop outline | watering |
-| `coin` | ring with a centre dot | gold, selling (`sell`) |
+| `coin` | ring with a small centre plus | gold, selling (`sell`) |
 | `bag` | open basket (U shape) | the shop, buying (`shop_npc`, `buy`) |
-| `person` | head joined to shoulders by a neck | Rowan and other people (`rowan`, `npc`) |
+| `person` | solid head joined by a neck to a closed body (shoulders and a base line) | Rowan and other people (`rowan`, `npc`) |
 | `bed` | headboard and mattress | sleep |
 | `pot` | pot with a lid and knob | kitchen, cooking (`stove`) |
 | `page` | page with a folded corner | research, the calendar, saves, the guide (`chest`, `calendar`, `save`, `research`) |
-| `arrow_up`, `arrow_down`, `arrow_right` | small solid triangle | a direction or exit (`nav_up`, `nav_down`, `start`) |
+| `arrow_up`, `arrow_down`, `arrow_left`, `arrow_right` | small solid triangle | a direction, exit or back (`nav_up`, `nav_down`, `nav_left`, `start`) |
 | `check` | tick | selected or done |
 | two nested frames | no symbol | food and other usable items |
 | frame only | no symbol | anything else; listen for the name (`material`) |
@@ -309,20 +313,20 @@ None of these drawings has been tested with blind readers yet. The *basis* colum
 
 | Symbol | Drawn as | Origin | Recognition basis | Test first |
 |---|---|---|---|---|
-| `seed` | 3 × 3 solid plus | Team's filled seed, reduced to a plus | Solid class [15]; small filled signs read better than outlines at small sizes [21]; a cross was among the shapes recognised fastest on a pin array [14, citing Bellik & Clavel] | Smallest symbol: 3 pins is the BANA minimum for telling shapes apart [1 §3.4.3.11] |
-| `crop` | 5 × 5 V on a stem with a base | New in this overhaul (the team's sprout was a solid blob) | Open-lines class; the V top separates it from the T of `tool` | `crop` vs `tool` |
-| `fish` | 7 × 5 outline with a forked tail | Team's fish, outlined; separate eye pin removed | Closed outline plus one protruding feature [15]; exaggerate the identifying feature [3] | — |
-| `mineral` | 5 × 5 diamond outline | Team's diamond, outlined | Closed outline with four corners; corners are counted [14] | `mineral` vs `coin` and `water` |
-| `tool` | 5 × 4 T (bar on a handle) | Team's hammer, head reduced to a bar | Open lines; a T-junction | `tool` vs `crop` |
-| `water` | 5 × 5 drop outline | Team's drop, outlined | Closed outline with one pointed top | `water` vs `mineral` |
-| `coin` | 5 × 5 ring with a centre pin | Team's filled disc, outlined; centre pin added | A single-pin feature reads well [14]; the centre pin separates it from other closed outlines [15] | `coin` vs `mineral`: pin circles were sometimes felt as octagons [14] |
-| `bag` | 7 × 5 open basket (U) | New in the second round (the team's bag was a solid blob) | Open structure, unlike the closed coin and page beside it; closed outlines of different form are the most confused pairs [15] | — |
-| `person` | 5 × 5 head on a neck and shoulders | Team's Rowan figure, joined by a neck pin | One connected shape; a gap under the head read as two objects (owner feedback) | — |
-| `bed` | 7 × 4 headboard and mattress | Team's bed, outlined | Open lines; one familiar side view | — |
-| `pot` | 7 × 5 pot with lid and knob | Team's stove, redrawn | Closed outline plus a feature (lid) | `pot` vs `page` |
-| `page` | 5 × 5 sheet with a cut corner | New in this overhaul | Closed outline with one cut corner | `page` vs `pot` |
-| arrows | small solid triangle | Team's navigation arrows, simplified | Solid small sign; triangles were recognised 100 % on a pin array [14] | — |
-| `check` | tick | Team's tick, unchanged | Open line | — |
+| `seed` | 7 × 7 solid plus, arms 3 pins thick (3 × 3 plus before the frames grew) | Team's filled seed, reduced to a plus | Solid class [15]; small filled signs read better than outlines at small sizes [21]; a cross was among the shapes recognised fastest on a pin array [14, citing Bellik & Clavel] | Smallest symbol: 3 pins is the BANA minimum for telling shapes apart [1 §3.4.3.11] |
+| `crop` | 9 × 7 three stalks joining a stem with a base (5 × 5 V before) | New in this overhaul (the team's sprout was a solid blob) | Open-lines class; the V top separates it from the T of `tool` | `crop` vs `tool` |
+| `fish` | 9 × 7 outline with a forked tail (7 × 5 before) | Team's fish, outlined; separate eye pin removed | Closed outline plus one protruding feature [15]; exaggerate the identifying feature [3] | — |
+| `mineral` | 9 × 7 diamond outline (5 × 5 before) | Team's diamond, outlined | Closed outline with four corners; corners are counted [14] | `mineral` vs `coin` and `water` |
+| `tool` | 7 × 7 T: a two-row hammer head on a handle (5 × 4 before) | Team's hammer, head reduced to a bar | Open lines; a T-junction | `tool` vs `crop` |
+| `water` | 7 × 7 drop outline (5 × 5 before) | Team's drop, outlined | Closed outline with one pointed top | `water` vs `mineral` |
+| `coin` | 7 × 7 ring with a centre plus (5 × 5 ring with one pin before) | Team's filled disc, outlined; centre pin added | A single-pin feature reads well [14]; the centre pin separates it from other closed outlines [15] | `coin` vs `mineral`: pin circles were sometimes felt as octagons [14] |
+| `bag` | 9 × 7 open basket (U) (7 × 5 before) | New in the second round (the team's bag was a solid blob) | Open structure, unlike the closed coin and page beside it; closed outlines of different form are the most confused pairs [15] | — |
+| `person` | 7 × 7 solid head on a neck and shoulders (5 × 5 before), the body closed by a 5-pin base line | Team's Rowan figure, joined by a neck pin | One connected shape; a gap under the head read as two objects (owner feedback); the open bottom is closed after user test 2 feedback | — |
+| `bed` | 9 × 6 headboard, pillow and mattress (7 × 4 before) | Team's bed, outlined | Open lines; one familiar side view | — |
+| `pot` | 9 × 7 pot with lid and knob (7 × 5 before) | Team's stove, redrawn | Closed outline plus a feature (lid) | `pot` vs `page` |
+| `page` | 7 × 7 sheet with a cut corner (5 × 5 before) | New in this overhaul | Closed outline with one cut corner | `page` vs `pot` |
+| arrows | solid triangle, 7 × 4 (5 × 3 before) | Team's navigation arrows, simplified | Solid small sign; triangles were recognised 100 % on a pin array [14] | — |
+| `check` | 8 × 6 tick | Team's tick, enlarged | Open line | — |
 | frames | double frame = food, empty frame = other items | Team's frame convention | Frames carry no picture; speech names the item [1 §2.17] | — |
 | Prize draw (shop only) | 7 × 5 starburst | New in the third round (the 7 × 7 wheel touched its frame) | Radiating open lines, unlike the closed coin | — |
 | animal icons | 7 × 5 cat (ear points, raised tail), dog (snout, drooping ear), chicken, sheep | Cat and dog redrawn in the second round; chicken and sheep from the team | The identifying feature is at the top [3] | Only need to differ from each other on one page |
@@ -333,17 +337,17 @@ Test these pairs first, with the Nolan & Morris criteria under [References](#ref
 
 | Graphic | Drawn as | Origin | Basis |
 |---|---|---|---|
-| Rooms (home, shop) | Double divider, side walls with doorway gaps, small solid doorway arrows | Team's layout; walls opened around the arrows in the first round (`draw_room`) | Lines break where they meet a symbol [1 §2.11]; one lowered pin of space [1 §3.4.3.11] |
-| Home furniture | Bed, chest and stove as outlines | Team's furniture, converted to outlines | Empty outlines were recognised best on pin arrays [14, citing Bellik & Clavel]; professor's feedback |
-| Village | House outline with door and windows, road edges that stop before the arrows, Rowan as one figure | Team's scene, simplified | Remove decoration [1 §2.8]; break lines [1 §2.11] |
-| Shop | Calendar, shopkeeper, prize wheel, three counters 12 pins wide showing coin, bag and tool | Team's scene, redrawn; counters widened in the third round | One lowered pin inside each counter; the same symbol for the same thing everywhere [1 §2.18] |
+| Rooms (home, shop) | Double divider (rows 26 and 27, touching) above the bottom menu row, small solid doorway arrows at the side edges (rows 10–14); no walls or floor | Team's layout; walls opened around the arrows in the first round; after user test 1 the walls and floor were removed and the menu moved to the bottom (`draw_room`, `draw_divider`) | Lines break where they meet a symbol [1 §2.11]; one lowered pin of space [1 §3.4.3.11] |
+| Home furniture | Bed, chest and stove engraved along the top of the scene (rows 1–9), the pot and the pet below the doorway arrows (the earlier arrangement, moved up 14 rows) | Team's engraved furniture (92e0519), restored after user test 1 | Participants found the engraved pieces easier to find and select than outlines (owner decision; exempt from the outline rule with `filled_by_design`) |
+| Village | Engraved shop building, roads as two lines with one lowered pin between them (3 pins wide), arrows at the road ends two pins from the lines, Rowan as the person sign | Team's scene, simplified; roads narrowed after user test 1 (arrows felt too close to the wide road) | Remove decoration [1 §2.8]; break lines [1 §2.11] |
+| Shop | Engraved calendar and prize wheel, the person sign for the shopkeeper, three engraved 13 × 9 counters with coin, bag and tool cut in | Team's scene (92e0519 engravings restored after user test 1) | One lowered pin inside each counter; the same symbol for the same thing everywhere [1 §2.18] |
 | Map | Square nodes, paths that end one pin before a node; the current node has a 3 × 3 centre mark | Team's map; marks redesigned in the first round | You-are-here marking on a pin display [9]; break lines [1 §2.11] |
-| Farm | Plot outlines, growth as a vertical-line texture, exit arrows in the bottom corners | Team's plots; texture in the first round, exits in the second | Line texture from the pin-display pattern set [16, 23] |
+| Farm | Plot outlines, growth as a vertical-line texture, exit arrows at the sides | Team's plots; texture in the first round, exits in the second; after the third round the exits moved to the home page's doorway rows (24–28) and the plots narrowed from 15 to 13 pins to keep two lowered pins from them | Line texture from the pin-display pattern set [16, 23] |
 | Plot detail | Growth gauge with vertical lines, field outline | Team; gauge moved one row down in the third round | One lowered row below the divider |
 | Mine | Filled rocks with damage patterns | Team's original (restored) | Owner decision; exempt from the outline rule |
 | Fishing lake | Large ellipse outline | Team | Outline rule |
 | Pasture | Fence with a gate gap and exit arrow; woolly sheep filled; chicken textured | Team's pasture; exit added in the second round | Texture or fill on the identifying part (wool), as with the textured mane [17] |
-| Cat and dog | 36 × 24 side view: solid legs, tail and ears; one-pin outline; line texture on the body only | Proportions of the team's original drawings (long body, head set on the body); identifying features exaggerated | See the *Animals* rule above; full-body side view, the same view for every animal, bigger is better [3, 24] |
+| Cat and dog | 36 × 24 side view: solid legs, tail and ears; one-pin outline; line texture on the body only | Proportions of the team's original drawings (long body, head set on the body); identifying features exaggerated. The standing cat's back once ended in a single raised pin (the top of an exact ellipse); the body is now slightly taller (ry 5.4), so the back and belly end in flat 9- and 7-pin runs | See the *Animals* rule above; full-body side view, the same view for every animal, bigger is better [3, 24] |
 | Chicken, shorn sheep | Same treatment as the cat and dog | Team's drawings | Same |
 | Flower pot | Pot outline; plant stages drawn pin by pin | Team; pot outlined in the third round (the watering area is unchanged) | Outline rule |
 | Cooking path | A line with a solid 4 × 4 start marker one pin away | Team; gap added in the third round | Break lines at symbols [1 §2.11] |
@@ -358,6 +362,22 @@ Every registered page (46) plus the minigame, harvest, cooking, egg-collecting, 
 2. **By eye.** Each picture (with and without object boxes) was looked at for things the rules cannot judge: odd shapes, crowded areas, unclear figures.
 
 The third-round review found and fixed: the General goods bag touching its counter, the Prize draw wheel touching its frame, the growth gauge touching the divider, a solid flower pot, and the cooking start marker sitting on its path. After the fixes the audit reports 0 problems. Remaining by design: the filled mine rocks and the shearing field.
+
+### After user test 1 (fourth round)
+
+Changes from the owner's notes on user test 1 (`tactile-compare/usertest1/`):
+
+- **Bigger icons.** Grid frames grew from 12 × 10 to 13 × 11; the top row starts on the first pin row and the bottom row ends on the last, two lowered pins between frames across and at least three down. Symbols grew to at most 9 × 7 (`IconGrid`, `SYMBOLS` in `engine/display/icons.py`). Every icon page uses the same slots (`IconGrid.slot(row, column)`).
+- **Menu at the bottom.** On icon pages with a scene (home, care, village, shop, plot detail) the grid puts the menu in the bottom row; the pasture, animal, pet and flower detail pages do the same by hand. The double divider is fixed at rows 26 and 27 (two touching lines, two lowered rows below the scene and one above the frames).
+- **No outermost outlines.** The room walls and floor, the pasture fence and the plot-detail frame around the whole scene are gone.
+- **Engraved furniture again** in the home and the shop (see the rule above).
+- **Roads** in the village are two lines, 3 pins wide in total; the arrows sit at the road ends.
+- **Exits** in the mine and at the lake: a doorway arrow in the bottom-left corner (`mine_exit`, `fishing_exit`); no rock and no lake edge comes within two pins of it.
+- **Calmer animals.** Pets and pasture animals step much less often while the pointer (the hand) is on them or within two pins (`hand_on()` in `game/pets` and `game/pasture`).
+- **Fewer pins** on the home flower pot.
+- The care page's Back icon had no symbol (`nav_left`); it now shows the left arrow.
+
+User test 2 (`tactile-compare/usertest2/`) compares the menu position and engraved vs outlined furniture, three icon frame styles, and records per-minigame recognition, clear time and satisfaction.
 
 ### Learning support: the Guide
 
@@ -401,7 +421,7 @@ Second round (owner feedback after the first update):
 | Area | Change |
 |---|---|
 | `game/pets/` | **Bug fix:** the home Care page drew the doorway arrows but had no arrow objects, so Left/Right answered "Cannot go left/right"; they now travel to the farm and the village like on the home page. New `shapes.py`: cat and dog redrawn from simple shapes so the species differ in ears, snout, legs and tail in every pose; new 7 × 5 icons (cat: ear points and raised tail; dog: snout and floppy ear); the large drawing has solid limbs and a fur texture |
-| `game/farming/`, `game/pasture/` | Tactile exits at both ends of the farm (bottom left: pasture, bottom right: home) and on the pasture's east fence (to the farm), selectable and spoken, one lowered pin clear of the plots and fence |
+| `game/farming/`, `game/pasture/` | Tactile exits at both ends of the farm (left: pasture, right: home; now at the home page's doorway rows) and on the pasture's east fence (to the farm), selectable and spoken, one lowered pin clear of the plots and fence |
 | `game/mining/` | Rolled back to the original filled rocks with damage patterns (owner decision) |
 | `game/pasture/` | The woolly sheep stays filled (scene and detail); the chicken and the shorn sheep get solid legs and a textured body |
 | `engine/display/icons.py` | `person` joined into one shape (head, neck, shoulders); `bag` is now an open basket so it differs in structure from the coin and page next to it; `fish` without a separate eye pin and `pot` without separate steam dots, so each is one shape |
@@ -477,7 +497,8 @@ No peer-reviewed study of icon or shape recognition on the Dot Pad itself was fo
 |---|---|
 | `engine/` | Shared code: server, engine core, Dot Pad display, saves, speech, browser player (audio, keys, pad), Visual Companion, configuration, launcher and installer logic, camera tracking, dev tools and shared tests. See [engine/README.md](engine/README.md). |
 | `game/` | One folder per feature (cook, cooking, farming, fishing, flowers, harvest, home, inventory, minimap, mining, npc, pasture, pets, research, roulette, seafood, shop, village) with its Python code, browser texts, sounds, images, tests and README. See [game/README.md](game/README.md). |
-| `install-*`, `start-*` | Thin wrappers that call `engine/launcher/`. |
+| `START_WINDOWS.bat`, `START_LINUX.sh` | Thin wrappers that call `launcher/start.py`. |
+| `demo/` | Shared demo and test save `cheat_save.json` and the scripts that put it in Save 1. See [demo/README.md](demo/README.md). |
 | `.audio/`, `saves/` | Created when you install and play, not committed: voices, speech cache and audio reports; saved games. Voices and cache from older versions (`models/`, `.cache/`, `output/`) are moved into `.audio/` automatically. |
 | `AGENTS.md` | Rules for people and AI agents: who owns which folder, what needs approval, the save format. |
 
@@ -538,7 +559,7 @@ Features register with `engine/core/registry.py`; `game/__init__.py` selects the
 
 The pad raises dots and sends buttons; it does not itself sense fingertip coordinates. The camera uses MediaPipe and ArUco markers to map a fingertip to pad coordinates. Install `opencv-python`, `mediapipe`, `numpy` and `websockets` in the project environment for tracking; these are separate from the game requirements. Start `python engine/tracking/tracking_server.py` or its Windows `.bat`; `tracking_test.py` provides a preview. Configure it in `engine/config/tracking.json` (default WebSocket port 8765). A coordinate-only source can use F4 for selection.
 
-Bluetooth requires SDK 3.0.3 and its dependencies in `engine/web/core/pad/vendor/`, prepared by `--with-pad` or `python engine/launcher/prepare_pad.py`. USB does not require that SDK. Browser support and device permissions must be checked on the target computer. Serve HTML through the application, not as a local file. After web changes, hard-refresh and reopen the companion.
+Bluetooth uses Dot Inc.'s SDK 3.0.3 in `engine/web/core/pad/vendor/`, which is included in the repository. `--with-pad` or `python engine/launcher/prepare_pad.py` restores it if the files are missing or damaged. USB does not require that SDK. Browser support and device permissions must be checked on the target computer. Serve HTML through the application, not as a local file. After web changes, hard-refresh and reopen the companion.
 
 ### Visual Companion and images
 
@@ -604,7 +625,7 @@ Edit **`engine/config/game.json`**, not the former root `game_config.json`, then
 | `harvest_minigame` | Target count (6) and positions; all required. Collection tolerance is fixed at 3.5 in code |
 | `interaction.feedback` | Disappearance delay 200 ms; visual refresh 100 ms (minimum 50) |
 | `interaction.cooking` | Resume marker delay 400 ms; stir scale 1.6, clipped to the display |
-| `interaction.inventory` | Page size 12 (clamped 1–12), hide empty items |
+| `interaction.inventory` | Page size 12 (clamped 1–12; the tabbed inventory shows at most 8), hide empty items |
 | `interaction.sleep.blackout_ms` | Sleep blackout: 2000 ms |
 | `mine.daily_rock_limit`, `.rock_width`, `.rock_height`, `.rock_gap` | 7 rocks (also capped in code), size 10×10, gap 5 |
 | `mine.hits_to_break`, `.pickaxe_price_multiplier`, `.pickaxe_safe_hits`, `.pickaxe_break_increment` | 3 hits; 5× fertilizer price; safe threshold 9; break increase 0.05 |
@@ -672,6 +693,7 @@ All entries below are under `interaction.audio`:
 | `python engine/tools/audio_integration_lab.py` | Temporary browser audio lab on port 8001 |
 | `python engine/tools/prepare_effects_preview.py` | Effect reel; requires FFmpeg and Node, does not reproduce live HRTF |
 | `python engine/tools/tactile_audit.py [--show]` | Check the main pages against the tactile design rules (gaps, outlines, symbols per page) |
+| `python engine/tools/demo_save.py [build]` | Overwrite Save 1 with the shared demo save (old file copied to `saves/backup/`); `build` regenerates `demo/cheat_save.json` |
 
 A failed launch does not always mean the port is occupied. Check the preceding setup/speech error first, verify voices with `check_setup.py`, and rerun the installer for missing or damaged downloads. Use the address printed by the launcher. Do not close an unrelated process merely because it uses the requested port.
 
@@ -701,3 +723,5 @@ On macOS/Linux use `.venv/bin/python engine/tools/run_tests.py`. It runs the Pyt
 ## License note
 
 Speech uses [Piper](https://pypi.org/project/piper-tts/) (GPL-3.0-or-later) with the `en_US-hfc_female-medium` and `en_US-hfc_male-medium` voice models, whose training data is licensed CC BY-NC-SA 4.0: **non-commercial use only**. The models are downloaded at install time and are not part of this repository. Sources: [engine/README.md](engine/README.md#voices-and-their-sources).
+
+The Bluetooth pad connection uses **Dot Inc.'s DotPadSDK 3.0.3** (`engine/web/core/pad/vendor/DotPadSDK-3.0.3.js` and `.d.ts`). It is included unmodified, with permission, so that the Bluetooth pad works from a plain clone. Copyright belongs to Dot Inc.; this repository's terms do not cover it, and any other use follows Dot Inc.'s terms. Source: [dotincorp/dotpad-sdk-guide](https://github.com/dotincorp/dotpad-sdk-guide/tree/78661ff559eee6831dc85b5dea9e1e92b2a5798f/Web/3.0.3) at a fixed commit; `engine/launcher/prepare_pad.py` lists its pinned size and SHA-256.

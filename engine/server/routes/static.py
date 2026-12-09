@@ -2,10 +2,12 @@ import mimetypes
 import posixpath
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from engine.paths import GAME_DIR, WEB_DIR
+from engine.server import runtime
+from engine.server.features import game_html
 
 
 # The pad module must arrive as JavaScript. Windows machines whose registry maps .mjs to
@@ -88,4 +90,5 @@ def mount(app):
 
 @router.get("/")
 async def root():
-    return FileResponse(str(WEB_DIR / "game.html"))
+    """The game page, with what the features contribute filled in (engine/server/features.py)."""
+    return HTMLResponse(game_html(runtime.engine.registry))

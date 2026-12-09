@@ -99,7 +99,9 @@ def cat_head(c, cx, cy):
 def cat(pose):
     c = Canvas()
     if pose in ('standing', 'petting', 'eating'):
-        c.body_ellipse(16, 13, 11, 5)              # long body, rows 8-18
+        # Long body, rows 8-18. ry 5.4 rather than 5: an exact radius left one lone pin on the top of the
+        # back and under the belly, felt as a stray dot; now the back ends in a flat run of 9 pins.
+        c.body_ellipse(16, 13, 11, 5.4)
         legs(c, (6, 10, 20, 24), 16, 23, 3)        # four legs, 3 pins wide, one lowered pin apart
         if pose == 'eating':
             cat_head(c, 29, 16)                    # head lowered to the bowl, still on the body

@@ -14,8 +14,8 @@ The server owns game state and checks every action. The browser sends pointer an
 | `services/` | `saves.py` (save files and migrations), `speech.py` (Piper and WAV cache), `speech_queue.py` |
 | `spectator/` | `state.py`: public data for the companion window |
 | `config/` | `game.json` (rules), `npc.json` (Rowan's lines), `speech.json` (voices), `tracking.json` (camera); `load_config()` in `__init__.py` |
-| `web/` | `game.html`, `icon-lab.html`; `core/` (`game.js` page script, `icon-lab.js`, `pages.js` feature hooks, `game-audio.js`, `game-speech.js`, `game-keys.js`, `pad/`); `audio/` (shared sounds); `spectator/` (companion window) |
-| `launcher/` | `launch_game.py`, `setup_game.py` (`--with-pad`), `check_setup.py`, `prepare_pad.py` (optional Dot Pad SDK): the logic behind the root `start-*` and `install-*` files |
+| `web/` | `game.html` (served at `/` with the feature sounds and client scripts filled in, see below), `icon-lab.html`; `core/` (`game.js` page script, `icon-lab.js`, `pages.js` feature hooks, `game-audio.js`, `game-speech.js`, `game-keys.js`, `pad/`); `audio/` (shared sounds); `spectator/` (companion window) |
+| `launcher/` | `launch_game.py`, `setup_game.py` (`--with-pad`), `check_setup.py`, `prepare_pad.py` (optional Dot Pad SDK): the game logic behind the root `START_WINDOWS.bat` and `START_LINUX.sh` (through `launcher/start.py`) |
 | `tools/` | Dev tools (below) |
 | `tracking/` | Camera hand and ArUco tracking (below) |
 | `tests/` | Shared tests: `python/`, `js/`, `browser/` (URL check, Playwright smoke test), `fixtures/saves/` (a pre-refactor save that must keep loading) |
@@ -58,7 +58,8 @@ Holding F3 saves to a new slot before the key is released (releasing it does not
 ## Browser page, Dot Pad and tracking
 
 - `web/core/game.js` draws the dot matrix, sends pointer input (queued and throttled), plays responses and exposes `window.DotdewInput` for the pad and tracking code. Feature-specific texts come from `game/<name>/client.js` through `web/core/pages.js`.
-- `web/core/pad/hardware.mjs`: USB pad (Web Serial) output and buttons, and the hand-tracking WebSocket client (coordinates; a server that sends no press state needs the press button or F4). `bluetooth-pad.mjs`: Bluetooth pad through the Dot Inc. SDK in `web/core/pad/vendor/` (gitignored). It is optional: `install-windows.bat --with-pad` / `install-mac.command --with-pad` (or `python engine/launcher/prepare_pad.py`) downloads SDK 3.0.3 from Dot Inc.'s public SDK guide at a fixed commit and checks the pinned size and SHA-256. Without it the setup check prints a WARN line, the game still starts, and `test_hardware.mjs` is skipped with a message. The Dot Pad itself does not sense touch.
+- `server/features.py` fills two placeholders when `/` serves `web/game.html`: `<!-- feature-sounds -->` becomes `window.DOTDEW_FEATURE_SOUNDS` (every sound registered with `reg.sound`, before `game-audio.js`, which reads it), and `<!-- feature-scripts -->` becomes a script tag for each enabled feature's `client.js`, between `pages.js` and `game.js`. Script order comes from `core/order.py` `ClientScripts`, then `game.ENABLED`; `?v=` is a hash of the file. `python -m engine.server.features --sounds` prints the sound map.
+- `web/core/pad/hardware.mjs`: USB pad (Web Serial) output and buttons, and the hand-tracking WebSocket client (coordinates; a server that sends no press state needs the press button or F4). `bluetooth-pad.mjs`: Bluetooth pad through the Dot Inc. SDK 3.0.3 in `web/core/pad/vendor/`, committed with permission (root README, "License note"). If the files are missing or damaged, `python engine/launcher/prepare_pad.py` downloads them from Dot Inc.'s public SDK guide at a fixed commit and checks the pinned size and SHA-256. Without them the setup check prints a WARN line, the game still starts, and `test_hardware.mjs` is skipped with a message. The Dot Pad itself does not sense touch.
 - **Hand tracking** (`tracking/`): a camera finds the pad with ArUco markers and the hand with MediaPipe, maps the fingertip onto the pad and sends coordinates over WebSocket (port in `config/tracking.json`, default 8765, the page's default too). Its dependencies (`opencv-python`, `mediapipe`, `numpy`, `websockets`) are not in `requirements.txt`; install them into `.venv` yourself. Run `engine\tracking\tracking_server.bat` (or `python engine/tracking/tracking_server.py`) for the server, `tracking_test.bat` / `tracking_test.py` for a local preview window. The `.bat` files look for `venv`, `.venv`, `..\venv`, `..\.venv` relative to the project folder, in that order.
 - After changing web files, hard-refresh the game page and reopen the companion window. Serve the page through the server; opening the HTML file directly does not work.
 
@@ -72,7 +73,7 @@ A separate, read-only window (`web/spectator/`) that follows locations, selectio
 
 ## Audio
 
-Recorded sounds are 18 MP3 files: shared ones in `engine/web/audio/`, feature sounds in `game/<name>/audio/`. The original recordings are unchanged. Short synthetic cues are defined in `engine/web/core/game-audio.js` (`SOUND_CUES`, `feedback`, `cue`); all playback goes through `GameAudio`.
+Recorded sounds are 18 MP3 files: shared ones in `engine/web/audio/`, feature sounds in `game/<name>/audio/`, registered by their feature with `reg.sound(name, "audio/<file>.mp3")` (the browser gets the map from the page; gains and playback stay in `game-audio.js`). The original recordings are unchanged. Short synthetic cues are defined in `engine/web/core/game-audio.js` (`SOUND_CUES`, `feedback`, `cue`); all playback goes through `GameAudio`.
 
 | Situation | Sound | Playback |
 |---|---|---|
@@ -150,6 +151,7 @@ It collects about 210 lines at rate 1.0 (fixed guidance, Rowan's tutorial and ad
 | `python engine/tools/prepare_speech.py [--download]` | Download the voice models (verified against the pinned size and SHA-256, three attempts, the old file is kept if a download fails, matching files are reused offline); write preview samples to `.audio/reports/` |
 | `python engine/tools/prepare_effects_preview.py` | Effects reel (above) |
 | `http://127.0.0.1:8000/icon-lab` (game server running) | Icon lab for user testing: draw 0/1 patterns or load any drawing in the game (`IconRenderer.PATTERNS`, with `material` shown as "frame only"; module-level `*PATTERNS` dicts and `*_PATTERN` drawings in `game/`, each table once; the pet drawings from `game/pets/shapes.drawing`; `icon` lists in `game.json`) or any registered item (one library group per `Category`, drawn with its own frame and symbol through `style_of` / `FRAMES`). Layouts: one icon, a 3 × 4 grid, or the real inventory pages with every item stocked. The frame selector lists "none" plus every `Frame` style. After each render the tactile rules are listed under the preview, checked by `tactile_audit.page_problems` with the audit's own settings (framed drawings like icons, unframed ones like scene shapes; `tactile_audit.check` for inventory pages). An unedited library drawing gets the audit's exemption only where the game draws it with one (`tactile_audit.filled_exemption`: `filled_by_design` or a `SOLID_PAGES` page), e.g. the woolly sheep; the same dots drawn or edited in the editor are checked in full. **Reload patterns** (`POST /api/icon-lab/reload`) re-imports `game/` and rebuilds the item registry, so edited code shows without restarting the server (the running game keeps the code it started with; restart to play it). Keys: `[` / `]` Prev / Next (not while typing; also F1/F2 on the pad; in the inventory layout they turn pages), Ctrl+Enter sends the preview to the pad; with **Live** off the pad changes only on Send, Prev and Next. Log answers to CSV and copy a pattern as a Python tuple. Items and inventory pages come from a scratch engine in a temporary folder; saved icons stay in the browser (export/import JSON); it never changes game state or saves |
+| `python engine/tools/demo_save.py [build]` | Shared demo save: overwrite Save 1 in `saves/` with `demo/cheat_save.json` (the replaced file is copied to `saves/backup/`); `build` regenerates the file through real game code paths with a fixed seed. Tested by `engine/tests/python/saves/test_demo_save.py`; see `demo/README.md` |
 | `python engine/tools/tactile_audit.py [--show] [--png DIR]` | Render every registered page plus minigame, cooking and flower states (temporary saves) and list tactile design rule violations, including symbols that touch another drawing (`tactile.SymbolTrace`); `--show` prints each page as dots, `--png DIR` saves pictures for a visual dot review. `engine/tests/python/display/test_tactile_rules.py` runs the same scenarios |
 | `python engine/launcher/check_setup.py [--synthesize]` | Diagnose packages, files, sounds, voices and writable folders without starting a game |
 
@@ -173,7 +175,7 @@ Write down date, computer, browser, headphones, left/right, front/back, near/far
 
 ### Play-test checklist
 
-Run on Windows with `start-windows.bat` (port 8003) and, if possible, on a Mac with `start-mac.command` (port 8000). Keep the browser developer console open; any red error is a finding.
+Run on Windows with `START_WINDOWS.bat` and, if possible, on Linux with `START_LINUX.sh` (port 8003). Keep the browser developer console open; any red error is a finding.
 
 1. Setup and start: `python engine/launcher/check_setup.py` says "Setup ready"; the launcher opens the game; a second launch reuses the running server.
 2. First click or key enables audio; music plays; **Test guide** and **Test Rowan** speak.
@@ -193,5 +195,5 @@ Run on Windows with `start-windows.bat` (port 8003) and, if possible, on a Mac w
 16. Menus: F1 map and F2 inventory open and close with either arrow; F3 short press opens the save list; F3 hold saves ("Game saved.").
 17. Saves: load a save made before the refactor (an existing `saves/*.json` from the old version) and continue; save and reload a new one.
 18. Hard-refresh the game page after a run with the old version cached; no 404s.
-19. Hardware, if available: USB pad, Bluetooth pad (install the SDK with `--with-pad`), hand tracking server (`engine/tracking/`). The console must not show "Expected a JavaScript-or-Wasm module script" for `hardware.mjs`.
+19. Hardware, if available: USB pad, Bluetooth pad (the SDK is in the repository), hand tracking server (`engine/tracking/`). The console must not show "Expected a JavaScript-or-Wasm module script" for `hardware.mjs`.
 20. Demo preparation: `python engine/launcher/launch_game.py --prepare-demo` completes and `.audio/reports/demo-ready.json` reports the lines ready.

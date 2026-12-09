@@ -65,7 +65,7 @@ def main():
         print(f"Setup did not finish: {error}", file=sys.stderr)
         print("Completed downloads are kept. Fix the issue and run setup again.", file=sys.stderr)
         return 1
-    print(f"Setup complete: {python}\nStart with start-mac.command or start-windows.bat.")
+    print(f"Setup complete: {python}\nStart with START_WINDOWS.bat or START_LINUX.sh.")
     return 0
 
 

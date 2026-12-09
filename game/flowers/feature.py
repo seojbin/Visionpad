@@ -9,45 +9,19 @@ import time
 
 from engine.core import order
 from engine.core.registry import Feature
+from engine.display.icons import SCENE_BOTTOM
 from engine.items import Action, Category, ItemDef, Store
 
 
+# Menu icon of the pot (13x11 frame, at most 7 rows here): the home-scene drawing with fewer pins, a
+# three-row pot outline and the plant's top rows.
+_POT = ('1111111', '0100010', '0011100')
 FLOWER_STAGE_PATTERNS = {
-    'empty': (
-        '0000000',
-        '0000000',
-        '0000000',
-        '0111110',
-        '0011100',
-    ),
-    'sprout': (
-        '0000000',
-        '0010100',
-        '0001000',
-        '0111110',
-        '0011100',
-    ),
-    'stem': (
-        '0001000',
-        '0111000',
-        '0001110',
-        '0111110',
-        '0011100',
-    ),
-    'flower': (
-        '0111110',
-        '1111111',
-        '0111110',
-        '0111110',
-        '0011100',
-    ),
-    'withered': (
-        '0000000',
-        '0011000',
-        '0001100',
-        '0111110',
-        '0011100',
-    ),
+    'empty': _POT,
+    'sprout': ('0010100', '0001000', '0001000') + _POT,
+    'stem': ('0001010', '0001100', '0101000', '0011000') + _POT,
+    'flower': ('0011100', '0100010', '0011100', '0001000') + _POT,
+    'withered': ('0011000', '0100100', '0000100', '0001000') + _POT,
 }
 
 
@@ -67,7 +41,7 @@ class Flowers(Feature):
                  pointer_move=self.pointer, pointer_drag=self.pointer)
         reg.action("flower:", self.action, before_night_guard=True)
         reg.renderer("flower_pot", self.draw_pot)
-        reg.icon("flower_pot", pattern=self.icon_pattern, skip=lambda obj: obj.get('width', 12) > 12, layout_order=3)
+        reg.icon("flower_pot", pattern=self.icon_pattern, skip=lambda obj: obj.get('width', 13) > 13, layout_order=3)
         reg.state("flowers", self.public_state)
         reg.on("reset", self.reset, order=order.Reset.FLOWERS)
         reg.on("end_of_day", self.advance, order=order.EndOfDay.FLOWERS)
@@ -123,16 +97,16 @@ class Flowers(Feature):
         if not detail:
             return dict(
                 id='houseplant', type='flower_pot',
-                x=50, y=6, width=12, height=10,
-                hit_width=10, hit_height=8,
+                x=52, y=5, width=13, height=11,
+                hit_width=11, hit_height=9,
                 label='Flower pot',
                 tts=self.description(),
                 action='flower:open'
             )
         return dict(
             id='houseplant', type='flower_pot',
-            x=30, y=26, width=36, height=24,
-            hit_width=36, hit_height=24,
+            x=30, y=25 + self.DETAIL_DY, width=36, height=26,
+            hit_width=36, hit_height=26,
             label='Flower pot',
             tts=self.description(),
             action=''
@@ -143,10 +117,15 @@ class Flowers(Feature):
         buttons = [('empty', 'Empty pot', 'tool')]
         if p['stage'] == 'empty': buttons = [('choose','Plant seeds','plant')]
         elif p['stage'] != 'withered': buttons.insert(0, ('water','Water','water'))
-        result = [dict(id='flower_'+action, type='care_button', care_kind=kind,
-                       x=8+14*i, y=6, width=12,height=10,hit_width=12,hit_height=10,
-                       label=label,tts=label+'.',action='flower:'+action)
-                  for i,(action,label,kind) in enumerate(buttons)]
+        grid = self.engine.icon_layout.grid
+        result = []
+        for i, (action, label, kind) in enumerate(buttons):
+            # Icons in the bottom row, the plant above them (like the scene pages).
+            x, y = grid.slot(grid.rows - 1, i)
+            result.append(dict(id='flower_'+action, type='care_button', care_kind=kind,
+                               x=x, y=y, width=grid.width, height=grid.height,
+                               hit_width=grid.width-2, hit_height=grid.height-2,
+                               label=label, tts=label+'.', action='flower:'+action))
         return result+[self.pot_object(True), self.engine.back_arrow('flower_back','Care','pet:care')]
 
     def action(self, action, obj):
@@ -244,7 +223,8 @@ class Flowers(Feature):
     def seed_objects(self):
         result=[]
         for i,(species,cfg) in enumerate(self.config()['species'].items()):
-            result.append(dict(id='flower_seed_'+species,type='resource',resource_kind='seed',seed_id=species,x=8+i*14,y=6,width=12,height=10,hit_width=12,hit_height=10,label=cfg['label']+' seeds',tts=cfg['label']+f' seeds. {self.seed_count(species)}.',count=self.seed_count(species),action='flower:plant:'+species))
+            x,y=self.engine.icon_layout.grid.slot(i//4,i%4)
+            result.append(dict(id='flower_seed_'+species,type='resource',resource_kind='seed',seed_id=species,x=x,y=y,width=13,height=11,hit_width=11,hit_height=9,label=cfg['label']+' seeds',tts=cfg['label']+f' seeds. {self.seed_count(species)}.',count=self.seed_count(species),action='flower:plant:'+species))
         return result+[self.engine.back_arrow('seed_back','Flower pot','flower:open')]
 
     def buy_seed(self,item_id):
@@ -258,16 +238,54 @@ class Flowers(Feature):
 
     # ---- home scene ----
 
-    def scene_bounds(self):
+    # The pot in the home scene stands below the bed, where it was before the menu moved to the bottom
+    # (game/home): x 9-15, bottom row SCENE_BOTTOM. Few pins (owner feedback after user test 1): a three-row
+    # pot outline and a one-pin plant line with small leaves; every stage is one connected shape.
+    HOME_X = 12
+    HOME_POT = ('1111111',
+                '.1...1.',
+                '..111..')
+    # Plant above the pot rim, bottom row directly on the rim; '.' leaves a pin lowered.
+    HOME_PLANTS = {
+        'empty': (),
+        'sprout': ('.1.1.',
+                   '..1..',
+                   '..1..'),
+        'stem': ('..1..',
+                 '..1.1',
+                 '..11.',
+                 '1.1..',
+                 '.11..',
+                 '..1..'),
+        'flower': ('.111.',
+                   '1...1',
+                   '.111.',
+                   '..1..',
+                   '..1.1',
+                   '..11.',
+                   '1.1..',
+                   '.11..',
+                   '..1..'),
+        'withered': ('.11..',
+                     '1..1.',
+                     '...1.',
+                     '..1..'),
+    }
+
+    def home_rows(self):
+        """The whole home drawing (plant over pot), 7 pins wide, bottom row on the floor."""
         stage = self.engine.houseplant.get('stage', 'empty')
-        bounds = {
-            'empty':    (12, 36, 7, 3, 9, 4),
-            'sprout':   (12, 34, 7, 6, 9, 7),
-            'withered': (12, 34, 9, 6, 11, 7),
-            'stem':     (12, 33, 9, 9, 11, 10),
-            'flower':   (12, 31, 11, 12, 13, 12)
-        }
-        return bounds.get(stage, bounds['empty'])
+        plant = self.HOME_PLANTS.get(stage, ())
+        return tuple('.' + row + '.' for row in plant) + self.HOME_POT
+
+    def home_top(self, rows):
+        return SCENE_BOTTOM - len(rows) + 1
+
+    def scene_bounds(self):
+        """(x, y, width, height, hit width, hit height) of the home drawing."""
+        rows = self.home_rows()
+        height = len(rows)
+        return (self.HOME_X, self.home_top(rows) + height // 2, 7, height, 9, height + 1)
 
     def home_scene_objects(self):
         fx, fy, fw, fh, fhw, fhh = self.scene_bounds()
@@ -276,68 +294,37 @@ class Flowers(Feature):
                      label='Flower pot', tts=self.description(), action='flower:open')]
 
     def draw_home_pot(self):
-        e = self.engine
-        pad = e.dotpad
-        stage = e.houseplant.get('stage', 'empty')
-        pot_cx = 12
-
-        for x in range(pot_cx - 3, pot_cx + 4):
-            pad.set_dot(x, 35, 1)
-        for x in range(pot_cx - 2, pot_cx + 3):
-            pad.set_dot(x, 36, 1)
-            pad.set_dot(x, 37, 1)
-        pad.set_dot(pot_cx, 36, 0)
-
-        if stage == 'sprout':
-            pad.set_dot(pot_cx, 34, 1)
-            pad.set_dot(pot_cx, 33, 1)
-            pad.set_dot(pot_cx - 1, 32, 1)
-            pad.set_dot(pot_cx - 2, 32, 1)
-            pad.set_dot(pot_cx + 1, 32, 1)
-            pad.set_dot(pot_cx + 2, 32, 1)
-
-        elif stage == 'withered':
-            pad.set_dot(pot_cx, 34, 1)
-            pad.set_dot(pot_cx + 1, 33, 1)
-            pad.set_dot(pot_cx + 2, 33, 1)
-            pad.set_dot(pot_cx + 3, 34, 1)
-            pad.set_dot(pot_cx - 1, 33, 1)
-            pad.set_dot(pot_cx - 2, 34, 1)
-
-        elif stage == 'stem':
-            for px, py in [
-                (pot_cx, 34), (pot_cx, 33), (pot_cx - 1, 32),
-                (pot_cx, 31), (pot_cx + 1, 30), (pot_cx, 29),
-                (pot_cx - 2, 32), (pot_cx - 3, 32), (pot_cx - 3, 31),
-                (pot_cx + 2, 30), (pot_cx + 3, 30), (pot_cx + 3, 29),
-            ]:
-                pad.set_dot(px, py, 1)
-
-        elif stage == 'flower':
-            for px, py in [
-                (pot_cx, 34), (pot_cx, 33), (pot_cx - 1, 32),
-                (pot_cx, 31), (pot_cx + 1, 30), (pot_cx, 29),
-                (pot_cx - 2, 32), (pot_cx - 3, 32), (pot_cx - 3, 31), (pot_cx - 2, 31),
-                (pot_cx + 2, 30), (pot_cx + 3, 30), (pot_cx + 3, 29), (pot_cx + 2, 29),
-            ]:
-                pad.set_dot(px, py, 1)
-
-            # The blossom sits on its stem: one plant, drawn pin by pin like the stem ('0' lowers a pin).
-            for row, line in enumerate(('.11111.', '1100011', '.11111.')):
-                for col, ch in enumerate(line):
-                    if ch in '01':
-                        pad.set_dot(pot_cx - 3 + col, 26 + row, 1 if ch == '1' else 0)
+        rows = self.home_rows()
+        top = self.home_top(rows)
+        pad = self.engine.dotpad
+        for dy, row in enumerate(rows):
+            for dx, ch in enumerate(row):
+                if ch == '1':
+                    pad.set_dot(self.HOME_X - 3 + dx, top + dy, 1)
 
     # ---- detail page drawing ----
 
-    @staticmethod
-    def pot_dots(detail=False):
+    # The detail drawing below is laid out for rows 12-37; it is drawn DETAIL_DY rows higher (rows 1-26)
+    # so the icon row fits underneath it (y 29-39) with two lowered rows between.
+    DETAIL_DY = -11
+
+    class _Shifted:
+        """The dot pad, moved up by DETAIL_DY rows."""
+        def __init__(self, pad, dy):
+            self.pad, self.dy = pad, dy
+
+        def set_dot(self, x, y, value=1):
+            self.pad.set_dot(x, y + self.dy, value)
+
+    @classmethod
+    def pot_dots(cls, detail=False):
         """The visible pot and watering hit area share exactly the same pixels."""
         cx = 30 if detail else 15
         half = 10 if detail else 8
+        shift = cls.DETAIL_DY if detail else 0
         dots = set()
-        for y in range(32, 38):
-            extent = half if y < 34 else half-2-(y-34)//2
+        for y in range(32 + shift, 38 + shift):
+            extent = half if y - shift < 34 else half-2-(y-shift-34)//2
             for x in range(cx-extent, cx+extent+1):
                 dots.add((x,y))
         return dots
@@ -354,6 +341,8 @@ class Flowers(Feature):
         for x, y in dots:
             if not all((x + dx, y + dy) in dots for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 pad.set_dot(x, y)
+        if detail:
+            pad = self._Shifted(pad, self.DETAIL_DY)
 
         def stamp(x, y, rows, clear_zero=False):
             for dy, row in enumerate(rows):

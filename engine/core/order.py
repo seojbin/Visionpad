@@ -96,3 +96,21 @@ class ShopSellItems:
 class HarvestBonus:
     """Slot harvest.bonus: summed, so order does not change the result."""
     FLOWERS = 10
+
+
+class ClientScripts:
+    """Load order of each game/<name>/client.js on the game page (engine/server/features.py). DotdewPages
+    runs task-text updates and prints status lines in this order. A feature with a client.js that is
+    not listed loads after these, in game.ENABLED order."""
+    FARMING = 10
+    HARVEST = 20
+    COOKING = 30
+    INVENTORY = 40
+    FISHING = 50
+    MINING = 60
+    HOME = 70
+    VILLAGE = 80
+    SHOP = 90
+    NPC = 100
+    FLOWERS = 110
+    GUIDE = 120

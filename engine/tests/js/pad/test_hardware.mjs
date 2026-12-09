@@ -2,13 +2,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {existsSync} from 'node:fs';
-// Needs Dot Inc.'s Dot Pad SDK, which is not committed: install it with the installer's --with-pad option
-// (engine/launcher/prepare_pad.py). bluetooth-pad.mjs imports the SDK, so it is loaded only when present.
+// Needs Dot Inc.'s Dot Pad SDK (committed in engine/web/core/pad/vendor/; prepare_pad.py restores it).
+// bluetooth-pad.mjs imports the SDK, so it is loaded only when present.
 const sdkFile=new URL('../../../web/core/pad/vendor/DotPadSDK-3.0.3.js',import.meta.url);
 if(!existsSync(sdkFile))test('test_hardware.mjs',{skip:'Dot Pad SDK not installed (engine/web/core/pad/vendor/DotPadSDK-3.0.3.js); run the installer with --with-pad to test the Bluetooth pad'},()=>{});
 else{
-const {BluetoothPad,cellsToHex}=await import('../../../web/core/pad/bluetooth-pad.mjs');
-const {forwardKey,packCells}=await import('../../../web/core/pad/hardware.mjs');
+const {BluetoothPad,cellsToHex,packTextCells:bleTextCells}=await import('../../../web/core/pad/bluetooth-pad.mjs');
+const {forwardKey,packCells,packTextCells,displayPacket}=await import('../../../web/core/pad/hardware.mjs');
 const {DataCodes,DotPadKey}=await import(sdkFile.href);
 const require=createRequire(import.meta.url);
 const {GameKeys}=require('../../../web/core/game-keys.js');
@@ -47,5 +47,17 @@ test('SDK disconnect notice clears the connection',async()=>{const s=await setup
 test('frames go to the text line and graphic area once',async()=>{const s=await setup();s.pad.update(frame(true));s.pad.update(frame(true));assert.equal(s.sdk.output.length,2);const [[k1,text,m1],[k2,graphic,m2]]=s.sdk.output;assert.deepEqual([k1,m1,k2,m2],['text','TextMode','graphic','GraphicMode']);assert.equal(text,'00'.repeat(20));assert.equal(graphic,'ff'.repeat(300))});
 test('only the changed area is sent again',async()=>{const s=await setup();s.pad.update(frame());const next=frame();next.time_dots[0][0]=1;s.pad.update(next);assert.deepEqual(s.sdk.output.at(-1),['text','01'+'00'.repeat(19),'TextMode']);assert.equal(s.sdk.output.length,3)});
 test('pads with another layout are rejected',async()=>{await assert.rejects(setup({rows:10,columns:30,text:0}),/Only 60×40/)});
+// "shop" in braille: s=234, h=125, o=135, p=1234 -> pin columns (23,1)(12,2)(13,2)(123,1).
+const shop=()=>{const rows=Array.from({length:4},()=>Array(40).fill(0));
+  [[[1,2],[0]],[[0,1],[1]],[[0,2],[1]],[[0,1,2],[0]]].forEach(([left,right],c)=>{left.forEach(r=>rows[r][c*2]=1);right.forEach(r=>rows[r][c*2+1]=1)});return rows;};
+test('the text line is packed in braille dot order (dots 1-3, 4-6, 7, 8)',()=>{
+  assert.equal(cellsToHex(packTextCells(shop(),0,4)),'0e13150f');
+  assert.equal(cellsToHex(bleTextCells(shop(),0,4)),'0e13150f');
+  // Row 4 (bottom) is dot 7 on the left and dot 8 on the right.
+  assert.equal(packTextCells([[0,0],[0,0],[0,0],[1,0]],0,1)[0],0x40);
+  assert.equal(packTextCells([[0,0],[0,0],[0,0],[0,1]],0,1)[0],0x80);
+});
+test('Bluetooth sends the text line in braille order',async()=>{const s=await setup();const f=frame();f.time_dots=shop();s.pad.update(f);assert.equal(s.sdk.output[0][1],'0e13150f'+'00'.repeat(16))});
+test('USB line 0 carries braille-order cells in text mode',()=>{const p=displayPacket(0,packTextCells(shop(),0,4));assert.equal(p[7],128);assert.deepEqual(Array.from(p.slice(9,13)),[0x0e,0x13,0x15,0x0f])});
 test('display packing keeps the cell bit layout',()=>{const cells=packCells([[1,0],[0,1],[1,0],[0,1]],0,1);assert.equal(cells[0],0xa5);assert.equal(cellsToHex(cells),'a5')});
 }

@@ -12,6 +12,21 @@ from engine.core.registry import Feature
 from engine.items import Action, Category, ItemDef, Store
 
 
+# Tactile exit to the village in the bottom-left corner (user test 2): the same small solid doorway
+# triangle as the home and farm exits (columns 0-2, rows 33-37), with a hitbox around it.
+EXIT_ARROW = ('001', '011', '111', '011', '001')
+EXIT_ARROW_X, EXIT_ARROW_Y = 1, 35
+EXIT_HITBOX = dict(id='fishing_exit', type='fishing_hitbox', skip_grid=True, x=2, y=35, width=5, height=7,
+                   hit_width=7, hit_height=9, label='Village', tts='Village. Leave the lake.',
+                   hover_sfx='hover_navigation', action='travel:town')
+# Pins the lake outline never enters (left, top, right, bottom, inclusive): the hitbox (columns 0-5,
+# rows 31-39) plus one lowered pin above it and to its right.
+EXIT_ZONE = (0, 30, 6, 39)
+# Lake outline columns: symmetric again, two pins in from each side (user test 2: the round outline
+# already passes above and right of the corner exit, nearest pin (8, 31)).
+LAKE_LEFT, LAKE_RIGHT_MARGIN = 2, 3
+
+
 class Fishing(Feature):
     name = "fishing"
 
@@ -24,8 +39,9 @@ class Fishing(Feature):
 
     def register(self, reg):
         self.register_items(reg)
+        reg.sound("splash", "audio/splash.mp3")
         reg.owns("fishing_target", "fishing_last_catch", "fishing_attempts", "rod_casts", "rod_catches")
-        reg.page("fishing", objects=self.page_objects, scene=self.draw_lake, press=self.cast, single_press=True,
+        reg.page("fishing", objects=self.page_objects, scene=self.draw_lake, press=self.press, single_press=True,
                  arrival=self.arrival, detail=self.detail)
         reg.state("fishing", self.public_state)
         reg.shop_item("fishing_rod", self.buy_rod, category=Category.TOOL)
@@ -68,9 +84,8 @@ class Fishing(Feature):
         return "Fishing lake." if self.engine.resources.get("fishing_rod") else "Fishing lake. Buy a fishing rod"
 
     def detail(self):
-        if self.engine.resources.get("fishing_rod"):
-            return "Fishing lake. Follow the water sound. Tap to fish."
-        return "Fishing lake. Buy a fishing rod to catch fish."
+        """Location description: the place only (instructions are in the arrival text and the guide)."""
+        return "Fishing lake."
 
     def shop_sell_rows(self):
         e = self.engine
@@ -100,8 +115,9 @@ class Fishing(Feature):
 
     def lake_geometry(self):
         pad = self.engine.dotpad
-        return {'x': (pad.width-1)/2, 'y': (pad.height-1)/2,
-                'rx': (pad.width-5)/2, 'ry': (pad.height-5)/2}
+        left, right = LAKE_LEFT, pad.width-LAKE_RIGHT_MARGIN
+        return {'x': (left+right)/2, 'y': (pad.height-1)/2,
+                'rx': (right-left)/2, 'ry': (pad.height-5)/2}
 
     def inside_lake(self, x, y):
         g = self.lake_geometry()
@@ -119,7 +135,16 @@ class Fishing(Feature):
         exit_left.update(direction='left', x=3, y=e.dotpad.height-5)
         exit_right = e.back_arrow('fishing_exit_right', 'Village', 'travel:town')
         exit_right.update(direction='right', x=e.dotpad.width-4, y=5)
-        return [exit_left, exit_right]
+        return [exit_left, exit_right, dict(EXIT_HITBOX)]
+
+    def press(self, x, y):
+        """A press on the corner exit leaves the lake; any other press is a cast."""
+        e = self.engine
+        if e.current_page == 'fishing' and not (e.paused or e.sleep_until is not None):
+            exit_obj = next((o for o in e.get_objects() if o.get('id') == EXIT_HITBOX['id']), None)
+            if exit_obj is not None and e.object_contains(exit_obj, x, y):
+                return e.perform_action(exit_obj['action'], exit_obj)
+        return self.cast(x, y)
 
     def draw_lake(self):
         g = self.lake_geometry()
@@ -127,6 +152,7 @@ class Fishing(Feature):
             angle = math.tau*i/720
             self.engine.dotpad.set_dot(round(g['x']+g['rx']*math.cos(angle)),
                                        round(g['y']+g['ry']*math.sin(angle)))
+        self.engine.draw_icon_pattern(EXIT_ARROW_X, EXIT_ARROW_Y, EXIT_ARROW)
 
     def public_state(self):
         e = self.engine

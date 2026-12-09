@@ -51,7 +51,7 @@ def check_setup(root=ROOT, get_version=version, python_version=None, synthesize=
             # Piper's exact engine version is part of the voice cache identity.
             if name == "piper-tts":
                 valid = installed == "1.8.0"
-            add(name, valid, installed, "Run install-mac.command or install-windows.bat to install engine/requirements.txt.")
+            add(name, valid, installed, "Run START_WINDOWS.bat or START_LINUX.sh to install engine/requirements.txt.")
         except PackageNotFoundError:
             add(name, False, "Not installed", "Run the setup file in this project folder.")
 
@@ -77,7 +77,7 @@ def check_setup(root=ROOT, get_version=version, python_version=None, synthesize=
     sdk_ok = valid_model_file(sdk, PAD_FILES["DotPadSDK-3.0.3.js"])
     warn("Bluetooth pad SDK (optional)", sdk_ok, "Installed" if sdk_ok else "Not installed or damaged: " + str(sdk),
          "Only the Bluetooth pad needs it; the game, the USB pad and hand tracking work without it. "
-         "To add it, run install-windows.bat --with-pad or install-mac.command --with-pad.")
+         "To add it, run python engine/launcher/setup_game.py --with-pad.")
 
     config = None
     try:
@@ -96,7 +96,7 @@ def check_setup(root=ROOT, get_version=version, python_version=None, synthesize=
             broken = [str(path) for path, extension in ((model, ".onnx"), (model_config, ".onnx.json"))
                       if not valid_model_file(path, expected.get(extension))]
             add("Voice: " + profile, not broken, entry["model"] if not broken else "Missing or damaged: " + ", ".join(broken),
-                "Run install-mac.command or install-windows.bat again. Missing and damaged voice files are downloaded automatically.")
+                "Run START_WINDOWS.bat or START_LINUX.sh again. Missing and damaged voice files are downloaded automatically.")
     except (OSError, ValueError, KeyError, TypeError, AssertionError):
         add("Voice configuration", False, "engine/config/speech.json is missing or invalid", "Restore engine/config/speech.json.")
 
@@ -126,7 +126,7 @@ def check_setup(root=ROOT, get_version=version, python_version=None, synthesize=
                         "Generated valid WAV in temporary storage")
                 except Exception as error:
                     add("Voice synthesis: " + profile, False, str(error),
-                        "Run install-mac.command or install-windows.bat again and check the reported package or voice error.")
+                        "Run START_WINDOWS.bat or START_LINUX.sh again and check the reported package or voice error.")
 
     return {"ready": all(check["ok"] for check in checks), "platform": platform.platform(),
             "python": sys.executable, "voice_synthesis_requested": synthesize, "checks": checks,

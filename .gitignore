@@ -96,8 +96,13 @@ desktop.ini
 # The old locations models/, .cache/ and output/ stay ignored below until they are migrated.
 /.audio/
 
-# Dot Inc. DotPadSDK: download locally, not committed (see engine/web/core/pad/README.md)
-/engine/web/core/pad/vendor/DotPadSDK-*
+# Dot Inc. DotPadSDK 3.0.3 is committed in engine/web/core/pad/vendor/ (see README.md, "License note").
 
 # Claude Code per-user settings (the shared .claude/CLAUDE.md is committed)
 .claude/
+
+# Local AI agent working files (never uploaded)
+.agent/
+
+# Launcher downloads (scrcpy); fetched again with a pinned SHA-256 when missing.
+/tools/

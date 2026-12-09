@@ -5,8 +5,9 @@ The lake: a hidden target that moves after every cast and each morning, distance
 | Item | Value |
 |---|---|
 | Code | `feature.py` (`Fishing`) |
-| Pages | `fishing` (lake outline drawn as the page scene; a press casts; single press per hold; arrival and location texts) |
-| Actions | none; casting is the page's `press` hook |
+| Pages | `fishing` (lake outline and the exit arrow drawn as the page scene; a press on the exit leaves, any other press casts; single press per hold; arrival and location texts) |
+| Actions | none; casting is the page's `press` hook (`Fishing.press`: the exit hitbox first, then `cast`) |
+| Object types | `fishing_hitbox` (`fishing_exit`, invisible hitbox over the exit arrow, `travel:town`); keyboard arrows `fishing_exit_left`/`fishing_exit_right` (`arrow`, `travel:town`) |
 | Owned engine attributes (save format) | `fishing_target`, `fishing_last_catch`, `fishing_attempts`, `rod_casts`, `rod_catches` |
 | Resource keys created | `resources["fishing_rod"]`, `resources["fish"]` |
 | Shared attributes written | `resources["coin"]` (via `add_resource`); spends time with `consume_time("fish")` |
@@ -20,8 +21,8 @@ The lake: a hidden target that moves after every cast and each morning, distance
 | Engine API provided | `fishing_config()` (seafood; cooking in core), `cast_fishing(x, y)` (tests), `get_fish_price(fish_id)` (shop, for seafood dish prices) |
 | Engine API used | `get_mineral_price` (mining), `boost_rare_weights`, `loot_amount` (seafood), `market_price` (village), `item_destroyed_event` (core) |
 | Config | `engine/config/game.json` → `fishing.*`, `resources.fishing_rod`, `resources.fish`, `time.action_costs.fish` |
-| Client (web) | `game/fishing/client.js` (lake task text with and without a rod, empty-list help); sound `game/fishing/audio/splash.mp3`; texture `engine/web/spectator/assets/items2.png` (fish and fish dishes). The lake sonar is still in `engine/web/core/game-audio.js` (follow-up F16) |
-| Tests | `engine/tests/python/audio/test_gameplay_audio.py`, `engine/tests/python/audio/test_sound_events.py`, `game/fishing/tests/test_fishing_audio.cjs` (client sounds) |
+| Client (web) | `game/fishing/client.js` (lake task text with and without a rod, empty-list help); sound `game/fishing/audio/splash.mp3`; texture `engine/web/spectator/assets/items2.png` (fish and fish dishes). The lake sonar is still in `engine/web/core/game-audio.js` (follow-up F16). Sounds registered with `reg.sound` in `feature.py`: `splash`; the server puts them on the game page (`engine/server/features.py`). `client.js` is added to the game page automatically, load position `order.ClientScripts.FISHING`. |
+| Tests | `engine/tests/python/audio/test_gameplay_audio.py`, `engine/tests/python/audio/test_sound_events.py`, `game/fishing/tests/test_fishing_audio.cjs` (client sounds), `game/fishing/tests/test_exit.py` (exit arrow, its action, lake clear of the exit corner, targets inside the lake) |
 
 ## Gameplay
 
@@ -40,3 +41,7 @@ Rarity is never spoken. A catch plays splash; a high-grade catch plays splash an
 ## Rowan and shelter update
 
 `loot_amount(..., activity="fishing")` scopes Rowan's fish-soup double yield to fishing and mining.
+
+## Exit arrow
+
+User test 2: the lake has a tactile exit in the bottom-left corner, the same small solid doorway triangle as the home and farm exits (`('001','011','111','011','001')` drawn at column 1, row 35: columns 0-2, rows 33-37). The `fishing_exit` hitbox (centre (2, 35), hit area 7x9: columns 0-5, rows 31-39) says "Village" on hover (navigation hover sound); a press there travels to the village (`travel:town`, the same action as the keyboard Left/Right exits) without casting, with or without a rod. The lake outline is symmetric (columns 2 and 57, centre x 29.5, `rx` 27.5; after feedback the two-pin shift made for the exit was undone) and still keeps out of `EXIT_ZONE` = columns 0-6, rows 30-39 (the hitbox plus one lowered pin): its nearest pin to the arrow is (8, 31), so the whole corner is outside the lake and hidden targets (within 0.7 of the radii) stay well away from it.

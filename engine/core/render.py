@@ -28,26 +28,32 @@ class Rendering:
             scene()
         self.draw_time_bar()
 
-    def draw_room(self, doors=('left', 'right'), door_rows=(22, 30)):
-        """Room under the icon row (home and shop): divider, side walls with doorways, floor, doorway arrows.
+    def draw_divider(self):
+        """Double line between a scene (rows 0-23) and the bottom icon row (rows 29-39).
 
-        Tactile design rules (README.md): the doorway arrows are small solid triangles, and the walls
-        stop two pins above and below them and one pin beside them, so the arrows never touch a wall.
-        """
+        Two touching full-width lines (rows 26 and 27): two lowered rows separate them from the scene
+        above and one from the icon frames below (engine.display.icons.DIVIDER_ROWS)."""
+        from engine.display.icons import DIVIDER_ROWS
         pad = self.dotpad
-        pad.draw_line(0, 12, pad.width - 1, 12)
-        pad.draw_line(0, 13, pad.width - 1, 13)
-        pad.draw_line(4, 39, 55, 39)
-        low, high = door_rows
-        for y in range(13, 40):
-            for x, side in ((4, 'left'), (55, 'right')):
-                if side in doors and low <= y <= high:
-                    continue
-                pad.set_dot(x, y)
+        for y in DIVIDER_ROWS:
+            pad.draw_line(0, y, pad.width - 1, y)
+
+    # Doorway arrows at the scene's side edges, below the home furniture (rows 10-14): where they were
+    # before the menu moved to the bottom, 14 rows higher.
+    DOOR_ARROW_Y = 12
+
+    def draw_room(self, doors=('left', 'right')):
+        """Room above the menu row (home and shop): the divider and the doorway arrows.
+
+        No walls or floor: the outermost outline around the whole display was felt as one more object
+        (user test 1). The arrows are small solid triangles at the side edges; furniture keeps two
+        lowered pins away from them.
+        """
+        self.draw_divider()
         if 'left' in doors:
-            self.draw_icon_pattern(1, 26, ('001', '011', '111', '011', '001'))
+            self.draw_icon_pattern(1, self.DOOR_ARROW_Y, ('001', '011', '111', '011', '001'))
         if 'right' in doors:
-            self.draw_icon_pattern(58, 26, ('100', '110', '111', '110', '100'))
+            self.draw_icon_pattern(58, self.DOOR_ARROW_Y, ('100', '110', '111', '110', '100'))
 
     def draw_solid_pattern(self, cx, cy, rows):
         """Centered pattern: '1' raises a dot, '0' clears it, any other character leaves it."""

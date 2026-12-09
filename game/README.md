@@ -28,8 +28,8 @@ Each feature README is a table of what it owns (engine attributes = save format)
 | `__init__.py` | `from game.<name>.feature import <Class> as Feature` |
 | `feature.py` | The `Feature` subclass (more modules if needed, e.g. farming's `care.py`, `market.py`, `drawing.py`) |
 | `README.md` | The ownership table |
-| `client.js` | Optional. What the game page shows for this feature's pages, registered with `DotdewPages.register({...})` (task texts, status lines, hidden object types, empty-list help) or `DotdewPages.every(ms, fn)` |
-| `audio/`, `assets/` | Optional. Sounds and texture sheets, served at `/static/features/<name>/audio/` and `/assets/` |
+| `client.js` | Optional. What the game page shows for this feature's pages, registered with `DotdewPages.register({...})` (task texts, status lines, hidden object types, empty-list help) or `DotdewPages.every(ms, fn)`. The server adds it to the game page automatically when the feature is enabled; it loads after the scripts listed in `engine/core/order.py` `ClientScripts`, in `ENABLED` order |
+| `audio/`, `assets/` | Optional. Sounds and texture sheets, served at `/static/features/<name>/audio/` and `/assets/`. Each sound the browser plays is registered in `feature.py` with `reg.sound(name, "audio/<file>.mp3")` |
 | `tests/` | Optional. `test_*.py` (needs `__init__.py`), `test_*.cjs`, `test_*.mjs` |
 
 ## Adding a feature: example
@@ -63,7 +63,7 @@ class Greenhouse(Feature):
         return e.response(tts=f"Greenhouse level {e.greenhouse_level}.")
 ```
 
-Then add `"greenhouse"` to `ENABLED` in `game/__init__.py` (approval: it changes the registration order every feature shares). Things other features or the engine must know go through **events** (`reg.on`, `registry.run`; list in `engine/core/registry.py` `EVENTS`) and **slots** (`reg.slot`, `reg.contribute`, e.g. `inventory.items`, `shop.buy_items`, `home.objects`). Use `reg.expose(name, fn)` only for methods tests or tools call on the engine, or for features that already depend on each other; every exposed name is listed in `engine/tests/python/core/test_registry.py`. A browser `client.js` also needs one script tag in `engine/web/game.html`, and a new sound needs entries in `engine/web/core/game-audio.js` and `engine/launcher/check_setup.py` (all engine changes, so approval).
+Then add `"greenhouse"` to `ENABLED` in `game/__init__.py` (approval: it changes the registration order every feature shares). Things other features or the engine must know go through **events** (`reg.on`, `registry.run`; list in `engine/core/registry.py` `EVENTS`) and **slots** (`reg.slot`, `reg.contribute`, e.g. `inventory.items`, `shop.buy_items`, `home.objects`). Use `reg.expose(name, fn)` only for methods tests or tools call on the engine, or for features that already depend on each other; every exposed name is listed in `engine/tests/python/core/test_registry.py`. A browser `client.js` needs no engine change: put it in `game/greenhouse/` and the page loads it. A new sound is `reg.sound("name", "audio/name.mp3")` in `register()` plus the file in `game/greenhouse/audio/`; a server `one_shot` sound event with that name plays it at the default one-shot gain (0.8). A custom gain or channel (work loop, spatial) and the setup check's file list (`engine/launcher/check_setup.py`) are still engine changes, so approval.
 
 ## Gameplay
 

@@ -2,8 +2,8 @@
 
 The game runs without it: only the Bluetooth button needs the SDK; the USB pad and hand tracking do not.
 Files come from Dot Inc.'s public SDK guide at a fixed commit and are checked against a pinned size and
-SHA-256 before they are used. Run through the installer (install-windows.bat --with-pad or
-install-mac.command --with-pad) or directly: python engine/launcher/prepare_pad.py
+SHA-256 before they are used. The launcher's install step (START_WINDOWS.bat / START_LINUX.sh) runs it; to run
+it directly: python engine/launcher/prepare_pad.py
 """
 from pathlib import Path
 import sys

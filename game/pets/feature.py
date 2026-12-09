@@ -11,6 +11,7 @@ from .patterns import ICON_PATTERNS, SCENE_PATTERNS, DETAIL_PATTERNS
 class Pets(Feature):
     name='pets'
     def register(self,r):
+        for name in ('dog_main','dog_routine','cat_main','cat_routine'):r.sound(name,f'audio/{name}.mp3')
         r.owns('pets','pet_next_id','pet_selected','pet_contact','pet_pose_until','pet_active','pet_adoption','pet_motion')
         r.on('reset',self.reset)
         r.on('before_state',self.pet_idle)
@@ -45,8 +46,12 @@ class Pets(Feature):
         self.engine.pet_contact=None;self.engine.pet_pose_until=None
         self._pet_session.clear();self._pet_feedback=None
     def selected(self):return next((a for a in self.engine.pets if a['id']==self.engine.pet_selected),None)
-    def button(self,id,label,i,action,symbol='tool'):
-        return dict(id='pet_'+id,type='pet_button',x=8+14*(i%4),y=6+10*(i//4),width=12,height=10,hit_width=12,hit_height=10,label=label,tts=label+'.',action=action,symbol=symbol)
+    def slot(self,i,row=None):
+        """Grid slot i (13x11 frame, 11x9 hit area); row overrides the grid row (pet_detail: bottom row)."""
+        g=self.engine.icon_layout.grid;x,y=g.slot(i//g.columns if row is None else row,i%g.columns)
+        return dict(x=x,y=y,width=g.width,height=g.height,hit_width=g.width-2,hit_height=g.height-2)
+    def button(self,id,label,i,action,symbol='tool',row=None):
+        return dict(id='pet_'+id,type='pet_button',**self.slot(i,row),label=label,tts=label+'.',action=action,symbol=symbol)
     def back(self,page,label='Back'):return self.engine.back_arrow('pet_back',label,'pet:'+page)
     def care_objects(self):
         # The Care page shows the home scene, so the arrow keys travel like on the home page
@@ -61,16 +66,18 @@ class Pets(Feature):
     def objects(self):
         rows=[]
         for i,a in enumerate(self.engine.pets):
-            rows.append(dict(id='pet_'+str(a['id']),type='pet_icon',species=a['species'],x=8+(i%4)*14,y=6+(i//4)*10,width=12,height=10,hit_width=12,hit_height=10,label=a['name'],short=self.describe(a),tts=self.describe(a)+' Select to care for your pet.',action='pet:open:'+str(a['id'])))
+            rows.append(dict(id='pet_'+str(a['id']),type='pet_icon',species=a['species'],**self.slot(i),label=a['name'],short=self.describe(a),tts=self.describe(a)+' Select to care for your pet.',action='pet:open:'+str(a['id'])))
         return rows+[self.back('detail')]
     def detail_objects(self):
         a=self.selected()
         if not a:return [self.back('list')]
         actions=[('give','Give something','food'),('gift','Receive','crop'),('list','Change pet','tool'),('release','Let pet go','nav_down')]
-        buttons=[self.button(k,label,i,'pet:'+k,symbol) for i,(k,label,symbol) in enumerate(actions)]
+        # Action icons in the bottom row, the pet above them (like the scene pages).
+        buttons=[self.button(k,label,i,'pet:'+k,symbol,row=self.engine.icon_layout.grid.rows-1) for i,(k,label,symbol) in enumerate(actions)]
         x,y=self.position(a,True)
         body=dict(id='pet_body',type='pet_body',skip_grid=True,x=x,y=y,width=36,height=24,hit_width=36,hit_height=24,label=a['name'],short=self.describe(a),tts=self.describe(a)+' Move your hand over the animal to pet it.',action='')
-        if a['gift']:buttons.append(dict(id='pet_gift',type='pet_button',skip_grid=True,x=54,y=32,width=8,height=8,hit_width=8,hit_height=8,label='Gift',tts='Gift. Select to collect.',symbol='crop',action='pet:gift'))
+        # A ready gift: one more icon in the top-right slot, right of the pet (x 4-43 at most).
+        if a['gift']:buttons.append(dict(id='pet_gift',type='pet_button',skip_grid=True,**self.slot(3,row=0),label='Gift',tts='Gift. Select to collect.',symbol='crop',action='pet:gift'))
         return buttons+[body,self.back('care')]
     def give_objects(self):
         a=self.selected()
@@ -168,15 +175,35 @@ class Pets(Feature):
         if m is None:
             m=dict(next=now+random.uniform(3,5),dx=0,dy=0,pose='sitting',left=False);e.pet_motion[key]=m
         if now>=m['next'] and not e.paused and not e.day_ended:
-            m.update(next=now+random.uniform(3,5),dx=random.randint(-2,2),dy=random.randint(0,1))
+            if self.hand_on(a,m):m['next']=now+random.uniform(3,5)   # calm: stays put under the hand
+            else:m.update(next=now+random.uniform(3,5),dx=random.randint(-2,2),dy=random.randint(0,1))
         return m
+    # Drawing centres. Detail: the 36x24 figure in rows 1-25, x 4-43, above the bottom icon row and
+    # left of the gift icon. Home: the 7x5 figure below the research chest and stove (game/home), where
+    # it was before the menu moved to the bottom, 14 rows higher: x 38-46, rows 17-22.
+    DETAIL_CENTRE=(24,13)
+    HOME_CENTRE=(42,19)
+    HAND_MARGIN=2
+    def box(self,a,m,detail):
+        """(x, y, width, height) of the pet drawing for motion m."""
+        if detail:return self.DETAIL_CENTRE[0]+m['dx'],self.DETAIL_CENTRE[1]+m['dy'],36,24
+        return self.HOME_CENTRE[0]+max(-1,min(1,m['dx'])),self.HOME_CENTRE[1]+m['dy'],7,5
+    def hand_on(self,a,m):
+        """The player's hand (the pointer) rests on the pet or within HAND_MARGIN pins of it on the page
+        that shows it: the pet then keeps still (owner feedback, user test 2)."""
+        e=self.engine;px,py=e.last_pointer
+        if px is None or py is None:return False
+        if e.current_page=='pet_detail' and e.pet_selected==a['id']:detail=True
+        elif e.current_page in ('home','care') and not e.day_ended and self.active() is a:detail=False
+        else:return False
+        x,y,w,h=self.box(a,m,detail);left,top=x-w//2-self.HAND_MARGIN,y-h//2-self.HAND_MARGIN
+        return left<=px<=left+w-1+2*self.HAND_MARGIN and top<=py<=top+h-1+2*self.HAND_MARGIN
     def pose(self,a):
         if self.engine.day_ended or self.engine.time_used_cells>=self.engine.time_total_cells*.75:return 'sleeping'
         if a['sick']:return 'unwell'
         return self.motion(a)['pose']
     def position(self,a,detail=False):
-        m=self.motion(a)
-        return (29+m['dx'],25+m['dy']) if detail else (42+max(-1,min(1,m['dx'])),33+m['dy'])
+        return self.box(a,self.motion(a),detail)[:2]
     def rows(self,a):
         rows=DETAIL_PATTERNS[a['species']][self.pose(a)]
         return tuple(r[::-1] for r in rows) if self.motion(a)['left'] else rows
