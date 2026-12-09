@@ -276,6 +276,9 @@
 
 .dv-card[data-frame="oval"]{border-radius:50%;padding:17px 12px}
 .dv-card[data-frame="diamond"]{border:0;background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 1 L99 50 L50 99 L1 50 Z' fill='%23fff3df' stroke='%23c65300' stroke-width='2'/%3E%3C/svg%3E");background-size:100% 100%;padding:24px 18px}
+.dv-card[data-kind="tab"]{min-height:0;align-self:end;padding:10px 6px;background:#cdb383;border-radius:8px 8px 0 0;border-bottom-width:4px}
+.dv-card[data-kind="tab"].is-selected{background:#fff3df;border-bottom-color:#fff3df}
+.dv-card[data-kind="tab"].is-selected::after{content:none}
 .dv-card.dv-placeholder{min-height:118px;display:flex;align-items:center;justify-content:center}.dv-placeholder strong{overflow-wrap:anywhere;max-width:90%}
 
 /* Readable accents; green text is reserved for dark surfaces. */

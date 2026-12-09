@@ -31,8 +31,8 @@ class Rendering:
     def draw_divider(self):
         """Double line between a scene (rows 0-23) and the bottom icon row (rows 29-39).
 
-        Two full-width lines two pins apart (rows 25 and 27): two lowered rows separate them from the
-        scene above and from the icon frames below (engine.display.icons.DIVIDER_ROWS)."""
+        Two touching full-width lines (rows 26 and 27): two lowered rows separate them from the scene
+        above and one from the icon frames below (engine.display.icons.DIVIDER_ROWS)."""
         from engine.display.icons import DIVIDER_ROWS
         pad = self.dotpad
         for y in DIVIDER_ROWS:

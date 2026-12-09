@@ -131,18 +131,19 @@ class Style:
 
 # The one place to change a category's frame, symbol or inventory page. Read through style_of() by
 # the icons and directly by the inventory for page groups. Categories sharing a page number share a
-# group of pages (e.g. seeds and crops); each group starts on a new page.
+# group of pages, one inventory tab (game/inventory TABS: food with gold first, seeds and crops,
+# minerals and fish, tools and special supplies); each group starts on a new page.
 CATEGORY_STYLE = {
     Category.GOLD:    Style(Frame.SINGLE, "coin", 1),
-    Category.USABLE:  Style(Frame.DOUBLE, None, 1),
-    Category.SUPPLY:  Style(Frame.SINGLE, "tool", 1),
-    Category.FOOD:    Style(Frame.DOUBLE, None, 2),
-    Category.SEED:    Style(Frame.SINGLE, "seed", 3),
-    Category.CROP:    Style(Frame.SINGLE, "crop", 3),
-    Category.FISH:    Style(Frame.SINGLE, "fish", 4),
-    Category.MINERAL: Style(Frame.SINGLE, "mineral", 5),
-    Category.TOOL:    Style(Frame.SINGLE, "tool", 5),
-    Category.PRODUCT: Style(Frame.SINGLE, None, 5),
+    Category.USABLE:  Style(Frame.DOUBLE, None, 4),
+    Category.SUPPLY:  Style(Frame.SINGLE, "tool", 4),
+    Category.FOOD:    Style(Frame.DOUBLE, None, 1),
+    Category.SEED:    Style(Frame.SINGLE, "seed", 2),
+    Category.CROP:    Style(Frame.SINGLE, "crop", 2),
+    Category.FISH:    Style(Frame.SINGLE, "fish", 3),
+    Category.MINERAL: Style(Frame.SINGLE, "mineral", 3),
+    Category.TOOL:    Style(Frame.SINGLE, "tool", 4),
+    Category.PRODUCT: Style(Frame.SINGLE, None, 4),
 }
 
 

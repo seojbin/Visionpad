@@ -171,7 +171,7 @@ class Village(Feature):
                  tts='Fishing lake. Go south.', action='travel:fishing'),
         ]
 
-    # Town map, rows 0-22 above the divider (rows 25/27) and the menu row. Every shape keeps at least
+    # Town map, rows 0-22 above the divider (rows 26/27) and the menu row. Every shape keeps at least
     # two lowered pins from every other shape, and the south arrow two lowered rows from the divider.
     ROAD_X = 18                 # north-south road: lines at x 17 and 19, one lowered pin between
     ROAD_Y = 11                 # east-west road: lines at y 10 and 12 (the home page's doorway row)

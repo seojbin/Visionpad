@@ -43,7 +43,8 @@ class LakeExitTests(unittest.TestCase):
 
     def test_lake_still_spans_the_pad(self):
         g = self.fishing.lake_geometry()
-        self.assertEqual(round(g["x"] - g["rx"]), 4)                 # two pins in from the old left edge
+        self.assertEqual(round(g["x"] - g["rx"]), 2)                 # symmetric: two pins in from each side
+        self.assertEqual(g["x"], (self.e.dotpad.width - 1) / 2)
         self.assertEqual(round(g["x"] + g["rx"]), self.e.dotpad.width - 3)
         self.assertEqual(round(g["y"] - g["ry"]), 2)
         self.assertEqual(round(g["y"] + g["ry"]), self.e.dotpad.height - 3)

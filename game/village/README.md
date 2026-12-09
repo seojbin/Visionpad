@@ -46,7 +46,7 @@ Prices are rounded down after the day's change; an active sale-boost food applie
 
 ## Town scene layout
 
-User test 2: the scene fills rows 0-22 above the divider (`draw_divider`, rows 25 and 27) and the menu row (shop, Rowan, mine, fishing lake). Roads are two raised lines with one lowered pin between them (three pins wide); every road line stops two lowered pins short of the arrows and the shop. The shop building is engraved (a solid block with lowered eaves, windows and door), and its hitbox carries `filled_by_design=True` for the tactile audit.
+User test 2: the scene fills rows 0-22 above the divider (`draw_divider`, rows 26 and 27) and the menu row (shop, Rowan, mine, fishing lake). Roads are two raised lines with one lowered pin between them (three pins wide); every road line stops two lowered pins short of the arrows and the shop. The shop building is engraved (a solid block with lowered eaves, windows and door), and its hitbox carries `filled_by_design=True` for the tactile audit.
 
 | Shape | Hitbox | Centre (x, y) | Box (pins) | Drawing |
 |---|---|---|---|---|

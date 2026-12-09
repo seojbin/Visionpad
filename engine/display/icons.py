@@ -54,8 +54,9 @@ class IconGrid:
 
 
 # Pages with a scene above a menu row: the scene keeps to rows 0-SCENE_BOTTOM, a double line at
-# DIVIDER_ROWS separates it from the bottom icon row (y 29-39), two pins from each side.
-DIVIDER_ROWS = (25, 27)
+# DIVIDER_ROWS separates it from the bottom icon row (y 29-39): two touching lines, felt as one thick
+# bar (user test 2), two lowered rows below the scene and one above the icon frames.
+DIVIDER_ROWS = (26, 27)
 SCENE_BOTTOM = 23
 
 
@@ -156,7 +157,7 @@ SYMBOLS = {
                 '0001000',
                 '0111110',
                 '1000001',
-                '1000001'),
+                '1111111'),   # bottom closed (user test 2): the body is one closed shape
     'bed':     ('100000000',
                 '100000000',
                 '111100000',
@@ -259,7 +260,7 @@ class IconRenderer:
     # Shared symbol vocabulary (tactile design rules in README.md, sources there).
     # Symbols shown together differ in structure class, not only in outline shape (Gill & James 1973):
     #   solid: seed, arrows | open lines: crop, tool, bed, check, bag | closed: mineral, water, page, pot
-    #   closed + feature: fish (tail), coin (centre pin), person (solid head on open shoulders)
+    #   closed + feature: fish (tail), coin (centre pin), person (solid head on a closed body)
     # 14 symbols, at most 9x7 pins so a lowered pin always separates them from the 13x11 frame.
     # Small signs (arrows, the person's head, the tool head) may be solid; anything wider is an
     # outline with a lowered interior. Old names (bed's "chest", "rowan", "nav_up" ...) are aliases.

@@ -145,7 +145,7 @@ class Shop(Feature):
         ]
         return base + self.choice_spatial_objects() + [self.engine.back_arrow("shop_choice_back", "Back to village", "return_scene")]
 
-    # Shop interior, rows 0-22 above the divider (rows 25/27) and the menu row. Back wall (rows 2-10):
+    # Shop interior, rows 0-22 above the divider (rows 26/27) and the menu row. Back wall (rows 2-10):
     # calendar, shopkeeper, prize wheel. Front (rows 14-22): three counters under them. Every shape
     # keeps at least two lowered pins from the others and from the doorway arrow (x 0-2, rows 10-14).
     # Furniture is engraved (user test 2): a solid block with lowered details, easier to find and

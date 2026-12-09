@@ -70,3 +70,20 @@ class InteractionFixes(unittest.TestCase):
             clock.return_value=301.6;s1=e.get_state();m1=e.dotpad.matrix
         self.assertEqual(s0['pasture']['breath_offset']-s1['pasture']['breath_offset'],1)
         for y in range(4,25):self.assertEqual(m0[y][14:46],m1[y-1][14:46])
+    def test_detail_animal_keeps_still_under_the_hand(self):
+        e=self.e;e.travel_to('pasture')
+        for k in ('chicken','sheep'):
+            with self.subTest(kind=k):
+                e.perform_action('animal:open:'+k,{})
+                with patch('game.pasture.feature.time.monotonic') as clock:
+                    clock.return_value=300;e.last_pointer=(None,None);e.get_state()
+                    r=e.registry.features['pasture'].brush_region()
+                    e.last_pointer=(r['x']+r['width']//2,r['y']+r['height']//2)   # the hand rests on the drawing
+                    still=[r[:] for r in e.dotpad.matrix]
+                    for t in (301.6,303.1,304.6):
+                        clock.return_value=t;e.get_state()
+                        self.assertEqual(e.dotpad.matrix,still,t)
+                    e.last_pointer=(2,2)                                            # hand off the animal: it breathes again
+                    clock.return_value=307.6;e.get_state()   # a moment it would be one row up
+                    self.assertNotEqual(e.dotpad.matrix,still)
+                e.perform_action('return_scene',{})

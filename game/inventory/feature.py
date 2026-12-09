@@ -1,9 +1,14 @@
-"""F2 inventory: owned items on pages of twelve, built from the item registry (engine/items).
+"""F2 inventory: four tabs over owned items, built from the item registry (engine/items).
 
-Pages follow CATEGORY_STYLE: its page number groups categories (gold, usable items and supplies;
-food; seeds and crops; fish; minerals, tools and products), categories keep their declaration order
-inside a group, then each item's `order`. A group that does not fit continues on the next page;
-the next group starts a new page. Empty items are hidden; gold is always shown.
+The top row of the twelve-slot grid holds the four tabs (TABS); the two rows below hold the
+current tab's items, eight per page. A tab is one CATEGORY_STYLE page group (food with gold first;
+seeds and crops; fish and minerals; tools, usable items, supplies and products); categories keep
+their declaration order inside a tab, then each item's `order`. A tab with more than eight items
+continues on its next page. Empty items are hidden; gold is always shown, so the food tab always
+has a page. A tab with nothing to show has no page: its tab stays and says so.
+
+Pages are numbered across all tabs (inventory_page), so Left/Right and the page buttons under the
+pad still run through every page in order; selecting a tab jumps to its first page.
 
 Engine attributes (save format): inventory_page, inventory_page_count.
 """
@@ -12,10 +17,16 @@ from engine.core.registry import Feature
 from engine.items import CATEGORY_STYLE, Category, Frame, ItemDef, Store, style_of
 
 POSITIONS = [
-    (9, 5), (23, 5), (37, 5), (51, 5),
     (9, 15), (23, 15), (37, 15), (51, 15),
     (9, 25), (23, 25), (37, 25), (51, 25)
 ]
+# CATEGORY_STYLE page group -> (tab label, symbol drawn in the tab), left to right.
+TABS = {
+    1: ("Food", "pot"),
+    2: ("Seeds and crops", "seed"),
+    3: ("Fish and minerals", "mineral"),
+    4: ("Tools", "tool"),
+}
 
 
 class Inventory(Feature):
@@ -35,9 +46,14 @@ class Inventory(Feature):
                  panel=lambda: (self.engine.inventory_page, self.engine.inventory_page_count, None),
                  detail=lambda: "Inventory. Select an item to use.")
         reg.action("inventory_page:", self.turn_page)
+        reg.action("inventory_tab:", self.open_tab)
         reg.icon("resource", style=self.icon_style)
+        # Tabs sit on the grid's top row but draw themselves (draw_tab): the selected one is open below.
+        reg.icon("inventory_tab", skip=lambda o: True)
+        reg.renderer("inventory_tab", self.draw_tab)
+        reg.hover_sfx("inventory_tab", "hover_navigation")
         reg.hover_sfx("resource", "hover_resource")
-        reg.state("inventory", lambda: {"page": self.engine.inventory_page + 1, "pages": self.engine.inventory_page_count})
+        reg.state("inventory", self.public)
         reg.on("reset", self.reset, order=order.Reset.INVENTORY)
         reg.expose("open_inventory", self.open)
         reg.expose("get_inventory_objects", self.page_objects)
@@ -57,41 +73,66 @@ class Inventory(Feature):
 
     # ---- page ----
 
-    def entries(self):
-        """(item, count) for every item to show, in page order."""
+    def entries(self, group):
+        """(item, count) for every item to show in one tab (CATEGORY_STYLE page group), in order."""
         e = self.engine
-        items = e.registry.items
-        groups = sorted({style.page for style in CATEGORY_STYLE.values()})
         result = []
-        for group in groups:
-            for category in Category:
-                if CATEGORY_STYLE[category].page != group:
-                    continue
-                for item in items.by_category(category):
-                    count = item.store.get(e)
-                    if count > 0 or category == Category.GOLD:
-                        result.append((item, count))
+        for category in Category:
+            if CATEGORY_STYLE[category].page != group:
+                continue
+            for item in e.registry.items.by_category(category):
+                count = item.store.get(e)
+                if count > 0 or category == Category.GOLD:
+                    result.append((item, count))
         return result
 
     def pages(self):
-        """Lists of (item, count), one per page; each CATEGORY_STYLE page group starts a new page."""
+        """(tab, [(item, count)]) per page, tabs in TABS order; a tab with nothing to show has none."""
         page_size = min(len(POSITIONS), max(2, self.engine.inventory_items_per_page))
-        pages, group = [], None
-        for item, count in self.entries():
-            page = CATEGORY_STYLE[item.category].page
-            if page != group or len(pages[-1]) >= page_size:
-                pages.append([])
-                group = page
-            pages[-1].append((item, count))
-        return pages or [[]]
+        pages = []
+        for tab in TABS:
+            entries = self.entries(tab)
+            pages += [(tab, entries[i:i + page_size]) for i in range(0, len(entries), page_size)]
+        return pages or [(1, [])]
+
+    def locate(self):
+        """(pages, current page index, its tab, its page within the tab, the tab's page count);
+        reads only, so state reports leave the saved page fields alone."""
+        pages = self.pages()
+        index = max(0, min(self.engine.inventory_page, len(pages) - 1))
+        tab = pages[index][0]
+        own = [i for i, (t, _) in enumerate(pages) if t == tab]
+        return pages, index, tab, own.index(index), len(own)
+
+    def current(self):
+        """locate() for the page being shown: stores the page count and the clamped page."""
+        e = self.engine
+        pages, index, tab, page, count = self.locate()
+        e.inventory_page_count, e.inventory_page = len(pages), index
+        return pages, tab, page, count
+
+    def tab_objects(self, pages, selected):
+        objects = []
+        for tab, (label, symbol) in TABS.items():
+            count = sum(1 for t, _ in pages if t == tab)
+            if tab == selected:
+                state = "selected"
+            elif count:
+                state = f"{count} page" + ("" if count == 1 else "s")
+            else:
+                state = "empty"
+            objects.append({
+                "id": f"inventory_tab_{tab}", "type": "inventory_tab", "tab": tab, "symbol": symbol,
+                "selected": tab == selected, "pages": count,
+                "label": label, "tts": f"{label} tab, {state}.", "action": f"inventory_tab:{tab}",
+            })
+        return objects
 
     def page_objects(self):
         e = self.engine
-        pages = self.pages()
-        e.inventory_page_count = len(pages)
-        e.inventory_page = max(0, min(e.inventory_page, e.inventory_page_count - 1))
-        objects = []
-        for (item, count), (x, y) in zip(pages[e.inventory_page], POSITIONS):
+        pages, tab, _, _ = self.current()
+        objects = self.tab_objects(pages, tab)       # first on the grid: the top row
+        for (item, count), (x, y) in zip(pages[e.inventory_page][1], POSITIONS):
             frame, _ = style_of(item)
             tts = f"{item.label} {count}."
             hint = item.hint(e) if item.hint else ""
@@ -116,22 +157,70 @@ class Inventory(Feature):
                                 "action": f"inventory_page:{delta}"})
         return objects
 
+    def public(self):
+        pages, index, tab, page, count = self.locate()
+        return {"page": index + 1, "pages": len(pages),
+                "tab": tab, "tab_label": TABS[tab][0], "tab_page": page + 1, "tab_pages": count,
+                "tabs": [{"tab": t, "label": label} for t, (label, _) in TABS.items()]}
+
+    def draw_tab(self, obj):
+        """A box with the tab symbol; the selected tab's bottom line is open onto the items below
+        (the icon lab's tabs). Tabs keep the grid's two lowered pins between them, so the bottom
+        lines do not join across the gaps (tactile separation rule)."""
+        e = self.engine
+        pad = e.dotpad
+        left, right = obj["x"] - obj["width"] // 2, obj["x"] + obj["width"] // 2
+        top, bottom = obj["y"] - obj["height"] // 2, obj["y"] + obj["height"] // 2
+        for x in range(left, right + 1):
+            pad.set_dot(x, top)
+        for y in range(top, bottom + 1):
+            pad.set_dot(left, y)
+            pad.set_dot(right, y)
+        for x in range(left, right + 1):
+            if not (obj["selected"] and left < x < right):
+                pad.set_dot(x, bottom)
+        e.draw_icon_pattern(obj["x"], obj["y"], e.icons.PATTERNS[obj["symbol"]])
+
+    def announce(self):
+        _, tab, page, count = self.current()
+        label = TABS[tab][0]
+        return f"{label}. Page {page + 1} of {count}." if count > 1 else f"{label}."
+
     def turn_page(self, arg, obj):
         e = self.engine
         if e.current_page != "inventory":
             return e.response()
         delta = int(arg)
-        self.page_objects()
+        _, before, _, _ = self.current()
         e.inventory_page = max(0, min(e.inventory_page + delta, e.inventory_page_count - 1))
+        _, after, _, _ = self.current()
         e.clear_hover()
         e.render()
-        return e.response(tts="Next page" if delta > 0 else "Previous page", sfx="open_page")
+        tts = self.announce() if after != before else ("Next page" if delta > 0 else "Previous page")
+        return e.response(tts=tts, sfx="open_page")
+
+    def open_tab(self, arg, obj):
+        """Select a tab: its first page. A tab with nothing to show says so and stays."""
+        e = self.engine
+        if e.current_page != "inventory":
+            return e.response()
+        tab = int(arg)
+        pages, current, _, _ = self.current()
+        first = next((i for i, (t, _) in enumerate(pages) if t == tab), None)
+        if first is None:
+            return e.response(tts=f"{TABS[tab][0]}. No items.")
+        if tab == current:
+            return e.response(tts=self.announce())
+        e.inventory_page = first
+        e.clear_hover()
+        e.render()
+        return e.response(tts=self.announce(), sfx="open_page")
 
     def navigate(self, direction):
         """Turn pages when available; either outer edge returns to the region."""
         e = self.engine
         if e.paused: return e.response(tts='Resume first.')
-        self.page_objects()
+        self.current()
         delta = -1 if direction=='left' else 1
         if not 0 <= e.inventory_page+delta < e.inventory_page_count:
             return e._perform_action('return_scene', {})

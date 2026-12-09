@@ -2,7 +2,7 @@
 DotdewPages.register({
     tasks: {inventory: "Select a dish to use its effect"},
     taskUpdate(state, task) {
-        if (state.page === "inventory") task = `Inventory ${state.inventory.page}/${state.inventory.pages} · Owned items only`;
+        if (state.page === "inventory") task = `Inventory · ${state.inventory.tab_label} tab ${state.inventory.tab_page}/${state.inventory.tab_pages} · Owned items only`;
         return task;
     },
 });

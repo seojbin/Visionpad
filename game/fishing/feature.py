@@ -20,11 +20,11 @@ EXIT_HITBOX = dict(id='fishing_exit', type='fishing_hitbox', skip_grid=True, x=2
                    hit_width=7, hit_height=9, label='Village', tts='Village. Leave the lake.',
                    hover_sfx='hover_navigation', action='travel:town')
 # Pins the lake outline never enters (left, top, right, bottom, inclusive): the hitbox (columns 0-5,
-# rows 31-39) plus two lowered pins above it and to its right.
-EXIT_ZONE = (0, 29, 7, 39)
-# Lake outline columns: the left edge moves two pins in from the old lake so the outline clears the
-# exit zone; the right edge stays where it was.
-LAKE_LEFT, LAKE_RIGHT_MARGIN = 4, 3
+# rows 31-39) plus one lowered pin above it and to its right.
+EXIT_ZONE = (0, 30, 6, 39)
+# Lake outline columns: symmetric again, two pins in from each side (user test 2: the round outline
+# already passes above and right of the corner exit, nearest pin (8, 31)).
+LAKE_LEFT, LAKE_RIGHT_MARGIN = 2, 3
 
 
 class Fishing(Feature):

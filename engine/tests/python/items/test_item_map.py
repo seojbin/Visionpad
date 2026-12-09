@@ -166,24 +166,23 @@ class InventoryPageTests(unittest.TestCase):
         for item in e.registry.items.all():
             item.store.add(e, 1)
         by = lambda c: [i.id for i in e.registry.items.by_category(c)]
-        foods = by(FOOD)
-        self.assertEqual(self.pages(), [
-            by(GOLD) + by(USABLE) + by(SUPPLY),
-            foods[:12], foods[12:],
-            by(SEED) + by(CROP),
-            by(FISH),
-            by(MINERAL) + by(TOOL) + by(PRODUCT),
-        ])
+        # Four tabs, eight items a page: food (gold first), seeds and crops, fish and minerals, tools.
+        tabs = [by(GOLD) + by(FOOD), by(SEED) + by(CROP), by(FISH) + by(MINERAL),
+                by(USABLE) + by(SUPPLY) + by(TOOL) + by(PRODUCT)]
+        self.assertEqual(self.pages(), [tab[i:i + 8] for tab in tabs for i in range(0, len(tab), 8)])
 
-    def test_pages_hold_twelve_in_three_rows_of_four(self):
+    def test_pages_hold_eight_in_two_rows_of_four_under_the_tabs(self):
         e = self.engine
         for item in e.registry.items.all():
             item.store.add(e, 1)
         for page in range(len(self.pages())):
             e.inventory_page = page
-            slots = [(o["x"], o["y"]) for o in e.get_inventory_objects() if o["type"] == "resource"]
-            self.assertLessEqual(len(slots), 12)
-            self.assertLessEqual(len({y for _, y in slots}), 3)
+            objects = e.get_objects()                                   # placed on the grid
+            slots = [(o["x"], o["y"]) for o in objects if o["type"] == "resource"]
+            self.assertLessEqual(len(slots), 8)
+            self.assertLessEqual({y for _, y in slots}, {20, 34})        # the grid's second and third rows
+            self.assertEqual([(o["x"], o["y"]) for o in objects if o["type"] == "inventory_tab"],
+                             [(7, 6), (22, 6), (37, 6), (52, 6)])          # the top row
 
     def test_empty_items_and_empty_groups_are_hidden(self):
         e = self.engine
@@ -200,7 +199,9 @@ class InventoryPageTests(unittest.TestCase):
         self.assertEqual(self.pages(), [["coin"]])
 
     def test_every_category_has_a_page_group(self):
-        self.assertEqual(sorted({s.page for s in CATEGORY_STYLE.values()}), [1, 2, 3, 4, 5])
+        from game.inventory.feature import TABS
+        self.assertEqual(sorted({s.page for s in CATEGORY_STYLE.values()}), [1, 2, 3, 4])
+        self.assertEqual(sorted(TABS), [1, 2, 3, 4])
 
 
 if __name__ == "__main__":

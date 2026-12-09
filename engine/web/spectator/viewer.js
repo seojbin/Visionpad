@@ -567,6 +567,7 @@ function menus() {
       state.hover_object,
       state.resources,
       state.cooking?.selected_ingredients,
+      state.page === "inventory" && state.inventory,   // subtitle: tab and page out of all pages
     ]);
   if (key === menuKey) return;
   menuKey = key;
@@ -576,7 +577,8 @@ function menus() {
   q(".dv-menu h3").textContent = state.rowan_submission ? "Give a vegetable" : TITLES[state.page] || state.page_name;
   q(".dv-subtitle").textContent =
     state.page === "inventory"
-      ? `Page ${state.inventory?.page || 1} of ${state.inventory?.pages || 1}`
+      ? `${state.inventory?.tab_label || "Inventory"} tab · page ${state.inventory?.tab_page || 1} of ${state.inventory?.tab_pages || 1}` +
+        ` · ${state.inventory?.page || 1}/${state.inventory?.pages || 1} overall`
       : state.page === "ingredient_select"
         ? "Following the player’s ingredient selection"
         : state.page === "load_game"
@@ -604,6 +606,12 @@ function menus() {
     }
     card.dataset.category=itemFrame(o);
     card.dataset.frame='rectangle';
+    if(o.type==='inventory_tab'){
+      // Inventory tabs: the top row of the grid, the selected one open onto the items below.
+      card.dataset.kind='tab';
+      const title=document.createElement('strong');title.textContent=o.label;card.append(title);
+      grid.append(card);continue;
+    }
     const c=document.createElement('canvas');c.width=c.height=80;
     const key=itemSprite(o),hasArt=key!==null&&sprite(key,0,0,80,80,c.getContext('2d'));
     const title=document.createElement('strong');title.textContent=o.label||itemKey(o);

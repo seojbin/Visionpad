@@ -133,7 +133,7 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             return f"{names} ready to harvest."
         return None
 
-    # Plot detail scene above the divider (rows 25 and 27) and the bottom menu row: the growth gauge
+    # Plot detail scene above the divider (rows 26 and 27) and the bottom menu row: the growth gauge
     # on rows 0-4, two lowered rows, then the field (the plot itself, the object being touched) on
     # rows 7-23 (engine.display.icons.SCENE_BOTTOM).
     GAUGE_BOX = dict(x=30, y=2, width=41, height=5, hit_width=41, hit_height=5)   # odd: the texture never meets the frame

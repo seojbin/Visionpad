@@ -277,6 +277,14 @@ class Pasture(Feature):
         left=animal['x']-width//2;top=animal['y']+self.breathe()-height//2
         return (left-CALM_MARGIN<=x<=left+width-1+CALM_MARGIN
                 and top-CALM_MARGIN<=y<=top+height-1+CALM_MARGIN)
+    def hand_on_detail(self):
+        """True on the animal care pages while the pointer rests on the large drawing (the stroking
+        area) or within CALM_MARGIN pins of it: the drawing then stops its breathing bob."""
+        e=self.engine;x,y=e.last_pointer
+        if e.current_page not in ('animal_detail','egg_collect') or x is None or y is None:return False
+        r=self.brush_region()
+        return (r['x']-CALM_MARGIN<=x<r['x']+r['width']+CALM_MARGIN
+                and r['y']-CALM_MARGIN<=y<r['y']+r['height']+CALM_MARGIN)
     def reset(self):
         self._pet_session=PettingSession();self._pet_feedback=None
         e=self.engine
@@ -351,7 +359,8 @@ class Pasture(Feature):
         return ' '.join(notes) if notes else None
     def move(self):
         e=self.engine; now=time.monotonic();c=self.cfg()
-        if not e.paused and not e.day_ended and e.sleep_until is None:
+        if not e.paused and not e.day_ended and e.sleep_until is None and not self.hand_on_detail():
+            # On the care pages the animal keeps still while the hand rests on it (user test 2).
             self._breath_offset=-(int(now/c.get('breath_seconds',1.5))%2)
         if e.current_page!='pasture' or e.paused or e.day_ended or e.sleep_until is not None:
             e.pasture_move_at=now;self._motion={};return
