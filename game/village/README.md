@@ -44,6 +44,20 @@ Game day 1 is Monday; the shop counter's Calendar button speaks the week's offer
 
 Prices are rounded down after the day's change; an active sale-boost food applies afterwards and rounds down again. Research costs and quest rewards are unaffected. The companion shows Rowan and his portrait from `game/npc/assets/rowan.png` and never sends game input.
 
+## Town scene layout
+
+User test 2: the scene fills rows 0-22 above the divider (`draw_divider`, rows 26 and 27) and the menu row (shop, Rowan, mine, fishing lake). Roads are two raised lines with one lowered pin between them (three pins wide); every road line stops two lowered pins short of the arrows and the shop. The shop building is engraved (a solid block with lowered eaves, windows and door), and its hitbox carries `filled_by_design=True` for the tactile audit.
+
+| Shape | Hitbox | Centre (x, y) | Box (pins) | Drawing |
+|---|---|---|---|---|
+| Shop | `town_scene_shop` | 41, 11 | 21 × 19 | engraved building, x 31-51, rows 2-20 |
+| Rowan | `town_scene_rowan` | 10, 4 | 7 × 7 | shared person sign |
+| Mine arrow | `town_road_mine` | 18, 1 | 5 × 3 | solid triangle at the road's north end |
+| Fishing lake arrow | `town_road_fishing` | 18, 21 | 5 × 3 | solid triangle at the road's south end |
+| Home arrow | `town_road_home` | 1, 11 | 3 × 5 | solid triangle at the road's west end |
+| North-south road | none | x 17 and 19 | rows 5-17 | open at the crossroads (row 11) |
+| East-west road | none | y 10 and 12 | x 5-28 | open at the crossroads (x 18), ends two pins west of the shop |
+
 ## Later quests and daily requests
 
 After the vegetable delivery, the next conversation starts cooking and grants one potato and one carrot. Deliver Vegetable fritters to share the meal and activate its normal time-saving effect. Subsequent requests are one stone (100 gold), one egg (10 animal feed), one low-tier fish—sardine, bass or mackerel (100 gold), and one wool (20 animal feed). A separate conversation starts each request. Items are selected on the existing submission page. Leaving the page never consumes an item. Stage changes prevent duplicate gifts and rewards; the old `done` stage now resumes at cooking.

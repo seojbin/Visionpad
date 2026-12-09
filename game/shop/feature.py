@@ -120,98 +120,109 @@ class Shop(Feature):
         return e.response(tts=f"{label} sold. Gold left: {e.resources['coin']} gold", sfx="shop_sell", sound_events=[{"kind": "one_shot", "sound": "coin"}] if price > 0 else [])
 
 
+    def grid_slot(self, index, row=None):
+        """Position and size of icon-grid slot `index` (13x11 frames); `row` pins the grid row.
+
+        The icon grid re-places icons anyway; matching coordinates keep tools and the spectator in step."""
+        grid = self.engine.icon_layout.grid
+        r, c = divmod(index, grid.columns)
+        x, y = grid.slot(r if row is None else row, c)
+        return {"x": x, "y": y, "width": grid.width, "height": grid.height,
+                "hit_width": grid.width - 2, "hit_height": grid.height - 2}
+
     def choice_objects(self):
-        e = self.engine
+        # The menu row under the scene (bottom grid row): Sell, General goods, Tools, Calendar.
+        menu = self.grid_slot
         base = [
-            {
-                "id": "shop_sell_choice", "type": "shop_choice", "choice": "sell",
-                "x": 15, "y": 6, "width": 12, "height": 10, "hit_width": 10, "hit_height": 8,
-                "label": "Sell", "tts": "Sell.", "action": "shop_mode:sell"
-            },
-            {
-                "id": "shop_buy_choice", "type": "shop_choice", "choice": "buy",
-                "x": 30, "y": 6, "width": 12, "height": 10, "hit_width": 10, "hit_height": 8,
-                "label": "General goods", "tts": "General goods.", "action": "shop_mode:buy"
-            },
-            {"id":"shop_tools_choice", "type":"shop_choice", "choice":"tools", "x":38,"y":6,
-             "width":12,"height":10,"hit_width":10,"hit_height":8,
-             "label":"Tools", "tts":"Tools.", "action":"shop_mode:tools"},
-            {
-                "id": "shop_calendar", "type": "calendar_button",
-                "x": 45, "y": 6, "width": 12, "height": 10, "hit_width": 10, "hit_height": 8,
-                "label": "Calendar", "tts": "Calendar. Weekly offers.", "action": "open_calendar"
-            }
+            {"id": "shop_sell_choice", "type": "shop_choice", "choice": "sell", **menu(0, row=2),
+             "label": "Sell", "tts": "Sell.", "action": "shop_mode:sell"},
+            {"id": "shop_buy_choice", "type": "shop_choice", "choice": "buy", **menu(1, row=2),
+             "label": "General goods", "tts": "General goods.", "action": "shop_mode:buy"},
+            {"id": "shop_tools_choice", "type": "shop_choice", "choice": "tools", **menu(2, row=2),
+             "label": "Tools", "tts": "Tools.", "action": "shop_mode:tools"},
+            {"id": "shop_calendar", "type": "calendar_button", **menu(3, row=2),
+             "label": "Calendar", "tts": "Calendar. Weekly offers.", "action": "open_calendar"},
         ]
         return base + self.choice_spatial_objects() + [self.engine.back_arrow("shop_choice_back", "Back to village", "return_scene")]
 
+    # Shop interior, rows 0-22 above the divider (rows 26/27) and the menu row. Back wall (rows 2-10):
+    # calendar, shopkeeper, prize wheel. Front (rows 14-22): three counters under them. Every shape
+    # keeps at least two lowered pins from the others and from the doorway arrow (x 0-2, rows 10-14).
+    # Furniture is engraved (user test 2): a solid block with lowered details, easier to find and
+    # select than an outline; its hitboxes are marked filled_by_design for the tactile audit.
+    CALENDAR = ('011000110',
+                '111111111',
+                '101010101',
+                '111111111',
+                '101010101',
+                '111111111',
+                '101010101',
+                '111111111')
+    WHEEL = ('000111000',
+             '001111100',
+             '011010110',
+             '111101111',
+             '110111011',
+             '111101111',
+             '011010110',
+             '001111100',
+             '000111000')
+    CALENDAR_AT = (16, 7)   # x 12-20, rows 3-10
+    KEEPER_AT = (32, 7)     # shared person sign, x 29-35, rows 4-10
+    WHEEL_AT = (48, 6)      # x 44-52, rows 2-10
+    # (centre x, symbol): Sell shows a coin, General goods a bag, Tools a tool, each cut into a
+    # 13x9 counter (rows 14-22) with at least one raised pin around the lowered symbol.
+    COUNTER_Y, COUNTER_WIDTH, COUNTER_HEIGHT = 18, 13, 9
+    COUNTERS = ((16, 'coin'), (32, 'bag'), (48, 'tool'))
+
     def choice_spatial_objects(self):
         e = self.engine
+        cw, ch, cy = self.COUNTER_WIDTH, self.COUNTER_HEIGHT, self.COUNTER_Y
+        (sell_x, _), (buy_x, _), (tools_x, _) = self.COUNTERS
         return [
-            dict(id='shop_scene_roulette',type='shop_hitbox',skip_grid=True,x=44,y=19,width=9,height=9,hit_width=9,hit_height=9,label='Prize draw',tts='Prize draw. 200 gold.',action='buy:roulette:draw'),
-            dict(id='shop_scene_calendar', type='shop_hitbox', skip_grid=True,
-                 x=11, y=20, width=9, height=9, hit_width=11, hit_height=11,
+            dict(id='shop_scene_roulette', type='shop_hitbox', skip_grid=True, filled_by_design=True,
+                 x=self.WHEEL_AT[0], y=self.WHEEL_AT[1], width=9, height=9, hit_width=9, hit_height=9,
+                 label='Prize draw', tts='Prize draw. 200 gold.', action='buy:roulette:draw'),
+            dict(id='shop_scene_calendar', type='shop_hitbox', skip_grid=True, filled_by_design=True,
+                 x=self.CALENDAR_AT[0], y=self.CALENDAR_AT[1], width=9, height=8, hit_width=11, hit_height=9,
                  label='Calendar', tts='Calendar. Weekly offers.', action='open_calendar'),
             dict(id='shop_scene_keeper', type='shop_hitbox', skip_grid=True,
-                 x=30, y=19, width=9, height=8, hit_width=11, hit_height=9,
+                 x=self.KEEPER_AT[0], y=self.KEEPER_AT[1], width=7, height=7, hit_width=9, hit_height=9,
                  label='Shopkeeper', tts='Shopkeeper. Select Sell, General goods, Tools, or Calendar.', action='open_calendar'),
-            dict(id='shop_scene_sell', type='shop_hitbox', skip_grid=True,
-                 x=16, y=30, width=12, height=11, hit_width=12, hit_height=11,
+            dict(id='shop_scene_sell', type='shop_hitbox', skip_grid=True, filled_by_design=True,
+                 x=sell_x, y=cy, width=cw, height=ch, hit_width=cw, hit_height=ch,
                  label='Sell', tts='Sell.', action='shop_mode:sell'),
-            dict(id='shop_scene_buy', type='shop_hitbox', skip_grid=True,
-                 x=30, y=30, width=12, height=11, hit_width=12, hit_height=11,
+            dict(id='shop_scene_buy', type='shop_hitbox', skip_grid=True, filled_by_design=True,
+                 x=buy_x, y=cy, width=cw, height=ch, hit_width=cw, hit_height=ch,
                  label='General goods', tts='General goods.', action='shop_mode:buy'),
-            dict(id='shop_scene_tools', type='shop_hitbox', skip_grid=True,
-                 x=44,y=30,width=12,height=11,hit_width=12,hit_height=11,
-                 label='Tools',tts='Tools.',action='shop_mode:tools'),
+            dict(id='shop_scene_tools', type='shop_hitbox', skip_grid=True, filled_by_design=True,
+                 x=tools_x, y=cy, width=cw, height=ch, hit_width=cw, hit_height=ch,
+                 label='Tools', tts='Tools.', action='shop_mode:tools'),
             dict(id='shop_scene_exit', type='shop_hitbox', skip_grid=True,
-                 x=2, y=26, width=5, height=7, hit_width=7, hit_height=9,
+                 x=1, y=e.DOOR_ARROW_Y, width=3, height=5, hit_width=5, hit_height=9,
                  label='Back to village', tts='Back to village.', action='return_scene'),
         ]
 
-    # Shop interior drawn to the tactile design rules (README.md): raised outlines with lowered
-    # interiors, at least one lowered pin between neighbours, and one raised symbol per counter.
-    CALENDAR = ('011000110',
-                '111111111',
-                '100000001',
-                '101010101',
-                '100000001',
-                '101010101',
-                '100000001',
-                '111111111')
-    # Head joined to the shoulders by a neck pin, so the shopkeeper is felt as one figure.
-    KEEPER = ('000111000',
-              '001000100',
-              '001000100',
-              '000111000',
-              '000010000',
-              '011111110',
-              '100000001',
-              '111111111')
-    WHEEL = ('000111000',
-             '011000110',
-             '010000010',
-             '100010001',
-             '100111001',
-             '100010001',
-             '010000010',
-             '011000110',
-             '000111000')
-    # (centre x, width, symbol): Sell shows a coin, General goods a bag, Tools a tool.
-    # Every counter is 12 pins wide (10 inside) so the 7-pin bag keeps one lowered pin on each side.
-    COUNTERS = ((16, 12, 'coin'), (30, 12, 'bag'), (44, 12, 'tool'))
+    @staticmethod
+    def engraved(width, height, symbol):
+        """A solid width x height block with `symbol` cut into its centre (raised pins lowered)."""
+        rows = [['1'] * width for _ in range(height)]
+        top, left = (height - len(symbol)) // 2, (width - max(map(len, symbol))) // 2
+        for dy, line in enumerate(symbol):
+            for dx, pixel in enumerate(line):
+                if pixel == '1':
+                    rows[top + dy][left + dx] = '0'
+        return tuple(''.join(row) for row in rows)
 
     def draw_scene(self):
         e = self.engine
-        pad = e.dotpad
         e.draw_room(doors=('left',))
-        e.draw_solid_pattern(11, 20, self.CALENDAR)
-        e.draw_solid_pattern(30, 19, self.KEEPER)
-        e.draw_solid_pattern(44, 19, self.WHEEL)
-        # Three separate counters (outline boxes, rows 25-35) matching the lower hit regions.
-        for cx, width, symbol in self.COUNTERS:
-            left = cx - width // 2
-            pad.draw_box(left + (width - 1) / 2, 30, width - 1, 10)
-            e.draw_icon_pattern(cx, 30, e.icons.PATTERNS[symbol])
+        e.draw_solid_pattern(*self.CALENDAR_AT, self.CALENDAR)
+        e.draw_icon_pattern(*self.KEEPER_AT, e.icons.PATTERNS['person'])
+        e.draw_solid_pattern(*self.WHEEL_AT, self.WHEEL)
+        for cx, symbol in self.COUNTERS:
+            e.draw_solid_pattern(cx, self.COUNTER_Y,
+                                 self.engraved(self.COUNTER_WIDTH, self.COUNTER_HEIGHT, e.icons.PATTERNS[symbol]))
 
     def open(self):
         e = self.engine
@@ -265,13 +276,12 @@ class Shop(Feature):
         objects = []
         for i, (kind, item_id, label, count, price) in enumerate(entries[e.shop_page * page_size:(e.shop_page + 1) * page_size]):
             price = price if kind == "roulette" else e.purchase_price(price) if kind in e.registry.fixed_price_kinds and mode == "buy" else price if kind in e.registry.fixed_price_kinds else e.market_price(price, kind, mode)
-            x, y = (9, 23, 37, 51)[i % 4], (5, 15, 25)[i // 4]
             text = f"{label}, {price} gold. stock {count} " if mode == "buy" else f"{label}, stock {count}. Sell {price} gold"
             owned_text = e.registry.shop_owned_texts.get(kind)
             if owned_text and owned_text(count):
                 text = owned_text(count)
             objects.append({"id": f"shop_{mode}_{kind}_{item_id}", "type": "shop_item", "shop_kind": kind, "item_id": item_id,
-                            "x": x, "y": y, "width": 10, "height": 6, "hit_width": 10, "hit_height": 6,
+                            **self.grid_slot(i),
                             "count": int(count), "price": int(price), "label": label, "tts": text, "action": f"{mode}:{kind}:{item_id}"})
         objects.append(e.back_arrow(f"shop_{mode}_back", "Back to shop", "return_shop_choice"))
         for delta, x, direction, label in [(-1, 30, "left", "Previous page"), (1, 51, "right", "Next page")]:

@@ -1,7 +1,7 @@
 """Build data/frames.js: the same screens and icons before and after the BANA-based tactile redesign.
 
-    python tactile-compare/tools/build_data.py             # old = 92e0519, new = 7a0ddf5 (defaults)
-    python tactile-compare/tools/build_data.py --old A --new B
+    python tactile-compare/usertest1/tools/build_data.py             # old = 92e0519, new = 7a0ddf5 (defaults)
+    python tactile-compare/usertest1/tools/build_data.py --old A --new B
 
 Each commit is exported with `git archive` into a temporary folder and rendered by its own engine in a
 separate Python process, so the pins are exactly what that version drew. The game is not changed.
@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
+REPO = HERE.parents[2]
 OUT = HERE.parent / "data" / "frames.js"
 
 OLD_COMMIT = "92e0519"   # last commit before the tactile redesign

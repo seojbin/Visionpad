@@ -7,33 +7,57 @@ from engine.items import Category, Frame, ItemDef, style_of
 
 @dataclass(frozen=True)
 class IconGrid:
+    """Twelve 13x11 slots: frames two pins apart across, three pins apart down.
+
+    The bottom row ends on the last pin row; spare vertical space stays above the first row.
+    The four columns leave one pin at each side.
+    Slot boxes: x 1-13, 16-28, 31-43, 46-58; y 1-11, 15-25, 29-39.
+    """
     rows: int = 3
     columns: int = 4
-    width: int = 12
-    height: int = 10
+    width: int = 13
+    height: int = 11
+    gap_x: int = 2
 
-    def place(self, objects, screen_width=60, screen_height=40, used_columns=None):
-        """Return copies; a restricted grid uses the left columns, never resizes cells."""
+    def slot(self, row, column, screen_width=60, screen_height=40):
+        """Centre (x, y) of one slot."""
+        margin = (screen_width - self.columns * self.width - (self.columns - 1) * self.gap_x) // 2
+        left = margin + column * (self.width + self.gap_x)
+        pitch = (screen_height - self.height) // (self.rows - 1) if self.rows > 1 else 0
+        top = screen_height - self.height - (self.rows - 1 - row) * pitch if self.rows > 1 else 0
+        return left + self.width // 2, top + self.height // 2
+
+    def place(self, objects, screen_width=60, screen_height=40, used_columns=None, bottom=False):
+        """Return copies; a restricted grid uses the left columns, never resizes cells.
+
+        bottom=True fills the lowest rows instead (the menu row under a scene)."""
         columns = self.columns if used_columns is None else used_columns
         if not 1 <= columns <= self.columns:
             raise ValueError('Invalid active column count')
         if len(objects) > self.rows * columns:
             raise ValueError('Icon page exceeds grid capacity; paginate its items first')
-        pitch_x = (screen_width - 4) // self.columns
-        pitch_y = (screen_height - 1) // self.rows
-        if pitch_x < self.width + 2 or pitch_y < self.height + 2:
+        if screen_width < self.columns * (self.width + self.gap_x) - self.gap_x or screen_height < self.rows * (self.height + 3) - 3:
             raise ValueError('Display is too small for separated icon frames')
+        first_row = self.rows - -(-len(objects) // columns) if bottom and objects else 0
         result = []
         for index, original in enumerate(objects):
             row, col = divmod(index, columns)
+            row += first_row
+            x, y = self.slot(row, col, screen_width, screen_height)
             obj = dict(original)
-            obj.update(x=2+self.width//2+col*pitch_x,
-                       y=1+self.height//2+row*pitch_y,
+            obj.update(x=x, y=y,
                        width=self.width, height=self.height,
                        hit_width=self.width-2, hit_height=self.height-2,
                        grid_row=row, grid_column=col, grid_slot=row*self.columns+col)
             result.append(obj)
         return result
+
+
+# Pages with a scene above a menu row: the scene keeps to rows 0-SCENE_BOTTOM, a double line at
+# DIVIDER_ROWS separates it from the bottom icon row (y 29-39): two touching lines, felt as one thick
+# bar (user test 2), two lowered rows below the scene and one above the icon frames.
+DIVIDER_ROWS = (26, 27)
+SCENE_BOTTOM = 23
 
 
 class SymbolTable(dict):
@@ -65,84 +89,124 @@ class SymbolTable(dict):
 
 
 SYMBOLS = {
+    # At most 9x7 pins: a 13x11 frame leaves an 11x9 interior, one lowered pin around the symbol.
     # Items
-    'seed':    ('010',
-                '111',
-                '010'),
-    'crop':    ('10001',
-                '01010',
-                '00100',
-                '00100',
-                '01110'),
-    'fish':    ('0111001',
-                '1000110',
-                '1000100',
-                '1000110',
-                '0111001'),
-    'mineral': ('00100',
-                '01010',
-                '10001',
-                '01010',
-                '00100'),
-    'tool':    ('11111',
-                '00100',
-                '00100',
-                '00100'),
-    'water':   ('00100',
-                '01010',
-                '10001',
-                '10001',
-                '01110'),
-    'coin':    ('01110',
-                '10001',
-                '10101',
-                '10001',
-                '01110'),
-    # Open basket ("U"): the shop row shows gold, bag, tool and page together, and closed outlines
-    # of different form are the pairs readers confuse most (Gill & James 1973).
-    'bag':     ('1000001',
+    'seed':    ('0011100',
+                '0011100',
+                '1111111',
+                '1111111',
+                '1111111',
+                '0011100',
+                '0011100'),
+    'crop':    ('100010001',
+                '010010010',
+                '001010100',
+                '000111000',
+                '000010000',
+                '000010000',
+                '001111100'),
+    'fish':    ('001110001',
+                '010001011',
+                '100000110',
+                '100000100',
+                '100000110',
+                '010001011',
+                '001110001'),
+    'mineral': ('000010000',
+                '000101000',
+                '001000100',
+                '010000010',
+                '001000100',
+                '000101000',
+                '000010000'),
+    'tool':    ('1111111',
+                '1111111',
+                '0001000',
+                '0001000',
+                '0001000',
+                '0001000',
+                '0001000'),
+    'water':   ('0001000',
+                '0010100',
+                '0100010',
                 '1000001',
                 '1000001',
+                '1000001',
+                '0111110'),
+    'coin':    ('0011100',
+                '0100010',
+                '1001001',
+                '1011101',
+                '1001001',
                 '0100010',
                 '0011100'),
+    # Open basket ("U"): the shop row shows gold, bag, tool and page together, and closed outlines
+    # of different form are the pairs readers confuse most (Gill & James 1973).
+    'bag':     ('100000001',
+                '100000001',
+                '100000001',
+                '100000001',
+                '010000010',
+                '001000100',
+                '000111000'),
     # Places and people
     # Head, neck and shoulders joined into one shape: with a gap under the head it was felt as two objects.
-    'person':  ('01110',
-                '01110',
-                '00100',
-                '11111',
-                '10001'),
-    'bed':     ('1000000',
-                '1110000',
-                '1111111',
-                '1000001'),
-    'pot':     ('0011100',
-                '1111111',
-                '0100010',
-                '0100010',
-                '0111110'),
-    'page':    ('11110',
-                '10011',
-                '10001',
-                '10001',
-                '11111'),
+    'person':  ('0011100',
+                '0011100',
+                '0011100',
+                '0001000',
+                '0111110',
+                '1000001',
+                '1111111'),   # bottom closed (user test 2): the body is one closed shape
+    'bed':     ('100000000',
+                '100000000',
+                '111100000',
+                '111111111',
+                '100000001',
+                '100000001'),
+    'pot':     ('000111000',
+                '111111111',
+                '010000010',
+                '010000010',
+                '010000010',
+                '010000010',
+                '011111110'),
+    'page':    ('1111100',
+                '1000110',
+                '1000011',
+                '1000001',
+                '1000001',
+                '1000001',
+                '1111111'),
     # Direction and state (small solid signs)
-    'arrow_up':    ('00100',
-                    '01110',
-                    '11111'),
-    'arrow_down':  ('11111',
-                    '01110',
-                    '00100'),
-    'arrow_right': ('100',
-                    '110',
-                    '111',
-                    '110',
-                    '100'),
-    'check':   ('000001',
-                '000011',
-                '100110',
-                '111100',
-                '011000'),
+    'arrow_up':    ('0001000',
+                    '0011100',
+                    '0111110',
+                    '1111111'),
+    'arrow_down':  ('1111111',
+                    '0111110',
+                    '0011100',
+                    '0001000'),
+    'arrow_left':  ('0001',
+                    '0011',
+                    '0111',
+                    '1111',
+                    '0111',
+                    '0011',
+                    '0001'),
+    'arrow_right': ('1000',
+                    '1100',
+                    '1110',
+                    '1111',
+                    '1110',
+                    '1100',
+                    '1000'),
+    'check':   ('00000001',
+                '00000011',
+                '00000110',
+                '10001100',
+                '11011000',
+                '01110000'),
     # No symbol: the frame alone (ordinary items, unknown kinds).
     'material': (),
 }
@@ -154,25 +218,28 @@ SYMBOL_ALIASES = {
     'stove': 'pot', 'tools': 'tool',
     'harvest': 'crop', 'plant': 'seed',
     'sell': 'coin', 'buy': 'bag',
-    'nav_up': 'arrow_up', 'nav_down': 'arrow_down', 'start': 'arrow_right',
+    'nav_up': 'arrow_up', 'nav_down': 'arrow_down', 'nav_left': 'arrow_left', 'start': 'arrow_right',
 }
 
 
+def _radii(obj):
+    """Half extents of the outline: on the edge of an odd box (13x11 grid slot), one pin inside an even one."""
+    rx = max(2, (int(obj.get('width', 13)) - 1) // 2)
+    ry = max(2, (int(obj.get('height', 11)) - 1) // 2)
+    return rx, ry
+
+
 def draw_single(dotpad, obj):
-    """One outline just inside the object box (11x9 pins on the 12x10 icon grid)."""
-    x, y = round(obj['x']), round(obj['y'])
-    rx = max(2, int(obj.get('width', 12)) // 2 - 1)
-    ry = max(2, int(obj.get('height', 10)) // 2 - 1)
-    dotpad.draw_box(x, y, max(2, 2 * rx), max(2, 2 * ry))
+    """One outline around the object box (13x11 pins on the icon grid)."""
+    rx, ry = _radii(obj)
+    dotpad.draw_box(round(obj['x']), round(obj['y']), 2 * rx, 2 * ry)
 
 
 def draw_double(dotpad, obj):
     """The single outline plus a second one two pins inside it."""
     draw_single(dotpad, obj)
-    x, y = round(obj['x']), round(obj['y'])
-    rx = max(2, int(obj.get('width', 12)) // 2 - 1)
-    ry = max(2, int(obj.get('height', 10)) // 2 - 1)
-    dotpad.draw_box(x, y, max(2, 2 * (rx - 2)), max(2, 2 * (ry - 2)))
+    rx, ry = _radii(obj)
+    dotpad.draw_box(round(obj['x']), round(obj['y']), max(2, 2 * (rx - 2)), max(2, 2 * (ry - 2)))
 
 
 # Frame style -> drawing; engine/items CATEGORY_STYLE picks the style per item category.
@@ -193,8 +260,8 @@ class IconRenderer:
     # Shared symbol vocabulary (tactile design rules in README.md, sources there).
     # Symbols shown together differ in structure class, not only in outline shape (Gill & James 1973):
     #   solid: seed, arrows | open lines: crop, tool, bed, check, bag | closed: mineral, water, page, pot
-    #   closed + feature: fish (tail), coin (centre pin), person (solid head on open shoulders)
-    # 14 symbols, at most 7x5 pins so a lowered pin always separates them from the frame.
+    #   closed + feature: fish (tail), coin (centre pin), person (solid head on a closed body)
+    # 14 symbols, at most 9x7 pins so a lowered pin always separates them from the 13x11 frame.
     # Small signs (arrows, the person's head, the tool head) may be solid; anything wider is an
     # outline with a lowered interior. Old names (bed's "chest", "rowan", "nav_up" ...) are aliases.
     PATTERNS = SymbolTable(SYMBOLS, SYMBOL_ALIASES)
@@ -278,7 +345,7 @@ class IconLayout:
         self.grid = grid or IconGrid()
 
     def arrange(self, page, objects, width, height, types=IconRenderer.TYPES, layout_order=None, grid_pages=(),
-                only=None):
+                only=None, bottom=False):
         objects = [dict(o) for o in objects]
         if page not in self.PAGES and page not in grid_pages: return objects
         chosen = [o for o in objects if o.get('type') in types
@@ -289,6 +356,6 @@ class IconLayout:
                 **(layout_order or {})
             }
             chosen.sort(key=lambda o: order.get(o['type'], 9))
-        placed = self.grid.place(chosen, width, height)
+        placed = self.grid.place(chosen, width, height, bottom=bottom)
         by_id = {o['id']: o for o in placed}
         return [by_id.get(o.get('id'), o) for o in objects]

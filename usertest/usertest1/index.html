@@ -36,6 +36,7 @@
 .test-options{display:grid;gap:8px;font-size:13px;margin-bottom:12px}.test-options input[type=number]{padding:6px 8px;background:#111b13;border:1px solid #41543b;color:#dcead4;border-radius:6px}.test-options label{display:flex;gap:8px;align-items:center}
 #test-status{font-size:13px;color:#f3dc91;margin:10px 0;min-height:18px}.results{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}.results th,.results td{border-top:1px solid #2c3a31;padding:7px 6px;text-align:left;vertical-align:top}.results thead th{color:var(--muted);font-weight:500}.results td b{font-size:16px;color:var(--mint)}.results .wrong{color:#e9c9a0;line-height:1.5}
 kbd{font:11px monospace;background:#2a3828;border:1px solid #4d6145;border-radius:4px;padding:1px 5px;color:#dce8d4}
+.export-option{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12px;font-weight:400;color:var(--mint);cursor:pointer}.export-option input{accent-color:#a5c78d}
 </style></head><body><div class="container">
 <header><div><div class="eyebrow">Tactile comparison test</div><h1>점자 그래픽 업데이트 전 / 후</h1><p>BANA 기반 개편 이전(<span id="old-commit"></span>)과 이후(<span id="new-commit"></span>)의 실제 점 배열 비교 · 6페이지 (마을 · 집 · 아이콘, 신·구 짝)</p></div><div class="connection online" id="connection"><i class="led"></i><span id="connection-text">독립 실행 · 게임 서버 불필요</span></div></header>
 <nav class="page-tabs" id="page-tabs" aria-label="비교 페이지"></nav>
@@ -57,9 +58,9 @@ kbd{font:11px monospace;background:#2a3828;border:1px solid #4d6145;border-radiu
 <section class="evaluation card" id="evaluation" aria-labelledby="eval-title">
 <h2 id="eval-title">평가 <small class="section-tag">LIKERT · 아이콘 구분 테스트</small></h2>
 <div class="participant"><label for="participant">참가자</label><input id="participant" placeholder="예: P01" autocomplete="off"><span id="result-count" class="scene-sub"></span><span class="toolbar" style="margin:0"><button id="export-csv" type="button">결과 CSV 저장</button><button id="reset-results" type="button">기록 지우기</button></span></div>
-<div class="eval-grid">
-<div><h2>1. 그래픽 인지도 (리커트 5점)</h2><p class="scene-sub">각 그래픽을 패드에 띄워 탐색한 뒤 답합니다. 1 = 전혀 아니다 / 구버전이 훨씬 높음, 5 = 매우 그렇다 / 신버전이 훨씬 높음. <span id="likert-summary"></span></p><div id="likert"></div></div>
-<div><h2>2. 아이콘 구분 테스트 (몇 종류?)</h2><p class="scene-sub">한 버전의 아이콘 몇 개(기본 4–8개, 같은 아이콘이 반복될 수 있음)를 무작위 순서로 뽑아 12칸의 맨 위 왼쪽부터 차례로 채웁니다. 참가자는 손으로 탐색한 뒤 <b>몇 종류인지</b> 답합니다. 패드에서는 ← → 로 숫자를 고르고 F4로 답하고, 진행자는 숫자 키나 아래 버튼으로 입력합니다. F3은 문제 다시 듣기. 구버전과 신버전은 같은 문항(개수·종류·배치 동일)을 순서만 바꿔 냅니다.</p>
+<p class="scene-sub">각 부분의 CSV 포함 체크로 내보낼 항목을 선택하세요. 체크를 해제해도 기록은 유지됩니다. 선택한 항목의 모든 참가자 기록을 내보내며, 미응답 항목은 제외합니다.</p><div class="eval-grid">
+<div><h2>1. 그래픽 인지도 (리커트 5점) <label class="export-option"><input type="checkbox" data-export="likert" checked> CSV 포함</label></h2><p class="scene-sub">각 그래픽을 패드에 띄워 탐색한 뒤 답합니다. 1 = 전혀 아니다 / 구버전이 훨씬 높음, 5 = 매우 그렇다 / 신버전이 훨씬 높음. <span id="likert-summary"></span></p><div id="likert"></div></div>
+<div><h2>2. 아이콘 구분 테스트 (몇 종류?) <label class="export-option"><input type="checkbox" data-export="icons" checked> CSV 포함</label></h2><p class="scene-sub">한 버전의 아이콘 몇 개(기본 4–8개, 같은 아이콘이 반복될 수 있음)를 무작위 순서로 뽑아 12칸의 맨 위 왼쪽부터 차례로 채웁니다. 참가자는 손으로 탐색한 뒤 <b>몇 종류인지</b> 답합니다. 패드에서는 ← → 로 숫자를 고르고 F4로 답하고, 진행자는 숫자 키나 아래 버튼으로 입력합니다. F3은 문제 다시 듣기. 구버전과 신버전은 같은 문항(개수·종류·배치 동일)을 순서만 바꿔 냅니다.</p>
 <div class="test-options"><label>버전 <select id="test-set"><option value="both">구버전 + 신버전 (순서 무작위)</option><option value="both-fixed">구버전 → 신버전</option><option value="old">구버전만</option><option value="new">신버전만</option></select></label>
 <label>아이콘 수 <input id="test-min" type="number" min="2" max="12" value="4" style="width:58px"> – <input id="test-max" type="number" min="2" max="12" value="8" style="width:58px"> 개</label>
 <label>종류 수 <input id="test-kmin" type="number" min="1" max="12" value="2" style="width:58px"> – <input id="test-kmax" type="number" min="1" max="12" value="4" style="width:58px"> 종류 <small class="scene-sub">(아이콘 수 최대값을 넘지 않음)</small></label>
@@ -71,4 +72,4 @@ kbd{font:11px monospace;background:#2a3828;border:1px solid #4d6145;border-radiu
 <p class="scene-sub">평균 오차 = 답과 실제 종류 수의 차이(절댓값). "적게"는 다른 아이콘을 같은 것으로 느낀 경우, "많게"는 같은 아이콘을 다르게 느낀 경우입니다. 표는 현재 참가자의 버전별 마지막 회차입니다. 모든 회차는 CSV에 들어갑니다. 기록은 이 브라우저에만 남으니 끝나면 CSV로 저장하세요.</p></div>
 </div></section>
 </div>
-<script src="data/frames.js"></script><script src="compare.js"></script><script src="evaluation.js"></script><script type="module" src="/pad/hardware.mjs"></script></body></html>
+<script src="data/frames.js"></script><script src="compare.js"></script><script src="../export-options.js"></script><script src="evaluation.js"></script><script type="module" src="/pad/hardware.mjs"></script></body></html>

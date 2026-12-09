@@ -422,12 +422,12 @@ function petSprite(p,x,y,w,h) {
 }
 function petHome() {
  const p=state.pets?.home_pet;if(!p)return;
- const x=590+(p.position[0]-42)*16,y=400+(p.position[1]-33)*12;
+ const x=590+(p.position[0]-42)*16,y=400+(p.position[1]-19)*12;   // anchored to HOME_CENTRE (42, 19) in game/pets
  petSprite(p,x,y,180,135);outline(x,y,180,135,'home_pet_'+p.id);text(p.name,x,y+150);
 }
 function petDetail() {
  environment('pet_room');const p=state.pets?.detail;
- if(p){const x=300+(p.position[0]-29)*16,y=245+(p.position[1]-25)*12;
+ if(p){const x=300+(p.position[0]-24)*16,y=245+(p.position[1]-13)*12;   // anchored to DETAIL_CENTRE (24, 13)
  petSprite(p,x,y,360,290);outline(x,y,360,290,'pet_body');text(p.name,390,555);}
  for(const o of (state.objects||[]).filter(o=>o.type==='pet_button')) {
   const x=o.x*16-65,y=o.y*15-45;
@@ -567,6 +567,7 @@ function menus() {
       state.hover_object,
       state.resources,
       state.cooking?.selected_ingredients,
+      state.page === "inventory" && state.inventory,   // subtitle: tab and page out of all pages
     ]);
   if (key === menuKey) return;
   menuKey = key;
@@ -576,7 +577,8 @@ function menus() {
   q(".dv-menu h3").textContent = state.rowan_submission ? "Give a vegetable" : TITLES[state.page] || state.page_name;
   q(".dv-subtitle").textContent =
     state.page === "inventory"
-      ? `Page ${state.inventory?.page || 1} of ${state.inventory?.pages || 1}`
+      ? `${state.inventory?.tab_label || "Inventory"} tab · page ${state.inventory?.tab_page || 1} of ${state.inventory?.tab_pages || 1}` +
+        ` · ${state.inventory?.page || 1}/${state.inventory?.pages || 1} overall`
       : state.page === "ingredient_select"
         ? "Following the player’s ingredient selection"
         : state.page === "load_game"
@@ -604,6 +606,12 @@ function menus() {
     }
     card.dataset.category=itemFrame(o);
     card.dataset.frame='rectangle';
+    if(o.type==='inventory_tab'){
+      // Inventory tabs: the top row of the grid, the selected one open onto the items below.
+      card.dataset.kind='tab';
+      const title=document.createElement('strong');title.textContent=o.label;card.append(title);
+      grid.append(card);continue;
+    }
     const c=document.createElement('canvas');c.width=c.height=80;
     const key=itemSprite(o),hasArt=key!==null&&sprite(key,0,0,80,80,c.getContext('2d'));
     const title=document.createElement('strong');title.textContent=o.label||itemKey(o);

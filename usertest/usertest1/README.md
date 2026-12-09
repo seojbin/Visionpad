@@ -1,4 +1,4 @@
-# Tactile comparison test (점자 그래픽 업데이트 전 / 후)
+# User test 1 (유저테스트 1차): tactile comparison (점자 그래픽 업데이트 전 / 후)
 
 A small standalone page that compares the Dot Pad graphics and icons **before and after the BANA-based tactile redesign**.
 - **Old:** `92e0519`, the last commit before the redesign.
@@ -14,7 +14,7 @@ Double-click `start-compare.bat`, or run:
 .venv\Scripts\python.exe tactile-compare\server.py
 ```
 
-Open http://localhost:8013/ in Chrome or Edge. Web Serial and Web Bluetooth only work on localhost.
+Open http://localhost:8013/usertest1/ in Chrome or Edge. Web Serial and Web Bluetooth only work on localhost.
 
 ## Pages (← / →, the pad's panning keys, or 1–6)
 
@@ -57,12 +57,16 @@ The results table shows per version: correct answers (e.g. 7 / 10), rate, mean a
 
 The CSV has one row per Likert question and one row per test question (version, commit, icons shown, actual kinds, answer, correct, error, milliseconds, the symbols shown).
 
+Use **CSV 포함** beside each section and Likert group to choose exported results. Unchecking keeps
+the stored answers. Only answered items are exported, including all saved participants. Likert
+answers are stored separately for each participant ID; finish a running test before changing IDs.
+
 ## Regenerate the frames
 
 `data/frames.js` is generated. Each commit is exported with `git archive` and rendered by its own engine:
 
 ```
-.venv\Scripts\python.exe tactile-compare\tools\build_data.py [--old 92e0519] [--new 7a0ddf5]
+.venv\Scripts\python.exe tactile-compare\usertest1\tools\build_data.py [--old 92e0519] [--new 7a0ddf5]
 ```
 
 To change which icons are paired, or which scenes are shown, edit `ICON_ROWS` or `SCENES` in `tools/build_data.py`.

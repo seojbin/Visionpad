@@ -24,8 +24,8 @@ class RulesTests(unittest.TestCase):
         self.assertLessEqual(len(drawn) - len(arrows) + 1, 14)
         for name, rows in drawn.items():
             with self.subTest(symbol=name):
-                self.assertLessEqual(len(rows), 5)
-                self.assertLessEqual(max(map(len, rows)), 7)
+                self.assertLessEqual(len(rows), 7)
+                self.assertLessEqual(max(map(len, rows)), 9)
                 self.assertLessEqual(tactile.largest_solid_square([[c == "1" for c in r] for r in rows]),
                                      tactile.MAX_SOLID_SIDE)
                 # BANA 2010 §3.4.3.11: distinguishable point symbols are at least ~6 mm (3 pins) across.
@@ -75,12 +75,12 @@ class RulesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             e = GameEngine(load_config("game"), save_dir=tmp)
             with tactile.SymbolTrace(e) as trace:
-                e.dotpad.draw_box(10, 10, 8, 6)                       # frame x 6..14
-                e.draw_icon_pattern(10, 10, SYMBOLS["bag"])           # bag x 7..13: touches the frame
+                e.dotpad.draw_box(10, 10, 10, 8)                      # frame x 5..15
+                e.draw_icon_pattern(10, 10, SYMBOLS["bag"])           # bag x 6..14: touches the frame
             self.assertTrue(trace.contacts(e.dotpad.to_list()))
             e.dotpad.clear()
             with tactile.SymbolTrace(e) as trace:
-                e.dotpad.draw_box(10, 10, 10, 8)                      # frame x 5..15: one pin of space
+                e.dotpad.draw_box(10, 10, 12, 10)                     # frame x 4..16: one pin of space
                 e.draw_icon_pattern(10, 10, SYMBOLS["bag"])
             self.assertEqual(trace.contacts(e.dotpad.to_list()), [])
             # The trace removes its wrappers afterwards.

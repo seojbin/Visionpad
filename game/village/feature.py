@@ -13,6 +13,18 @@ from engine.display.icons import IconRenderer
 PATTERNS = IconRenderer.PATTERNS
 
 
+def grid_slot(engine, index, row=None):
+    """Position and size of icon-grid slot `index` (13x11 frames); `row` pins the grid row.
+
+    The icon grid re-places these objects anyway; matching coordinates keep tools and the spectator
+    consistent with what is drawn."""
+    grid = engine.icon_layout.grid
+    r, c = divmod(index, grid.columns)
+    x, y = grid.slot(r if row is None else row, c)
+    return dict(x=x, y=y, width=grid.width, height=grid.height,
+                hit_width=grid.width - 2, hit_height=grid.height - 2)
+
+
 class Village(Feature):
     name = "village"
 
@@ -124,8 +136,7 @@ class Village(Feature):
         e = self.engine
         result = []
         for i, day in enumerate(self.calendar_days()):
-            result.append(dict(id=f'calendar_{i}', type='calendar_day', x=8+14*(i%4), y=7+12*(i//4),
-                width=12,height=9,hit_width=10,hit_height=8,label=day['name'],
+            result.append(dict(id=f'calendar_{i}', type='calendar_day', **grid_slot(e, i), label=day['name'],
                 selected=i==self.weekday_index(), tts=self.calendar_text(i), action=f'calendar_day:{i}'))
         result.append(e.back_arrow('calendar_back','Back to shop','return_shop_choice'))
         return result
@@ -133,7 +144,7 @@ class Village(Feature):
     def rowan_object(self):
         e = self.engine
         seed_help = self.seed_help_seed() is not None
-        return dict(id='town_rowan',type='rowan',x=22,y=6,width=12,height=10,hit_width=10,hit_height=8,
+        return dict(id='town_rowan',type='rowan',**grid_slot(e, 1, row=2),
                     label='Rowan',tts=self.rowan_hover_text(),
                     quest_available=seed_help or RowanQuests(self).available(),action='talk_rowan')
 
@@ -154,87 +165,99 @@ class Village(Feature):
     def town_nav_objects(self):
         e = self.engine
         return [
-            dict(id='town_nav_mine', type='nav_up', x=36, y=6, width=12, height=10,
-                 hit_width=10, hit_height=8, label='Mine', tts='Mine. Go north.',
+            dict(id='town_nav_mine', type='nav_up', **grid_slot(e, 2, row=2), label='Mine', tts='Mine. Go north.',
                  action='travel:mine'),
-            dict(id='town_nav_fishing', type='nav_down', x=50, y=6, width=12, height=10,
-                 hit_width=10, hit_height=8, label='Fishing lake', tts='Fishing lake. Go south.',
-                 action='travel:fishing'),
+            dict(id='town_nav_fishing', type='nav_down', **grid_slot(e, 3, row=2), label='Fishing lake',
+                 tts='Fishing lake. Go south.', action='travel:fishing'),
         ]
+
+    # Town map, rows 0-22 above the divider (rows 26/27) and the menu row. Every shape keeps at least
+    # two lowered pins from every other shape, and the south arrow two lowered rows from the divider.
+    ROAD_X = 18                 # north-south road: lines at x 17 and 19, one lowered pin between
+    ROAD_Y = 11                 # east-west road: lines at y 10 and 12 (the home page's doorway row)
+    ROAD_TOP, ROAD_BOTTOM = 5, 17
+    ROAD_WEST, ROAD_EAST = 5, 28
+    MINE_ARROW = (18, 1)        # rows 0-2, two lowered rows above the road's north end
+    FISHING_ARROW = (18, 21)    # rows 20-22, two lowered rows below the road's south end
+    HOME_ARROW = (1, 11)        # x 0-2, two lowered pins west of the road's west end
+    ROWAN = (10, 4)             # person sign, x 7-13, rows 1-7
+    SHOP_CENTRE = (41, 11)      # engraved building, x 31-51, rows 2-20
 
     def town_spatial_objects(self):
         e = self.engine
+        shop_x, shop_y = self.SHOP_CENTRE
+        rowan_x, rowan_y = self.ROWAN
         return [
-            dict(id='town_scene_shop', type='town_hitbox', skip_grid=True,
-                 x=43, y=25, width=20, height=20, hit_width=20, hit_height=20,
+            # Engraved (solid with lowered details), so the tactile audit exempts it from the outline rules.
+            dict(id='town_scene_shop', type='town_hitbox', skip_grid=True, filled_by_design=True,
+                 x=shop_x, y=shop_y, width=len(self.SHOP[0]), height=len(self.SHOP),
+                 hit_width=len(self.SHOP[0]), hit_height=len(self.SHOP),
                  label='Shop', tts='Shop. Buy or sell.', action='open_shop'),
             dict(id='town_scene_rowan', type='town_hitbox', skip_grid=True,
-                 x=10, y=19, width=7, height=7, hit_width=9, hit_height=9,
+                 x=rowan_x, y=rowan_y, width=7, height=7, hit_width=9, hit_height=9,
                  label='Rowan', tts=self.rowan_hover_text(),
                  action='talk_rowan'),
             dict(id='town_road_mine', type='town_hitbox', skip_grid=True,
-                 x=20, y=16, width=9, height=5, hit_width=11, hit_height=7,
+                 x=self.MINE_ARROW[0], y=self.MINE_ARROW[1], width=5, height=3, hit_width=7, hit_height=5,
                  label='Mine', tts='Mine. Go north.', action='travel:mine'),
             dict(id='town_road_fishing', type='town_hitbox', skip_grid=True,
-                 x=20, y=37, width=9, height=5, hit_width=11, hit_height=7,
+                 x=self.FISHING_ARROW[0], y=self.FISHING_ARROW[1], width=5, height=3, hit_width=7, hit_height=5,
                  label='Fishing lake', tts='Fishing lake. Go south.', action='travel:fishing'),
             dict(id='town_road_home', type='town_hitbox', skip_grid=True,
-                 x=3, y=27, width=6, height=7, hit_width=8, hit_height=9,
+                 x=self.HOME_ARROW[0], y=self.HOME_ARROW[1], width=3, height=5, hit_width=5, hit_height=9,
                  label='Home', tts='Home. Go west.', action='travel:home'),
         ]
 
-    # Shop building: raised outline, lowered interior (the old engraved, fully raised block was hard to read).
+    # Shop building, engraved (user test 2: a solid block with lowered details is easier to find and
+    # select than an outline): a solid roof, a lowered eaves line, two lowered windows and a lowered door.
     SHOP = ('000000111111111000000',
-            '000001000000000100000',
-            '000010000000000010000',
-            '000100000000000001000',
-            '001000000000000000100',
-            '010000000000000000010',
+            '000001111111111100000',
+            '000011111111111110000',
+            '000111111111111111000',
+            '001111111111111111100',
+            '011111111111111111110',
             '111111111111111111111',
             '010000000000000000010',
-            '010000000000000000010',
-            '010111000000000111010',
-            '010101000000000101010',
-            '010111001111100111010',
-            '010000001000100000010',
-            '010000001000100000010',
-            '010000001000100000010',
-            '010000001001100000010',
-            '010000001000100000010',
-            '010000001000100000010',
+            '011111111111111111110',
+            '011111111111111111110',
+            '011000111111111000110',
+            '011000111111111000110',
+            '011000111000111000110',
+            '011111111000111111110',
+            '011111111000111111110',
+            '011111111000111111110',
+            '011111111000111111110',
+            '011111111000111111110',
             '011111111000111111110')
 
     def draw_town_scene(self):
         """Village map, drawn to the tactile design rules (README.md, "Tactile design rules").
 
-        Roads are two raised edge lines. Every symbol keeps at least one lowered pin from the road
-        edges: the edges stop short of the road-end arrows and of the shop instead of running into them.
+        Roads are two raised lines with one lowered pin between them (three pins wide): a north-south
+        road and an east-west road from the home arrow, across the crossroads, to the shop. The lines
+        stop two lowered pins short of the road-end arrows and of the shop.
         """
         e = self.engine
         pad = e.dotpad
-        # Divider under the icon row (two pins thick), as on the home and shop pages.
-        pad.draw_line(0, 12, pad.width - 1, 12)
-        pad.draw_line(0, 13, pad.width - 1, 13)
-
-        # North-south road: edges at x=16 and x=24, open where the east-west road crosses.
-        for y in range(13, pad.height):
-            if not (24 <= y <= 30):
-                pad.set_dot(16, y)
-                pad.set_dot(24, y)
-        # East-west road: edges at y=24 and y=30, from x=5 (clear of the home arrow) to x=32 (clear of the shop).
-        for x in range(5, 33):
-            if not (16 < x < 24):
-                pad.set_dot(x, 24)
-                pad.set_dot(x, 30)
-
-        # Rowan beside the crossroads (small person sign).
-        e.draw_icon_pattern(10, 19, ('01110', '01110', '00100', '11111', '10001'))  # one connected shape
-        # Road-end arrows: small solid triangles, one lowered pin from each edge.
-        e.draw_icon_pattern(20, 16, ('00100', '01110', '11111'))          # north: mine
-        e.draw_icon_pattern(20, 37, ('11111', '01110', '00100'))          # south: fishing lake
-        e.draw_icon_pattern(2, 27, ('001', '011', '111', '011', '001'))  # west: home
-        # Shop, east of the crossroads: x 33..53, y 16..34.
-        e.draw_icon_pattern(43, 25, self.SHOP)
+        e.draw_divider()
+        rx, ry = self.ROAD_X, self.ROAD_Y
+        # North-south road, open where the east-west road crosses it.
+        for y in range(self.ROAD_TOP, self.ROAD_BOTTOM + 1):
+            if y != ry:
+                pad.set_dot(rx - 1, y)
+                pad.set_dot(rx + 1, y)
+        # East-west road, open where the north-south road crosses it.
+        for x in range(self.ROAD_WEST, self.ROAD_EAST + 1):
+            if x != rx:
+                pad.set_dot(x, ry - 1)
+                pad.set_dot(x, ry + 1)
+        # Rowan beside the crossroads: the shared person sign.
+        e.draw_icon_pattern(*self.ROWAN, PATTERNS['person'])
+        # Road-end arrows: small solid triangles.
+        e.draw_icon_pattern(*self.MINE_ARROW, ('00100', '01110', '11111'))
+        e.draw_icon_pattern(*self.FISHING_ARROW, ('11111', '01110', '00100'))
+        e.draw_icon_pattern(*self.HOME_ARROW, ('001', '011', '111', '011', '001'))
+        e.draw_solid_pattern(*self.SHOP_CENTRE, self.SHOP)
 
     def show_rowan(self, text, page='rowan_dialogue', events=None, include_reaction=True):
         """Rowan speaks a quest line: the NPC feature adds a one-time reaction and Rowan's voice."""
@@ -298,7 +321,7 @@ class Village(Feature):
             count=e.resources['crops'].get(key,0)
             if count:
                 result.append(dict(id='rowan_crop_'+key,type='ingredient',ingredient_id=key,seed_id=key,
-                    item_kind='crop',x=8+16*len(result),y=22,width=12,height=9,hit_width=10,hit_height=8,
+                    item_kind='crop',**grid_slot(e, len(result)),
                     label=e.get_seed_label(key),count=count,required_count=1,selected=False,
                     tts=f"{e.get_seed_label(key)}. Stock {count}. Give one to Rowan.",action='rowan_submit:'+key))
         result.append(e.back_arrow('rowan_back','Back to village','return_scene'))
