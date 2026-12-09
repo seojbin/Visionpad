@@ -251,8 +251,7 @@ def run_capture(root, manifest_path=None, tabs=False, frames="single"):
     command = [sys.executable, str(Path(__file__).resolve()), "--capture", str(root)]
     if manifest_path:
         command += ["--manifest", str(manifest_path)]
-    if tabs:
-        command += ["--tabs", "--frames", frames]
+    command += ["--frames", frames] + (["--tabs"] if tabs else [])
     proc = subprocess.run(command, cwd=root, env={**os.environ, "PYTHONUTF8": "1"},
                           capture_output=True, text=True, encoding="utf-8")
     if proc.returncode:
@@ -281,6 +280,8 @@ def main():
                 {"key": "current", "letter": "B", "title": "현재 게임 인벤토리", "ref": commit, "tabs": False},
                 {"key": "old", "letter": "C", "title": "신 아이콘 · 확대 전 작은 프레임", "ref": args.old, "tabs": False},
                 {"key": "lab_none", "letter": "D", "title": "icon-lab 탭 · 프레임 없음", "ref": args.lab, "tabs": True,
+                 "frames": "none"},
+                {"key": "current_none", "letter": "E", "title": "현재 게임 인벤토리 · 프레임 없음", "ref": commit, "tabs": False,
                  "frames": "none"}]
     with tempfile.TemporaryDirectory(prefix="inventory-build-") as folder:
         folder = Path(folder)
@@ -288,9 +289,12 @@ def main():
         manifest_path.write_text(json.dumps(current["manifest"]), encoding="utf-8")
         for variant in variants:
             sha = git("rev-parse", variant["ref"]).decode().strip()
-            variant["commit"] = sha + ("+working" if variant["key"] == "current" and dirty else "")
+            variant["commit"] = sha + ("+working" if variant["ref"] == commit and dirty else "")
             if variant["key"] == "current":
                 result = current
+            elif variant["ref"] == commit:
+                # This working folder, drawn again in another frame style.
+                result = run_capture(ROOT, manifest_path, tabs=variant["tabs"], frames=variant["frames"])
             else:
                 root = folder / sha
                 if not root.exists():

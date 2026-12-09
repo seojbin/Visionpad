@@ -42,7 +42,7 @@ test('the same twelve icons on every page, tab structure, no drawn arrows and co
     const {window} = environment(), d = window.INVENTORY_DATA;
     const icons12 = ['seed', 'crop', 'fish', 'mineral', 'coin', 'bed', 'pot', 'page', 'person', 'bag', 'arrow_up', 'arrow_down'];
     assert.equal(d.items.length, 55);
-    assert.deepEqual(Array.from(d.variants, v => v.letter), ['A', 'B', 'C', 'D']);
+    assert.deepEqual(Array.from(d.variants, v => v.letter), ['A', 'B', 'C', 'D', 'E']);
     assert(d.variants.find(v => v.key === 'old').commit.startsWith('d1cb834'));
     assert.deepEqual(Array.from(d.tabs, t => t.symbol), ['tool', 'pot', 'seed', 'fish']);
     const ids = new Set(d.items.map(i => `inventory_${i.id}`));
@@ -75,6 +75,15 @@ test('the same twelve icons on every page, tab structure, no drawn arrows and co
     assert.equal(JSON.stringify(d.identical), '[]');
     // Framed and frameless icon-lab pages differ only by the frames.
     assert.notEqual(JSON.stringify(d.variants[0].packed[0].dots), JSON.stringify(d.variants[3].packed[0].dots));
+    // E is B without frames: the same icons at the same places, fewer pins.
+    const [b, e] = ['current', 'current_none'].map(k => d.variants.find(v => v.key === k));
+    assert.equal(e.commit, b.commit);
+    for (let i = 0; i < 6; i++) {
+        assert.deepEqual(e.packed[i].objects.map(o => [o.symbol, o.x, o.y]), b.packed[i].objects.map(o => [o.symbol, o.x, o.y]));
+        const pins = f => f.dots.join('').split('1').length;
+        assert(pins(e.packed[i]) < pins(b.packed[i]));
+        assert(e.packed[i].dots.every((row, y) => [...row].every((c, x) => c === '0' || b.packed[i].dots[y][x] === '1')));
+    }
 });
 
 test('pad paging across categories, tabs, same-page variant switch, boundaries and original pages', () => {
