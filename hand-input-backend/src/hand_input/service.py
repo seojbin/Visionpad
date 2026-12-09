@@ -27,6 +27,8 @@ class TrackingService:
         self.jpeg = None
         self.updated_at = 0.0
         self.matrix = None
+        # Marker lock kept across camera restarts (fixed camera).
+        self.marker_lock = None
         self.frame_size = None
         self.region_generation = 0
         self.region_event = threading.Event()
@@ -296,6 +298,7 @@ class TrackingService:
     def recalibrate(self):
         self.reset_event.set()
         with self.lock:
+            self.marker_lock = None
             self.data.update(
                 position=None,
                 tracking="lost",
@@ -388,6 +391,8 @@ class TrackingService:
             from .vision import VisionTracker
 
             tracker = VisionTracker(self.settings)
+            with self.lock:
+                tracker.mapper.restore_lock(self.marker_lock)
             c = self.settings.camera
             if c.backend == "v4l2":
                 cap = self._open_v4l2(cv2)
@@ -428,6 +433,8 @@ class TrackingService:
                 frame = self._apply_zoom(cv2, frame)
                 if self.reset_event.is_set():
                     tracker.mapper.reset()
+                    with self.lock:
+                        self.marker_lock = None
                     self.reset_event.clear()
                 if tracker.mapper.matrix is not None:
                     box_seen_ms = captured_at_ms
@@ -480,6 +487,8 @@ class TrackingService:
                         if tracker.mapper.matrix is not None
                         else None
                     )
+                    if not self.reset_event.is_set():
+                        self.marker_lock = tracker.mapper.export_lock()
                     self.frame_size = (frame.shape[1], frame.shape[0])
         except Exception as error:
             with self.lock:

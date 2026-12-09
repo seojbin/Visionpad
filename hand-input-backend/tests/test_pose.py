@@ -66,3 +66,22 @@ def test_overhead_rejects_small_and_edge_on_hands():
         classify_overhead([(x * 0.01, y) for x, y in overhead_hand()])[0] == "unknown"
     )
     assert classify_overhead([(0, 0)] * 21)[0] == "unknown"
+
+
+from hand_input.pose import pose_from
+
+
+def test_pointing_comes_only_from_the_four_finger_rule():
+    """The thumb is ignored: the model's Pointing_Up (whole hand) never decides pointing."""
+    assert pose_from("pointing", "unknown") == ("unknown", "model")
+    assert pose_from("fist", "pointing") == ("pointing", "overhead")
+    assert pose_from("fist", "unknown") == ("fist", "model")
+    assert pose_from("open", "unknown") == ("open", "model")
+
+
+def test_pointing_ignores_the_thumb_position():
+    for thumb in [(-60.0, -40.0), (-90.0, -110.0), (10.0, -20.0)]:   # tucked, stretched, across the palm
+        points = overhead_hand((5,))
+        for i in range(1, 5):
+            points[i] = (thumb[0] * i / 4, thumb[1] * i / 4)
+        assert classify_overhead(points)[0] == "pointing"

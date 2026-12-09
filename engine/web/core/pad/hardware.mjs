@@ -216,7 +216,7 @@ if(typeof document!=='undefined'){
                     // This evaluation uses coordinates only. Thumb/pinch gestures
                     // never generate clicks; physical F4/manual press remain active.
                     window.DotdewInput.move(pt[0],pt[1]);
-                    trackingStatus.textContent=`Hand coordinates ${pt[0].toFixed(1)}, ${pt[1].toFixed(1)} · ${held?'Pressed':'Exploring'}`;
+                    trackingStatus.textContent=`Hand coordinates ${pt[0].toFixed(1)}, ${pt[1].toFixed(1)} · ${held?'Pressed':detail?'Pointing (detail)':'Exploring'}`;
                 }catch{stopHold();setDetail(false);valid=false;hold.disabled=true;trackingStatus.textContent='Invalid hand-coordinate message';}
             };
             socket.onerror=()=>{trackingStatus.textContent='Could not connect to the hand-tracking server';};

@@ -46,6 +46,13 @@ class CalibrationSettings(StrictModel):
     stable_frames: int = Field(default=5, ge=1)
     stability_px: float = Field(default=3, gt=0, allow_inf_nan=False)
     movement_px: float = Field(default=12, gt=0, allow_inf_nan=False)
+    # Fixed camera: a marker must stay displaced this many consecutive frames
+    # (about 0.5 s at 30 fps) before calibration is dropped. Single-frame errors
+    # from a hand partly covering a marker are ignored.
+    movement_frames: int = Field(default=15, ge=1)
+    # After a confirmed move, lock again automatically once all four markers are
+    # stable, instead of waiting for a manual recalibration.
+    auto_relock: bool = True
     active_bounds: tuple[float, float, float, float] = (0, 0, 1, 1)
     # Clockwise TL, TR, BR, BL in normalized marker-plane coordinates.
     active_quad: (

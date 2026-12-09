@@ -66,7 +66,7 @@ python -m venv .venv
 
 위에서 촬영한 영상의 XY 관절로 손가락 접힘을 판정합니다. 손목–중지 뿌리 길이로 정규화한 손끝 도달 거리, 손가락 관절 경로 대비 직선 거리, 영상상 굽힘 각도를 함께 사용합니다. 네 손가락이 접히면 `fist`, 검지만 펴지고 나머지가 접히면 `pointing`, 네 손가락이 펴지면 `open`입니다. 엄지는 판정에서 제외합니다. 손이 너무 작거나 옆으로 기울어 판정하기 어려우면 보조 판정을 하지 않습니다.
 
-영상상 판정이 불확실할 때 MediaPipe Gesture Recognizer의 `Closed_Fist`, `Pointing_Up`, `Open_Palm` 분류를 사용합니다. 모델 점수 기준은 `[tracking].min_gesture_score`(기본 0.6)입니다. 다른 클래스와 `None`도 비교하므로 지원하는 클래스만 강제로 선택하지 않습니다. 실행 전 `python -m hand_input.setup_assets`로 `gesture_recognizer.task`를 내려받아야 합니다.
+영상상 판정이 불확실할 때 MediaPipe Gesture Recognizer의 `Closed_Fist`, `Open_Palm` 분류를 사용합니다. `pointing`은 엄지를 뺀 네 손가락 판정으로만 정합니다. 모델의 `Pointing_Up`은 엄지까지 포함해 손 전체를 보므로 모델만 `pointing`이라고 할 때는 `unknown`으로 둡니다. 모델 점수 기준은 `[tracking].min_gesture_score`(기본 0.6)입니다. 다른 클래스와 `None`도 비교하므로 지원하는 클래스만 강제로 선택하지 않습니다. 실행 전 `python -m hand_input.setup_assets`로 `gesture_recognizer.task`를 내려받아야 합니다.
 
 `hand_pose`는 현재 자세입니다. `detected_hands`의 `pose_source`는 `overhead` 또는 `model`이며 `gesture_score`는 모델의 점수입니다. 영상상 판정의 정확도 점수가 아닙니다. `finger_metrics`에 각 손가락의 판정 근거를 반환합니다. 화면과 영상에도 판정 경로를 표시합니다.
 

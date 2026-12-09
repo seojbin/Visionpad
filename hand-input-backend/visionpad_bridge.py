@@ -3,8 +3,9 @@
 Connects to hand-input-backend (ws://127.0.0.1:8766/ws/input) and serves
 Visionpad's expected address (ws://127.0.0.1:8765), rewriting each frame:
 ``position.x/y`` -> ``pad.x/y``, ``calibrated`` -> ``pad_detected``,
-``tracking`` -> ``tracking_quality``. Visionpad currently uses coordinates only;
-pose and gestures are passed along under ``hand_input`` for later use.
+``tracking`` -> ``tracking_quality``. Pose and gestures are passed along under
+``hand_input``; Visionpad uses ``hand_input.hand_pose == "pointing"`` as the
+detail-description mode (the same as holding Shift).
 ``camera`` is passed through so Visionpad can connect once the camera runs.
 
     .venv/bin/python tools/visionpad_bridge.py

@@ -65,6 +65,18 @@ def classify_overhead(points):
     return "unknown", metrics
 
 
+def pose_from(model_pose, overhead_pose):
+    """Final pose and its source ("overhead" or "model").
+
+    The four-finger overhead rule decides whenever it can. Pointing comes only from that rule,
+    which ignores the thumb: the model's Pointing_Up judges the whole hand, thumb included, so a
+    model-only "pointing" is reported as "unknown".
+    """
+    if overhead_pose != "unknown":
+        return overhead_pose, "overhead"
+    return ("unknown" if model_pose == "pointing" else model_pose), "model"
+
+
 def classify_gesture(categories, threshold):
     # Keep competing classes (including None); an allowlist would hide rejection.
     valid = [c for c in categories if math.isfinite(c.score) and 0 <= c.score <= 1]

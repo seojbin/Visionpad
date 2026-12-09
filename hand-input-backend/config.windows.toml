@@ -35,6 +35,10 @@ marker_ids = [0, 1, 2, 3]
 stable_frames = 5
 stability_px = 3.0
 movement_px = 12.0
+# Fixed camera: drop calibration only after a marker stays moved this many frames.
+movement_frames = 15
+# Re-lock automatically after a confirmed move (false = wait for manual recalibration).
+auto_relock = true
 # active pad bounds within the inner-marker quadrilateral
 active_bounds = [0.0, 0.0, 1.0, 1.0]
 # Saved by the browser's actual-array calibration; relative to this TOML file.

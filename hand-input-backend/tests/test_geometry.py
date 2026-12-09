@@ -59,7 +59,7 @@ def test_perspective_mapping():
 
 
 def test_occlusion_keeps_calibration_movement_requires_explicit_reset():
-    m = mapper()
+    m = mapper(movement_frames=1, auto_relock=False)
     lock(m, markers())
     m.update({})
     assert m.reason == "locked_markers_occluded"
@@ -72,6 +72,45 @@ def test_occlusion_keeps_calibration_movement_requires_explicit_reset():
     m.reset()
     lock(m, markers())
     assert m.version == 2
+
+
+def test_brief_marker_jitter_keeps_calibration():
+    # A hand partly covering a marker can shift its corners for a few frames.
+    m = mapper(movement_frames=5)
+    lock(m, markers())
+    glitch = {**markers(), 0: markers()[0] + [30, 0]}
+    for _ in range(4):
+        m.update(glitch)
+        assert m.map_point((400, 300)) is not None
+    assert m.reason == "locked_marker_jitter"
+    m.update({1: markers()[1]})
+    assert m.reason == "locked_markers_occluded"
+    for _ in range(4):
+        m.update(glitch)
+    assert m.map_point((400, 300)) is not None
+
+
+def test_confirmed_move_relocks_automatically():
+    m = mapper(movement_frames=3)
+    lock(m, markers())
+    moved = {i: c + [25, 0] for i, c in markers().items()}
+    for _ in range(3):
+        m.update(moved)
+    assert m.matrix is None and m.reason == "markers_moved_recalibrate"
+    lock(m, moved)
+    assert m.reason == "locked" and m.version == 2
+    assert m.map_point((425, 300))["x"] == pytest.approx(29.5)
+
+
+def test_lock_survives_camera_restart_while_markers_hidden():
+    m = mapper()
+    lock(m, markers())
+    saved = m.export_lock()
+    restarted = mapper()
+    restarted.restore_lock(saved)
+    restarted.update({})
+    assert restarted.map_point((400, 300))["x"] == pytest.approx(29.5)
+    assert mapper().export_lock() is None
 
 
 def test_active_bounds_exclude_marker_frame_margins():

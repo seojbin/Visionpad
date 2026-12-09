@@ -5,7 +5,7 @@ import numpy as np
 
 from .geometry import PadMapper
 from .settings import Settings
-from .pose import classify_gesture, classify_overhead
+from .pose import classify_gesture, classify_overhead, pose_from
 
 
 class VisionTracker:
@@ -77,9 +77,7 @@ class VisionTracker:
             overhead_pose, metrics = classify_overhead(
                 [(p.x * width, p.y * height) for p in landmarks]
             )
-            source = "overhead" if overhead_pose != "unknown" else "model"
-            if overhead_pose != "unknown":
-                pose = overhead_pose
+            pose, source = pose_from(pose, overhead_pose)
             labels.append(
                 {
                     "label": label,

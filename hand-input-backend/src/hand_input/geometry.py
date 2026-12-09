@@ -19,18 +19,47 @@ class PadMapper:
         self.count = 0
         self.reason = "waiting_for_markers"
         self.needs_reset = False
+        self.moved_frames = 0
+
+    def export_lock(self):
+        """Locked calibration to carry over a camera restart, or None."""
+        if self.matrix is None:
+            return None
+        return {"matrix": self.matrix.copy(),
+                "reference": {i: c.copy() for i, c in self.reference.items()}}
+
+    def restore_lock(self, saved) -> None:
+        # A fixed camera keeps its marker lock even if a hand covers the
+        # markers when the camera restarts; real movement is still detected.
+        if not saved:
+            return
+        self.matrix = saved["matrix"].copy()
+        self.reference = {i: c.copy() for i, c in saved["reference"].items()}
+        self.version += 1
+        self.reason = "locked_markers_occluded"
 
     def update(self, markers: dict[int, np.ndarray]) -> None:
         ids = self.config.marker_ids
         if self.matrix is not None:
-            for marker_id, old in self.reference.items():
-                if marker_id in markers:
-                    delta = np.linalg.norm(markers[marker_id] - old, axis=1).max()
-                    if delta > self.config.movement_px:
-                        self.matrix = None
-                        self.needs_reset = True
-                        self.reason = "markers_moved_recalibrate"
-                        return
+            displaced = any(
+                np.linalg.norm(markers[marker_id] - old, axis=1).max()
+                > self.config.movement_px
+                for marker_id, old in self.reference.items()
+                if marker_id in markers
+            )
+            self.moved_frames = self.moved_frames + 1 if displaced else 0
+            if self.moved_frames >= self.config.movement_frames:
+                self.matrix = None
+                self.moved_frames = 0
+                self.candidate = None
+                self.count = 0
+                self.needs_reset = not self.config.auto_relock
+                self.reason = "markers_moved_recalibrate"
+                return
+            if displaced:
+                # Keep the lock; one bad detection is not a moved camera.
+                self.reason = "locked_marker_jitter"
+                return
             self.reason = (
                 "locked"
                 if all(i in markers for i in ids)
