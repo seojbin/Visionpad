@@ -65,7 +65,7 @@ test('all real items, full category pages, no drawn arrows and corrected C prove
             assert(f.objects.every(o => o.type !== 'arrow'));
             const tabs = f.objects.filter(o => o.type === 'tab');
             if (v.tabs) {
-                assert.equal(tabs.length, 5);
+                assert.deepEqual(tabs.map(t => t.x), [9, 23, 37, 51]);   // four tabs, over the item columns
                 assert.deepEqual(tabs.filter(t => t.selected).map(t => t.group), [f.group]);
             } else assert.equal(tabs.length, 0);
         }
@@ -74,8 +74,9 @@ test('all real items, full category pages, no drawn arrows and corrected C prove
             assert.equal(items.length, 12);
             assert.deepEqual(Array.from(items, o => o.id), Array.from(d.variants[0].packed[i].objects.filter(o => o.type === 'resource'), o => o.id));
             assert(items.every(o => ids.has(o.id) && o.count === 20));
-            // A repeat fills its own category's last page.
-            assert(new Set(items.map(o => d.items.find(i => `inventory_${i.id}` === o.id).category)).size <= 3);
+            // Every item on a page (repeats included) belongs to that page's tab.
+            const tab = d.tabs.find(t => t.tab === v.packed[i].group);
+            assert(items.every(o => tab.groups.includes(d.items.find(it => `inventory_${it.id}` === o.id).group)));
             // Every slot is drawn at its own place (a repeat does not land on its original).
             assert.equal(new Set(items.map(o => `${o.x},${o.y}`)).size, 12);
         }
@@ -89,14 +90,14 @@ test('pad paging across categories, tabs, same-page variant switch, boundaries a
     const sub = () => document.getElementById('page-sub').textContent;
     app.showInventory('lab');
     key('ArrowRight');
-    assert.match(sub(), /음식 1 \/ 2 · 전체 2 \/ 6/);
+    assert.match(sub(), /일반·도구·재료 2 \/ 2 · 전체 2 \/ 6/);
     key('F1');
     assert.match(document.getElementById('page-title').textContent, /B안/);
     assert.match(sub(), /전체 2 \/ 6/);
     app.showInventory('lab');
     const fish = input.state().objects.find(o => o.type === 'tab' && o.group === 4);
     input.move(fish.x, fish.y); input.press(); input.release();
-    assert.match(sub(), /물고기 1 \/ 1 · 전체 5 \/ 6/);
+    assert.match(sub(), /물고기 1 \/ 1 · 전체 6 \/ 6/);
     for (let i = 0; i < 10; i++) key('ArrowRight');
     assert.match(sub(), /전체 6 \/ 6/);
     const originalButton = document.getElementById('scene-tabs').children.findLast(b => b.textContent === '원본 분류·페이지');

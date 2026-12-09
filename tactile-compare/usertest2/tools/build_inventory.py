@@ -3,19 +3,19 @@
 Run from the repository root with .venv/Scripts/python.exe. Git snapshots run in
 separate processes. Two views are exported per version:
 
-  packed  Every page full: the items of each category group (the inventory's own page groups:
-          general, food, seeds and crops, fish, minerals/tools/products) in the game's order, the
-          group's last page completed with repeats of that group's real items (`sampleRepeat`).
-          Same items, order and pages in all three versions.
+  packed  Every page full: the items of each of the four tabs (TABS) in the game's order, the
+          tab's last page completed with repeats of that tab's real items (`sampleRepeat`).
+          Same items, order and pages in every version.
   native  The real stock only (every registered item owned), the version's own pages.
 
 No page is drawn with on-screen arrows: the test turns pages with the arrow buttons under the
 pad (and the pad's panning keys), so the item rows keep the whole screen.
 
-Version A (icon-lab) is shown in the tabbed layout the branch is heading for: one tab per
-category group across the top (the selected tab open into the page like a folder tab, the
-others as bare symbols on the base line), then three rows of four item icons. Each group has
-its own pages; the lower panel shows the page within the group.
+Version A (icon-lab) is shown in the tabbed layout the branch is heading for: four tabs across
+the top, over the four item columns (the selected tab open into the page like a folder tab, the
+others as bare symbols on the base line), then three rows of four item icons. Each tab has its
+own pages; the lower panel shows the page within the tab. The game has five category page groups
+(CATEGORY_STYLE): the tool tab holds two of them, general items and minerals/tools/products.
 
 The tabbed layout also comes in the icon lab's frame choices (--frames): "category" (the game's
 CATEGORY_STYLE: single frames around symbols, double frames for items without a symbol), "single"
@@ -40,7 +40,7 @@ DEFAULT_LAB = "934b739ef659ab73f9378c5b9ace1c61e7abbee6"
 DEFAULT_OLD = "d1cb834"  # New BANA symbols, before the frame/symbol enlargement in d8bd5e0.
 PER_PAGE = 12
 
-# Category page groups (CATEGORY_STYLE page numbers): English label (speech), Korean label, tab symbol.
+# Category page groups (CATEGORY_STYLE page numbers) of the game's own pages: English, Korean, symbol.
 GROUPS = {
     1: ("General items", "일반", "tool"),
     2: ("Food", "음식", "pot"),
@@ -48,13 +48,21 @@ GROUPS = {
     4: ("Fish", "물고기", "fish"),
     5: ("Minerals, tools and products", "광물·도구·생산품", "mineral"),
 }
-# Tabbed layout (version A). Tabs: 11 x 9 pins (x - 5 .. x + 5, rows 1-9), symbol centred on row 5,
-# base line on row 9 open under the selected tab. Items: the snapshot's 11 x 9 frames in rows
-# 11-19, 21-29, 31-39 (one lowered row between rows and under the base line), columns 4-14,
+# The four tabs (the design keeps four, one over each item column): English label (speech), Korean
+# label, tab symbol, the category page groups shown under it, in this order.
+TABS = {
+    1: ("General items, tools and materials", "일반·도구·재료", "tool", (1, 5)),
+    2: ("Food", "음식", "pot", (2,)),
+    3: ("Seeds and crops", "씨앗·작물", "seed", (3,)),
+    4: ("Fish", "물고기", "fish", (4,)),
+}
+# Tabbed layout. Tabs: 11 x 9 pins (x - 5 .. x + 5, rows 1-9) over the item columns, symbol centred
+# on row 5, base line on row 9 open under the selected tab. Items: the snapshot's 11 x 9 frames in
+# rows 11-19, 21-29, 31-39 (one lowered row between rows and under the base line), columns 4-14,
 # 18-28, 32-42, 46-56 (the inventory's own x positions).
-TAB_X = (6, 18, 30, 42, 54)
-TAB_TOP, TAB_Y, BASE_Y = 1, 5, 9
 ITEM_X = (9, 23, 37, 51)
+TAB_X = ITEM_X
+TAB_TOP, TAB_Y, BASE_Y = 1, 5, 9
 ITEM_Y = (15, 25, 35)
 
 
@@ -78,7 +86,8 @@ def capture(root, manifest=None, tabs=False, frames="category"):
         e.inventory_items_per_page = PER_PAGE
         if manifest is None:
             manifest = [{"id": i.id, "label": i.label, "path": list(i.store.path),
-                         "count": 20, "category": str(i.category)} for i in e.registry.items.all()]
+                         "count": 20, "category": str(i.category), "group": CATEGORY_STYLE[i.category].page}
+                        for i in e.registry.items.all()]
         for item in manifest:
             path = item["path"]
             if len(path) == 1:
@@ -122,9 +131,9 @@ def capture(root, manifest=None, tabs=False, frames="category"):
         for item_id, obj in objects.items():
             group = CATEGORY_STYLE[Category(category[item_id])].page
             groups.setdefault(group, []).append(dict(obj, sampleRepeat=False))
-        unknown = set(groups) - set(GROUPS)
-        if unknown:
-            raise ValueError(f"No tab label for category page groups {sorted(unknown)}")
+        unknown = set(groups) - {g for tab in TABS.values() for g in tab[3]}
+        if unknown or set(groups) - set(GROUPS):
+            raise ValueError(f"No tab for category page groups {sorted(unknown or set(groups) - set(GROUPS))}")
         # The version's own pages each hold one group (a group starts a new page): label them too.
         native_groups = []
         for f in native_pages:
@@ -135,10 +144,10 @@ def capture(root, manifest=None, tabs=False, frames="category"):
                      groupPages=native_groups.count(group))
 
         def group_pages(fill):
-            """[(group, index in group, pages in group, items)], one per page."""
+            """[(tab, index in tab, pages in tab, items)], one per page."""
             result = []
-            for group in sorted(groups):
-                items = list(groups[group])
+            for group in sorted(TABS):
+                items = [obj for g in TABS[group][3] for obj in groups.get(g, [])]
                 if fill:
                     real = list(items)
                     items += [dict(real[i % len(real)], sampleRepeat=True)
@@ -158,8 +167,8 @@ def capture(root, manifest=None, tabs=False, frames="category"):
             for y in range(TAB_TOP, BASE_Y + 1):
                 pad.set_dot(left, y)
                 pad.set_dot(right, y)
-            for x, group in zip(TAB_X, sorted(GROUPS)):
-                e.draw_icon_pattern(x, TAB_Y, SYMBOLS[GROUPS[group][2]])
+            for x, tab in zip(TAB_X, sorted(TABS)):
+                e.draw_icon_pattern(x, TAB_Y, SYMBOLS[TABS[tab][2]])
 
         def draw_items(arranged):
             """Item icons in the chosen frame style (category = exactly the game's renderer)."""
@@ -208,7 +217,7 @@ def capture(root, manifest=None, tabs=False, frames="category"):
                 e.render()
                 if tabs:
                     draw_items(arranged)
-                    selected = sorted(GROUPS).index(group)
+                    selected = sorted(TABS).index(group)
                     draw_tabs(selected)
                 f = frame()
                 for target, source in zip(f["objects"], arranged):
@@ -219,15 +228,14 @@ def capture(root, manifest=None, tabs=False, frames="category"):
                                      "x": ITEM_X[slot % 4], "y": ITEM_Y[slot // 4], "width": 12, "height": 10,
                                      "hit_width": 13, "hit_height": 9}
                                     for slot, (symbol, label, label_ko) in enumerate(ICONS12)]
-                label, label_ko, _ = GROUPS[group]
-                f.update(group=group, groupLabel=label_ko, groupPage=index, groupPages=count)
+                f.update(group=group, groupLabel=TABS[group][1], groupPage=index, groupPages=count)
                 if tabs:
                     f["objects"] += [{"id": f"inventory_tab_{g}", "type": "tab", "group": g,
-                                      "label": GROUPS[g][0], "labelKo": GROUPS[g][1],
-                                      "tts": f"{GROUPS[g][0]} tab.", "selected": g == group,
+                                      "label": TABS[g][0], "labelKo": TABS[g][1],
+                                      "tts": f"{TABS[g][0]} tab.", "selected": g == group,
                                       "x": x, "y": TAB_Y, "width": 11, "height": 9,
                                       "hit_width": 11, "hit_height": 9}
-                                     for x, g in zip(TAB_X, sorted(GROUPS))]
+                                     for x, g in zip(TAB_X, sorted(TABS))]
                 out.append(f)
             e.get_objects = own_objects
             return out
@@ -305,8 +313,9 @@ def main():
         for b in variants[i + 1:]:
             if all([p["dots"] for p in a[mode]] == [p["dots"] for p in b[mode]] for mode in ("native", "packed")):
                 identical.append([a["key"], b["key"]])
-    data = {"items": current["manifest"], "groups": {str(g): {"label": v[0], "labelKo": v[1], "symbol": v[2]}
-                                                    for g, v in GROUPS.items()},
+    data = {"items": current["manifest"],
+            "tabs": [{"tab": t, "label": v[0], "labelKo": v[1], "symbol": v[2], "groups": list(v[3])}
+                     for t, v in TABS.items()],
             "variants": variants, "identical": identical}
     OUT.write_text("// Generated by tools/build_inventory.py; do not edit.\nwindow.INVENTORY_DATA = " +
                    json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
