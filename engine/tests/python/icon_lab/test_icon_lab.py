@@ -110,11 +110,19 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(result["problems"], [])
 
     def test_rule_check_reports_a_filled_symbol_touching_its_frame(self):
-        solid = ["1" * 9] * 7      # 9x7 solid: fills the 12x10 slot up to the frame
+        grid = IconGrid()
+        # Solid across the whole slot interior: no lowered pin left between the symbol and its frame.
+        solid = ["1" * (grid.width - 2)] * (grid.height - 2)
         result = icon_lab.compose(icon_lab.RenderRequest(items=[{"name": "block", "rows": solid}], layout="grid"))
         problems = "\n".join(result["problems"])
-        self.assertIn("filled area", problems)
+        self.assertRegex(problems, r"filled area at \(\d+, \d+\) larger than 4x4")
         self.assertIn("touches a line or frame", problems)
+        # One pin smaller on every side keeps the gap to the frame but is still a filled area.
+        solid = ["1" * (grid.width - 4)] * (grid.height - 4)
+        result = icon_lab.compose(icon_lab.RenderRequest(items=[{"name": "block", "rows": solid}], layout="grid"))
+        problems = "\n".join(result["problems"])
+        self.assertRegex(problems, r"filled area at \(\d+, \d+\) larger than 4x4")
+        self.assertNotIn("touches", problems)
         # Without a frame it is checked like a scene shape: its own box, fill ratio included.
         result = icon_lab.compose(icon_lab.RenderRequest(frame="none", items=[{"name": "block", "rows": ["1" * 10] * 8}]))
         problems = "\n".join(result["problems"])
@@ -143,6 +151,12 @@ class RenderTests(unittest.TestCase):
 
 
 
+# tactile.audit's messages for a drawing that is filled: a solid area larger than 4x4 (the detail sheep's
+# legs) or, for a scene shape, too much of its interior raised (the scene sheep is about half raised).
+FILLED_SHEEP = (r"filled area at \(\d+, \d+\) larger than 4x4"
+                r"|sheep: \d+% of its interior is raised; draw it as an outline with a lowered interior")
+
+
 class AuditAgreementTests(unittest.TestCase):
     """The lab's rule check is tactile_audit's: same settings, same exemptions (tactile_audit.page_problems,
     filled_exemption), and a drawing gets an exemption only where the game draws it with one."""
@@ -167,7 +181,7 @@ class AuditAgreementTests(unittest.TestCase):
                     self.assertIn("is filled_by_design", result["exemptions"][0])
             with self.subTest(group=group, plain=True):
                 plain = self.check(group, "sheep", entry=False)
-                self.assertIn("filled area", "\n".join(plain["problems"]))
+                self.assertRegex("\n".join(plain["problems"]), FILLED_SHEEP)
                 self.assertEqual(plain["exemptions"], [])
 
     def test_an_edited_catalog_drawing_loses_its_exemption(self):
@@ -175,7 +189,7 @@ class AuditAgreementTests(unittest.TestCase):
         rows[0] = ("1" if rows[0][0] == "0" else "0") + rows[0][1:]
         result = self.check("pasture · SCENE_PATTERNS", "sheep", rows=rows)
         self.assertEqual(result["exemptions"], [])
-        self.assertIn("filled area", "\n".join(result["problems"]))
+        self.assertRegex("\n".join(result["problems"]), FILLED_SHEEP)
 
     def test_framed_icons_are_not_fill_checked_as_in_the_audit(self):
         # tactile_audit checks framed icons for isolation only (fill_types=ISOLATED_TYPES).
