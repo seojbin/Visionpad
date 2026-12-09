@@ -296,25 +296,54 @@ class ItemTests(unittest.TestCase):
         with self.assertRaises(HTTPException):
             icon_lab.compose(icon_lab.RenderRequest(items=[{"item": "no_such_item"}]))
 
-    def test_inventory_layout_renders_every_page_with_all_items_stocked(self):
+    def stock_everything_and_open_inventory(self):
         e = self.engine
         for item in e.registry.items.all():
             if item.store.get(e) < 1:
                 item.store.add(e, 1)
         e.set_page("inventory")
-        inventory = e.registry.features["inventory"]
+        return e.registry.features["inventory"]
+
+    def test_inventory_layout_renders_every_page_of_every_tab_as_the_game_does(self):
+        from game.inventory.feature import TABS
+        e = self.engine
+        inventory = self.stock_everything_and_open_inventory()
         pages = inventory.pages()
+        self.assertEqual({tab for tab, _ in pages}, set(TABS), "every tab has items when everything is stocked")
         shown = []
         for index in range(len(pages)):
-            lab = icon_lab.compose(icon_lab.RenderRequest(layout="inventory", page=index))
-            e.inventory_page = index
-            e.render()
-            self.assertEqual(lab["dots"], e.dotpad.to_list(), f"page {index + 1}")
-            self.assertEqual((lab["page"], lab["pages"]), (index, len(pages)))
-            self.assertIsInstance(lab["problems"], list)
-            shown += [slot["item"] for slot in lab["slots"]]
+            with self.subTest(page=index):
+                lab = icon_lab.compose(icon_lab.RenderRequest(layout="inventory", page=index))
+                e.inventory_page = index
+                e.render()
+                self.assertEqual(lab["dots"], e.dotpad.to_list(), f"page {index + 1}, pin for pin")
+                self.assertEqual((lab["page"], lab["pages"]), (index, len(pages)))
+                state = inventory.public()
+                self.assertEqual((lab["tab"], lab["tab_label"], lab["tab_page"], lab["tab_pages"]),
+                                 (state["tab"], state["tab_label"], state["tab_page"], state["tab_pages"]))
+                # The tab row the game draws: every TABS entry, the current one selected.
+                game_tabs = [(o["tab"], o["label"], o["selected"]) for o in e.get_objects() if o.get("type") == "inventory_tab"]
+                self.assertEqual([(s["tab"], s["name"], s["selected"]) for s in lab["slots"] if "tab" in s], game_tabs)
+                self.assertEqual([t for t, _, _ in game_tabs], list(TABS))
+                self.assertEqual([t["tab"] for t in lab["tabs"]], list(TABS))
+                self.assertEqual(lab["problems"], [])
+                shown += [slot["item"] for slot in lab["slots"] if "item" in slot]
         self.assertEqual(sorted(shown), sorted(item.id for item in e.registry.items.all()))
 
+    def test_inventory_tab_choice_opens_the_tab_as_the_game_does(self):
+        from game.inventory.feature import TABS
+        e = self.engine
+        inventory = self.stock_everything_and_open_inventory()
+        for tab in TABS:
+            with self.subTest(tab=tab):
+                lab = icon_lab.compose(icon_lab.RenderRequest(layout="inventory", page=0, tab=tab))
+                e.inventory_page = 0
+                inventory.open_tab(str(tab), {})
+                e.render()
+                self.assertEqual(lab["dots"], e.dotpad.to_list())
+                self.assertEqual((lab["page"], lab["tab"], lab["tab_page"]), (e.inventory_page, tab, 1))
+        with self.assertRaises(ValidationError):
+            icon_lab.RenderRequest(layout="inventory", tab=max(TABS) + 1)
 
 if __name__ == "__main__":
     unittest.main()

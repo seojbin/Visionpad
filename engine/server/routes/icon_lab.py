@@ -227,7 +227,16 @@ class RenderRequest(BaseModel):
     layout: Literal["grid", "single", "inventory"] = "single"
     frame: str = Frame.SINGLE.value     # a Frame value, or "none"; registered items keep their own frame
     items: list[Item] = Field(default_factory=list, max_length=12)
-    page: int = Field(default=0, ge=0)      # inventory layout: page index
+    page: int = Field(default=0, ge=0)      # inventory layout: page index, counted across all tabs
+    tab: int | None = None                  # inventory layout: open this tab (game/inventory TABS key)
+
+    @field_validator("tab")
+    @classmethod
+    def check_tab(cls, tab):
+        from game.inventory.feature import TABS
+        if tab is not None and tab not in TABS:
+            raise ValueError(f"tab must be one of {list(TABS)}")
+        return tab
 
     @field_validator("frame")
     @classmethod
@@ -284,19 +293,35 @@ def game_exemption(entry, rows):
     return reasons if known is not None and list(known) == list(rows) else None
 
 
-def inventory_page(page):
-    """The real inventory page (game/inventory page code) with every registered item stocked, checked
-    with the same rules engine/tools/tactile_audit.py applies to every game page."""
+def inventory_page(page, tab=None):
+    """The real F2 inventory (game/inventory page code) with every registered item stocked: the tab row
+    on the grid's top row and the current tab's items below, drawn by the game. `page` counts across
+    all tabs as the game does; `tab` (a TABS key) opens that tab's first page through the game's own
+    tab action. Checked with the same rules engine/tools/tactile_audit.py applies to every game page."""
     engine = lab_engine()
     engine.set_page("inventory")
     engine.inventory_page = page
+    inventory = engine.registry.features["inventory"]
+    if tab is not None:
+        inventory.open_tab(str(tab), {})
     problems = tactile_audit.check(engine)      # renders the page inside a SymbolTrace
-    slots = [{"x": o["x"], "y": o["y"], "name": o.get("label", ""), "item": o["id"].removeprefix("inventory_")}
-             for o in engine.get_objects() if o.get("type") == "resource"]
+    state = inventory.public()
+    slots = []
+    for o in engine.get_objects():
+        if o.get("type") == "resource":
+            slots.append({"x": o["x"], "y": o["y"], "name": o.get("label", ""),
+                          "item": o["id"].removeprefix("inventory_")})
+        elif o.get("type") == "inventory_tab":
+            slots.append({"x": o["x"], "y": o["y"], "name": o.get("label", ""), "tab": o["tab"],
+                          "selected": o["selected"], "tab_pages": o["pages"]})
     return {
         "dots": engine.dotpad.to_list(), "width": WIDTH, "height": HEIGHT,
         "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
         "slots": slots, "page": engine.inventory_page, "pages": engine.inventory_page_count,
+        "tab": state["tab"], "tab_label": state["tab_label"], "tab_page": state["tab_page"],
+        "tab_pages": state["tab_pages"],
+        "tabs": [{**t, "pages": next(s["tab_pages"] for s in slots if s.get("tab") == t["tab"])}
+                 for t in state["tabs"]],
         "problems": problems,
     }
 
@@ -323,7 +348,7 @@ def compose(req):
     """Draw like IconRenderer: a game slot frame (IconGrid size) plus the pattern centred in it. Registered items use
     their own frame and symbol (style_of, FRAMES); the inventory layout is the game's own page."""
     if req.layout == "inventory":
-        return inventory_page(req.page)
+        return inventory_page(req.page, req.tab)
     host = LabHost()
     pad = host.dotpad
     registry = lab_engine().registry.items if any(item.item for item in req.items) else None

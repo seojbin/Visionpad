@@ -200,7 +200,9 @@
 
     // Responses
     function shown() {
-        if ($('layout').value === 'inventory') return `inventory page ${(frame?.page ?? 0) + 1}`;
+        if ($('layout').value === 'inventory') return frame?.tab_label
+            ? `inventory ${frame.tab_label} page ${frame.tab_page} of ${frame.tab_pages} (page ${frame.page + 1})`
+            : `inventory page ${(frame?.page ?? 0) + 1}`;
         if ($('source').value === 'editor') return $('name').value;
         return $('layout').value === 'grid' ? set.slice(0, 12).map(i => i.name).join(' | ') : set[index]?.name || '';
     }
@@ -221,7 +223,7 @@
 
     // Pad output
     const preview = $('preview'), pctx = preview.getContext('2d');
-    let pending = null, sequence = 0, sendNext = false;
+    let pending = null, sequence = 0, sendNext = false, openTab = null;
     // An unedited library drawing names its catalog entry, so the server applies the audit's exemption for
     // where the game draws it (e.g. the woolly sheep, filled_by_design); edited or free patterns get none.
     function entry() { return loaded ? [loaded.group, loaded.name] : null; }
@@ -236,7 +238,8 @@
         try {
             const response = await fetch('/api/icon-lab/render', {method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({layout: $('layout').value, frame: $('frame').value, items: items(),
-                                      page: Math.max(0, (+$('inv-page').value || 1) - 1)})});
+                                      page: Math.max(0, (+$('inv-page').value || 1) - 1), tab: openTab})});
+            openTab = null;
             if (!response.ok) throw new Error(`server answered ${response.status}`);
             const next = await response.json();
             if (id !== sequence) return;
@@ -266,14 +269,20 @@
     // The inventory layout is the game's own page: it ignores the source and the frame choice.
     function showLayout() {
         const inventory = $('layout').value === 'inventory';
-        $('inv-page-label').hidden = !inventory;
+        $('inv-page-label').hidden = $('inv-tab-label').hidden = !inventory;
         $('source').disabled = $('frame').disabled = inventory;
     }
-    function showPages() {      // after a render: the page the server drew (it clamps to the last page)
+    // After a render: the page and tab the server drew (it clamps to the last page). The tabs are the
+    // game's own (game/inventory TABS); pages count across all tabs, as Left/Right do in the game.
+    function showPages() {
         if (!frame?.pages) return;
         $('inv-page').max = frame.pages; $('inv-page').value = frame.page + 1;
-        $('inv-pages').textContent = `of ${frame.pages}`;
+        $('inv-pages').textContent = `of ${frame.pages}` + (frame.tab_label ? ` · ${frame.tab_label} page ${frame.tab_page} of ${frame.tab_pages}` : '');
+        $('inv-tab').replaceChildren(...(frame.tabs || []).map(t => Object.assign(document.createElement('option'), {
+            value: t.tab, selected: t.tab === frame.tab, disabled: !t.pages,
+            textContent: `${t.label} (${t.pages ? `${t.pages} page${t.pages > 1 ? 's' : ''}` : 'empty'})`})));
     }
+    $('inv-tab').addEventListener('change', () => { openTab = +$('inv-tab').value; requestRender(); });
     for (const id of ['source', 'layout', 'frame', 'inv-page']) $(id).addEventListener('change', () => { showLayout(); requestRender(); });
     $('name').addEventListener('input', () => { $('code').value = python($('name').value, rows()); });
 
