@@ -178,10 +178,17 @@ if(typeof document!=='undefined'){
         finally{ble.disabled=false;ble.textContent=bluetoothPad?.connected?'Disconnect Bluetooth pad':'Connect Bluetooth pad';}
     });
     window.addEventListener('dotdew-state',event=>bluetoothPad?.update(event.detail));
-    let socket=null,held=false,valid=false,lastFrame=0;
+    let socket=null,held=false,valid=false,lastFrame=0,detail=false,pointingSince=0,releaseSince=0;
     const button=document.getElementById('tracking-button'),hold=document.getElementById('tracking-hold'),trackingStatus=document.getElementById('tracking-status');
 
     function stopHold(){if(held)window.DotdewInput.command('release');held=false;hold.textContent='Press';hold.setAttribute('aria-pressed','false');}
+    function setDetail(on){pointingSince=releaseSince=0;if(detail===on)return;detail=on;window.DotdewInput.setDetailMode(on);}
+    // The pointing pose acts like holding Shift: on after 150 ms, off after 300 ms without it.
+    function trackPointing(pointing){
+        const now=Date.now();
+        if(pointing){releaseSince=0;pointingSince||=now;if(!detail&&now-pointingSince>=150)setDetail(true);}
+        else{pointingSince=0;releaseSince||=now;if(detail&&now-releaseSince>=300)setDetail(false);}
+    }
     hold.addEventListener('click',()=>{
         if(!valid){trackingStatus.textContent='Waiting for valid hand coordinates.';return;}
         held=!held;window.DotdewInput[held?'press':'release']();hold.textContent=held?'Release':'Press';hold.setAttribute('aria-pressed',String(held));
@@ -204,15 +211,16 @@ if(typeof document!=='undefined'){
                     valid=!!data.hand_detected && data.pad_detected!==false && data.tracking_quality!=='lost'
                         && Array.isArray(pt)&&pt.length===2&&pt.every(Number.isFinite)&&pt[0]>=0&&pt[0]<60&&pt[1]>=0&&pt[1]<40;
                     hold.disabled=!valid;lastFrame=Date.now();
-                    if(!valid){stopHold();trackingStatus.textContent='No valid hand coordinates';return;}
+                    if(!valid){stopHold();setDetail(false);trackingStatus.textContent='No valid hand coordinates';return;}
+                    trackPointing(data.hand_input?.hand_pose==='pointing');
                     // This evaluation uses coordinates only. Thumb/pinch gestures
                     // never generate clicks; physical F4/manual press remain active.
                     window.DotdewInput.move(pt[0],pt[1]);
                     trackingStatus.textContent=`Hand coordinates ${pt[0].toFixed(1)}, ${pt[1].toFixed(1)} · ${held?'Pressed':'Exploring'}`;
-                }catch{stopHold();valid=false;hold.disabled=true;trackingStatus.textContent='Invalid hand-coordinate message';}
+                }catch{stopHold();setDetail(false);valid=false;hold.disabled=true;trackingStatus.textContent='Invalid hand-coordinate message';}
             };
             socket.onerror=()=>{trackingStatus.textContent='Could not connect to the hand-tracking server';};
-            socket.onclose=()=>{stopHold();valid=false;hold.disabled=true;socket=null;button.disabled=false;button.textContent='Connect hand tracking';trackingStatus.textContent='Disconnected';};
+            socket.onclose=()=>{stopHold();setDetail(false);valid=false;hold.disabled=true;socket=null;button.disabled=false;button.textContent='Connect hand tracking';trackingStatus.textContent='Disconnected';};
         }catch(error){socket=null;button.disabled=false;trackingStatus.textContent=error.message;}
     });
     // Connect once on load, as soon as the server reports a camera delivering frames.
@@ -231,5 +239,5 @@ if(typeof document!=='undefined'){
         };
     }
     probeTracking();
-    setInterval(()=>{if(valid&&Date.now()-lastFrame>1500){valid=false;hold.disabled=true;stopHold();trackingStatus.textContent='Hand tracking timed out';}},500);
+    setInterval(()=>{if(valid&&Date.now()-lastFrame>1500){valid=false;hold.disabled=true;stopHold();setDetail(false);trackingStatus.textContent='Hand tracking timed out';}},500);
 }

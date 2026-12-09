@@ -8,7 +8,7 @@
 
 Windows: 휴대폰 → USB/ADB → scrcpy의 `HCI-PhoneCam` 창 → OBS Virtual Camera → OpenCV DirectShow → 손 추적 → Visionpad 중계.
 
-scrcpy의 `--v4l2-sink`는 Linux 전용이라 Windows에서 그대로 사용할 수 없습니다. **scrcpy만 켜서는 Windows 카메라 목록에 나타나지 않습니다.** OBS의 가상 카메라를 시작해야 합니다. Windows용 실행 경로는 `run.sh`, sudo, modprobe, `/dev/video10`을 사용하지 않습니다.
+scrcpy의 `--v4l2-sink`는 Linux 전용이라 Windows에서 그대로 사용할 수 없습니다. **scrcpy만 켜서는 Windows 카메라 목록에 나타나지 않습니다.** OBS의 가상 카메라를 시작해야 합니다. Windows용 실행 경로는 sudo, modprobe, `/dev/video10`을 사용하지 않습니다.
 
 ## 2. 처음 한 번 준비
 
@@ -87,7 +87,7 @@ OBS 설정은 OBS가 보관하므로 다음에는 scrcpy 창을 띄우고 가상
 
 기존 Visionpad 내장 `engine\tracking\tracking_server.bat`를 동시에 실행하지 마세요. 이 패키지의 중계 서버가 8765 포트를 사용합니다.
 
-카메라만 실행하려면 `hand-input-backend\run.bat`를 엽니다. 새 Windows 실행은 `config.windows.toml`을 읽습니다. 원래의 `python -m hand_input --config config.toml` 독립 실행 API도 유지했습니다.
+카메라만 실행하려면 `hand-input-backend`에서 `.venv\Scripts\python windows_runner.py --config config.windows.toml`을 실행합니다. 새 Windows 실행은 `config.windows.toml`을 읽습니다. 원래의 `python -m hand_input --config config.toml` 독립 실행 API도 유지했습니다.
 
 ## 7. 매번 사용할 때의 순서
 

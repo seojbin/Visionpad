@@ -35,7 +35,7 @@ Farming, cooking, mining, fishing, trading, research, Rowan's tutorial quests an
 
 ## Install
 
-Install Python 3.11 or newer (3.12 64-bit recommended; the Windows installer uses 3.12 when it is present), then open **install-windows.bat** (Windows) or **install-mac.command** (macOS) once. It creates `.venv/` in the project, installs `engine/requirements.txt` and downloads the two English voices into `.audio/voices/`, checking each file's size and SHA-256 (an interrupted or damaged download is fetched again; run the installer again after an error). Nothing is installed globally. Internet is needed for this step; no account or API key is used. The Bluetooth Dot Pad needs no extra step: Dot Inc.'s SDK is included in the repository (see "License note").
+Install Python 3.11 or newer (3.12 64-bit recommended; the Windows installer uses 3.12 when it is present), then open **START_WINDOWS.bat** (Windows) or **START_LINUX.sh** (Linux). The first run installs everything; later runs check the install and repair it if needed. It creates `.venv/` in the project, installs `engine/requirements.txt` and downloads the two English voices into `.audio/voices/`, checking each file's size and SHA-256 (an interrupted or damaged download is fetched again; open the launcher again after an error). Nothing is installed globally. Internet is needed for this step; no account or API key is used. The Bluetooth Dot Pad needs no extra step: Dot Inc.'s SDK is included in the repository (see "License note").
 
 ```
 python -m venv .venv
@@ -48,7 +48,7 @@ python engine/tools/prepare_speech.py --download
 
 ## Start
 
-Open **start-windows.bat** (http://127.0.0.1:8003) or **start-mac.command** (http://127.0.0.1:8000), or run `python engine/launcher/launch_game.py --prepare-demo` (port 8000). The launcher checks the setup, starts or reuses the game server, prepares the demo voices and opens the browser. Keep its window open while playing.
+Open **START_WINDOWS.bat** or **START_LINUX.sh** (http://127.0.0.1:8003), or run `python engine/launcher/launch_game.py --prepare-demo` (port 8000). The launcher checks the setup, starts or reuses the game server, prepares the demo voices and opens the browser. Keep its window open while playing.
 
 1. Click or press a key on the game page to enable audio.
 2. Select **Open visual display** for the companion window (allow pop-ups).
@@ -481,7 +481,7 @@ No peer-reviewed study of icon or shape recognition on the Dot Pad itself was fo
 |---|---|
 | `engine/` | Shared code: server, engine core, Dot Pad display, saves, speech, browser player (audio, keys, pad), Visual Companion, configuration, launcher and installer logic, camera tracking, dev tools and shared tests. See [engine/README.md](engine/README.md). |
 | `game/` | One folder per feature (cook, cooking, farming, fishing, flowers, harvest, home, inventory, minimap, mining, npc, pasture, pets, research, roulette, seafood, shop, village) with its Python code, browser texts, sounds, images, tests and README. See [game/README.md](game/README.md). |
-| `install-*`, `start-*` | Thin wrappers that call `engine/launcher/`. |
+| `START_WINDOWS.bat`, `START_LINUX.sh` | Thin wrappers that call `launcher/start.py`. |
 | `demo/` | Shared demo and test save `cheat_save.json` and the scripts that put it in Save 1. See [demo/README.md](demo/README.md). |
 | `.audio/`, `saves/` | Created when you install and play, not committed: voices, speech cache and audio reports; saved games. Voices and cache from older versions (`models/`, `.cache/`, `output/`) are moved into `.audio/` automatically. |
 | `AGENTS.md` | Rules for people and AI agents: who owns which folder, what needs approval, the save format. |

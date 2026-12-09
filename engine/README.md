@@ -15,7 +15,7 @@ The server owns game state and checks every action. The browser sends pointer an
 | `spectator/` | `state.py`: public data for the companion window |
 | `config/` | `game.json` (rules), `npc.json` (Rowan's lines), `speech.json` (voices), `tracking.json` (camera); `load_config()` in `__init__.py` |
 | `web/` | `game.html` (served at `/` with the feature sounds and client scripts filled in, see below); `core/` (`game.js` page script, `pages.js` feature hooks, `game-audio.js`, `game-speech.js`, `game-keys.js`, `pad/`); `audio/` (shared sounds); `spectator/` (companion window) |
-| `launcher/` | `launch_game.py`, `setup_game.py` (`--with-pad`), `check_setup.py`, `prepare_pad.py` (optional Dot Pad SDK): the logic behind the root `start-*` and `install-*` files |
+| `launcher/` | `launch_game.py`, `setup_game.py` (`--with-pad`), `check_setup.py`, `prepare_pad.py` (optional Dot Pad SDK): the game logic behind the root `START_WINDOWS.bat` and `START_LINUX.sh` (through `launcher/start.py`) |
 | `tools/` | Dev tools (below) |
 | `tracking/` | Camera hand and ArUco tracking (below) |
 | `tests/` | Shared tests: `python/`, `js/`, `browser/` (URL check, Playwright smoke test), `fixtures/saves/` (a pre-refactor save that must keep loading) |
@@ -59,7 +59,7 @@ Holding F3 saves to a new slot before the key is released (releasing it does not
 
 - `web/core/game.js` draws the dot matrix, sends pointer input (queued and throttled), plays responses and exposes `window.DotdewInput` for the pad and tracking code. Feature-specific texts come from `game/<name>/client.js` through `web/core/pages.js`.
 - `server/features.py` fills two placeholders when `/` serves `web/game.html`: `<!-- feature-sounds -->` becomes `window.DOTDEW_FEATURE_SOUNDS` (every sound registered with `reg.sound`, before `game-audio.js`, which reads it), and `<!-- feature-scripts -->` becomes a script tag for each enabled feature's `client.js`, between `pages.js` and `game.js`. Script order comes from `core/order.py` `ClientScripts`, then `game.ENABLED`; `?v=` is a hash of the file. `python -m engine.server.features --sounds` prints the sound map.
-- `web/core/pad/hardware.mjs`: USB pad (Web Serial) output and buttons, and the hand-tracking WebSocket client (coordinates; a server that sends no press state needs the press button or F4). `bluetooth-pad.mjs`: Bluetooth pad through the Dot Inc. SDK 3.0.3 in `web/core/pad/vendor/`, committed with permission (root README, "License note"). If the files are missing or damaged, `install-windows.bat --with-pad` / `install-mac.command --with-pad` (or `python engine/launcher/prepare_pad.py`) downloads them from Dot Inc.'s public SDK guide at a fixed commit and checks the pinned size and SHA-256. Without them the setup check prints a WARN line, the game still starts, and `test_hardware.mjs` is skipped with a message. The Dot Pad itself does not sense touch.
+- `web/core/pad/hardware.mjs`: USB pad (Web Serial) output and buttons, and the hand-tracking WebSocket client (coordinates; a server that sends no press state needs the press button or F4). `bluetooth-pad.mjs`: Bluetooth pad through the Dot Inc. SDK 3.0.3 in `web/core/pad/vendor/`, committed with permission (root README, "License note"). If the files are missing or damaged, `python engine/launcher/prepare_pad.py` downloads them from Dot Inc.'s public SDK guide at a fixed commit and checks the pinned size and SHA-256. Without them the setup check prints a WARN line, the game still starts, and `test_hardware.mjs` is skipped with a message. The Dot Pad itself does not sense touch.
 - **Hand tracking** (`tracking/`): a camera finds the pad with ArUco markers and the hand with MediaPipe, maps the fingertip onto the pad and sends coordinates over WebSocket (port in `config/tracking.json`, default 8765, the page's default too). Its dependencies (`opencv-python`, `mediapipe`, `numpy`, `websockets`) are not in `requirements.txt`; install them into `.venv` yourself. Run `engine\tracking\tracking_server.bat` (or `python engine/tracking/tracking_server.py`) for the server, `tracking_test.bat` / `tracking_test.py` for a local preview window. The `.bat` files look for `venv`, `.venv`, `..\venv`, `..\.venv` relative to the project folder, in that order.
 - After changing web files, hard-refresh the game page and reopen the companion window. Serve the page through the server; opening the HTML file directly does not work.
 
@@ -174,7 +174,7 @@ Write down date, computer, browser, headphones, left/right, front/back, near/far
 
 ### Play-test checklist
 
-Run on Windows with `start-windows.bat` (port 8003) and, if possible, on a Mac with `start-mac.command` (port 8000). Keep the browser developer console open; any red error is a finding.
+Run on Windows with `START_WINDOWS.bat` and, if possible, on Linux with `START_LINUX.sh` (port 8003). Keep the browser developer console open; any red error is a finding.
 
 1. Setup and start: `python engine/launcher/check_setup.py` says "Setup ready"; the launcher opens the game; a second launch reuses the running server.
 2. First click or key enables audio; music plays; **Test guide** and **Test Rowan** speak.

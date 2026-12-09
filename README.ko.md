@@ -35,7 +35,7 @@ Stardew Valley의 농사·생활 활동을 촉각으로 탐색하고 수행할 �
 
 ## 설치
 
-Python 3.11 이상을 설치한 뒤(3.12 64비트 권장. Windows 설치 파일은 3.12가 있으면 그것을 쓴다) **install-windows.bat**(Windows) 또는 **install-mac.command**(macOS)를 한 번 연다. 프로젝트 안에 `.venv/`를 만들고 `engine/requirements.txt`를 설치하며 영어 음성 두 개를 `.audio/voices/`에 내려받는다. 내려받은 파일은 크기와 SHA-256으로 확인하며, 끊기거나 손상된 파일은 다시 받는다(오류가 나면 설치 파일을 다시 실행한다). 전역 Python에는 아무것도 설치하지 않는다. 이 단계에는 인터넷이 필요하며 계정이나 API 키는 쓰지 않는다. 블루투스 Dot Pad는 따로 준비할 것이 없다. Dot Inc.의 SDK가 저장소에 들어 있다("라이선스 안내" 참고).
+Python 3.11 이상을 설치한 뒤(3.12 64비트 권장. Windows 설치 파일은 3.12가 있으면 그것을 쓴다) **START_WINDOWS.bat**(Windows) 또는 **START_LINUX.sh**(Linux)를 연다. 처음 실행하면 전부 설치하고, 그 뒤로는 실행할 때마다 설치 상태를 확인해 필요하면 복구한다. 프로젝트 안에 `.venv/`를 만들고 `engine/requirements.txt`를 설치하며 영어 음성 두 개를 `.audio/voices/`에 내려받는다. 내려받은 파일은 크기와 SHA-256으로 확인하며, 끊기거나 손상된 파일은 다시 받는다(오류가 나면 실행 파일을 다시 연다). 전역 Python에는 아무것도 설치하지 않는다. 이 단계에는 인터넷이 필요하며 계정이나 API 키는 쓰지 않는다. 블루투스 Dot Pad는 따로 준비할 것이 없다. Dot Inc.의 SDK가 저장소에 들어 있다("라이선스 안내" 참고).
 
 ```
 python -m venv .venv
@@ -48,7 +48,7 @@ python engine/tools/prepare_speech.py --download
 
 ## 실행
 
-**start-windows.bat**(http://127.0.0.1:8003) 또는 **start-mac.command**(http://127.0.0.1:8000)를 열거나 `python engine/launcher/launch_game.py --prepare-demo`(포트 8000)를 실행한다. 실행기는 설치 상태를 확인하고, 게임 서버를 새로 시작하거나 이미 켜진 서버를 재사용하며, 시연 음성을 준비하고 브라우저를 연다. 플레이하는 동안 실행 창을 열어 둔다.
+**START_WINDOWS.bat** 또는 **START_LINUX.sh**(http://127.0.0.1:8003)를 열거나 `python engine/launcher/launch_game.py --prepare-demo`(포트 8000)를 실행한다. 실행기는 설치 상태를 확인하고, 게임 서버를 새로 시작하거나 이미 켜진 서버를 재사용하며, 시연 음성을 준비하고 브라우저를 연다. 플레이하는 동안 실행 창을 열어 둔다.
 
 1. 게임 페이지를 클릭하거나 키를 눌러 오디오를 켠다.
 2. **Open visual display**를 눌러 시각화 창을 연다(팝업 허용).
@@ -483,7 +483,7 @@ F3를 0.8초 길게 누르면 새 파일에 저장한다. 누르고 있는 도�
 |---|---|
 | `engine/` | 공통 코드: 서버, 엔진 핵심, Dot Pad 화면, 저장, 음성, 브라우저 재생기(오디오·키·패드), Visual Companion, 설정, 실행기·설치 로직, 카메라 추적, 개발 도구, 공통 테스트. [engine/README.md](engine/README.md) 참고(영어). |
 | `game/` | 기능마다 한 폴더(cook, cooking, farming, fishing, flowers, harvest, home, inventory, minimap, mining, npc, pasture, pets, research, roulette, seafood, shop, village). 각 폴더에 Python 코드, 브라우저 문구, 소리, 이미지, 테스트, README가 있다. [game/README.md](game/README.md) 참고(영어). |
-| `install-*`, `start-*` | `engine/launcher/`를 호출하는 얇은 실행 파일. |
+| `START_WINDOWS.bat`, `START_LINUX.sh` | `launcher/start.py`를 호출하는 얇은 실행 파일. |
 | `demo/` | 데모·테스트용 공통 세이브 `cheat_save.json`과 이를 Save 1에 넣는 실행 파일. [demo/README.md](demo/README.md) 참고. |
 | `.audio/`, `saves/` | 설치하고 플레이하면 생기며 저장소에 올리지 않는다: 음성 모델, 음성 캐시, 오디오 보고서와 저장 파일. 이전 버전의 음성과 캐시(`models/`, `.cache/`, `output/`)는 자동으로 `.audio/`로 옮겨진다. |
 | `AGENTS.md` | 사람과 AI 에이전트를 위한 규칙: 폴더 담당, 승인이 필요한 변경, 저장 형식. |

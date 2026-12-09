@@ -8,6 +8,10 @@ width = 1280
 height = 720
 fps = 30
 backend = "v4l2"
+# Software zoom (1-4): crop around zoom_center (0..1, frame-relative).
+# Click the camera view in the web UI to move the center while running.
+zoom = 1.0
+zoom_center = [0.5, 0.5]
 
 [pad]
 width = 60

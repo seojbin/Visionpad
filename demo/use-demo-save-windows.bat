@@ -8,7 +8,7 @@ cd /d "%~dp0.."
 set "VISIONPAD_PYTHON=.venv\Scripts\python.exe"
 if not exist "%VISIONPAD_PYTHON%" set "VISIONPAD_PYTHON=venv\Scripts\python.exe"
 if not exist "%VISIONPAD_PYTHON%" (
-    echo 먼저 install-windows.bat를 실행해 주세요.
+    echo 먼저 START_WINDOWS.bat를 실행해 주세요.
     pause
     exit /b 1
 )

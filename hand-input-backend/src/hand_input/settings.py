@@ -20,6 +20,16 @@ class CameraSettings(StrictModel):
     height: int = Field(default=720, gt=0)
     fps: int = Field(default=30, gt=0)
     backend: Literal["auto", "dshow", "msmf", "v4l2"] = "dshow"
+    # Software zoom: crop 1/zoom of the frame around zoom_center (0..1) and
+    # scale it back up before markers and hands are detected.
+    zoom: float = Field(default=1.0, ge=1, le=4, allow_inf_nan=False)
+    zoom_center: tuple[float, float] = (0.5, 0.5)
+
+    @model_validator(mode="after")
+    def validate_zoom(self):
+        if not all(0 <= v <= 1 for v in self.zoom_center):
+            raise ValueError("zoom_center must be inside 0..1")
+        return self
 
 
 class PadSettings(StrictModel):

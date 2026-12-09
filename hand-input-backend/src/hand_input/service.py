@@ -12,6 +12,9 @@ from .settings import Settings
 from .swipe import SwipeDetector
 from .fist import FistOpenDetector
 
+# While the pad box is missing, restart the marker search this often.
+MARKER_RETRY_MS = 500
+
 
 class TrackingService:
     def __init__(self, settings: Settings):
@@ -32,6 +35,7 @@ class TrackingService:
         self.swipe_calibration_version = None
         self.fist = FistOpenDetector(settings.fist)
         self.fist_calibration_version = None
+        self.zoom = self._fit_zoom(settings.camera.zoom, *settings.camera.zoom_center)
         self.data = self._empty("not_started")
 
     def _empty(self, camera, error=None):
@@ -302,6 +306,38 @@ class TrackingService:
             self._reset_gestures()
             self.data["gesture_event"] = None
 
+    @staticmethod
+    def _fit_zoom(zoom, center_x, center_y):
+        # Keep the crop inside the frame.
+        half = 0.5 / zoom
+        return (
+            zoom,
+            min(max(center_x, half), 1 - half),
+            min(max(center_y, half), 1 - half),
+        )
+
+    def zoom_state(self):
+        zoom, center_x, center_y = self.zoom
+        return {"zoom": zoom, "center_x": center_x, "center_y": center_y}
+
+    def set_zoom(self, zoom, center_x, center_y):
+        self.zoom = self._fit_zoom(zoom, center_x, center_y)
+        # Marker pixels move with the crop, so the pad box must be found again.
+        self.recalibrate()
+        return self.zoom_state()
+
+    def _apply_zoom(self, cv2, frame):
+        zoom, center_x, center_y = self.zoom
+        if zoom <= 1:
+            return frame
+        height, width = frame.shape[:2]
+        w, h = round(width / zoom), round(height / zoom)
+        x = min(max(round(center_x * width - w / 2), 0), width - w)
+        y = min(max(round(center_y * height - h / 2), 0), height - h)
+        return cv2.resize(
+            frame[y : y + h, x : x + w], (width, height), interpolation=cv2.INTER_LINEAR
+        )
+
     def _configure(self, cv2, cap):
         c = self.settings.camera
         for key, value in [
@@ -358,7 +394,7 @@ class TrackingService:
                         f"Cannot open camera {c.index}; check permission, index and backend"
                     )
                 self._configure(cv2, cap)
-            sequence, failures = 0, 0
+            sequence, failures, box_seen_ms = 0, 0, 0.0
             while not self.stop_event.is_set():
                 ok, frame = cap.read()
                 captured_at_ms = time.monotonic_ns() / 1_000_000
@@ -380,9 +416,19 @@ class TrackingService:
                     self.stop_event.wait(0.03)
                     continue
                 failures = 0
+                frame = self._apply_zoom(cv2, frame)
                 if self.reset_event.is_set():
                     tracker.mapper.reset()
                     self.reset_event.clear()
+                if tracker.mapper.matrix is not None:
+                    box_seen_ms = captured_at_ms
+                elif (
+                    captured_at_ms - box_seen_ms >= MARKER_RETRY_MS
+                    and tracker.mapper.reason != "stabilizing"
+                ):
+                    # Whatever removed the box, search again; a lock in progress is left alone.
+                    tracker.mapper.reset()
+                    box_seen_ms = captured_at_ms
                 with self.lock:
                     generation = self.region_generation
                     if self.region_event.is_set():

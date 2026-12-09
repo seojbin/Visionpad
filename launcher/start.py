@@ -35,7 +35,18 @@ def venv_python(root, names=(".venv",)):
 
 
 def installed():
-    return venv_python(BACKEND) is not None and venv_python(GAME, (".venv", "venv")) is not None
+    # Check what setup.py installs, not only that the folders exist, so opening
+    # the launcher again repairs an interrupted or damaged install.
+    backend, game = venv_python(BACKEND), venv_python(GAME, (".venv", "venv"))
+    if backend is None or game is None:
+        return False
+    environment = {**os.environ, "PYTHONUTF8": "1"}
+    environment.pop("PYTHONPATH", None)
+    quiet = {"env": environment, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    return (
+        subprocess.call([str(backend), "-c", "import cv2, mediapipe, websockets"], cwd=BACKEND, **quiet) == 0
+        and subprocess.call([str(game), "engine/launcher/launch_game.py", "--check"], cwd=GAME, **quiet) == 0
+    )
 
 
 def find_adb():
@@ -224,7 +235,7 @@ def main():
     if not (WINDOWS or sys.platform.startswith("linux")):
         raise RuntimeError("This launcher supports Windows and Linux.")
     if not installed():
-        print("First run: installing the camera and game environments.", flush=True)
+        print("Installing or repairing the camera and game environments.", flush=True)
         code = subprocess.call([sys.executable, str(ROOT / "launcher/setup.py")], cwd=ROOT)
         if code or not installed():
             raise RuntimeError("Setup failed. Read the error above and retry.")

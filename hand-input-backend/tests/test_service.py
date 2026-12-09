@@ -48,3 +48,20 @@ def test_config_model_path_is_relative_to_config(tmp_path):
     assert load_settings(path).tracking.model_path == str(
         tmp_path / "models" / "test.task"
     )
+
+
+def test_zoom_crops_inside_the_frame_and_requests_recalibration():
+    import cv2
+    import numpy as np
+
+    service = TrackingService(Settings())
+    assert service.set_zoom(2, 0.9, 0.1) == {
+        "zoom": 2,
+        "center_x": 0.75,
+        "center_y": 0.25,
+    }
+    assert service.reset_event.is_set()
+    frame = np.zeros((40, 80, 3), np.uint8)
+    frame[:20, 40:] = 255  # top-right quarter
+    zoomed = service._apply_zoom(cv2, frame)
+    assert zoomed.shape == frame.shape and zoomed.min() == 255

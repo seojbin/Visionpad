@@ -80,6 +80,12 @@
         gap: 8px;
         margin: 18px 0 12px;
       }
+      .zoom {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
       .toolbar button:first-child {
         background: #333;
         color: #fff;
@@ -213,13 +219,21 @@
       <button data-action="/camera/stop">중지</button>
       <button data-action="/calibration/reset">다시 보정</button>
       <button id="region-start">배열 영역 설정</button>
+      <label class="zoom"
+        >확대
+        <input id="zoom" type="range" min="1" max="4" step="0.1" value="1" />
+        <output id="zoom-value">1.0×</output></label
+      >
     </div>
     <p id="state" role="status">연결 중…</p>
     <div class="current-pose"><span>현재 손 자세</span><strong id="hand-pose" role="status">손 미검출</strong></div>
     <main>
       <div class="views">
         <section class="panel">
-          <h2>카메라 <span class="hint">원본 방향</span></h2>
+          <h2>
+            카메라
+            <span class="hint">원본 방향 · 확대 시 클릭한 곳이 중심</span>
+          </h2>
           <div class="camera-frame">
             <img id="camera" alt="마커와 손이 표시되는 카메라 영상" />
           </div>
@@ -467,6 +481,60 @@
             b.disabled = false;
           }
         };
+      let zoom = { zoom: 1, center_x: 0.5, center_y: 0.5 };
+      const zoomInput = document.querySelector("#zoom");
+      function showZoom(z) {
+        zoom = z;
+        zoomInput.value = z.zoom;
+        document.querySelector("#zoom-value").textContent =
+          `${z.zoom.toFixed(1)}×`;
+      }
+      async function setZoom(z) {
+        try {
+          const r = await fetch("/camera/zoom", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(z),
+          });
+          if (!r.ok) throw Error(r.status);
+          showZoom(await r.json());
+        } catch (e) {
+          state.textContent = String(e);
+        }
+      }
+      fetch("/camera/zoom")
+        .then((r) => r.json())
+        .then(showZoom)
+        .catch(() => {});
+      zoomInput.onchange = () =>
+        setZoom({ ...zoom, zoom: Number(zoomInput.value) });
+      document.querySelector("#camera").onclick = (event) => {
+        // The view shows the current crop, letterboxed by object-fit: contain.
+        const img = event.currentTarget,
+          rect = img.getBoundingClientRect(),
+          scale = Math.min(
+            rect.width / img.naturalWidth,
+            rect.height / img.naturalHeight,
+          ),
+          fx =
+            (event.clientX -
+              rect.left -
+              (rect.width - img.naturalWidth * scale) / 2) /
+            (img.naturalWidth * scale),
+          fy =
+            (event.clientY -
+              rect.top -
+              (rect.height - img.naturalHeight * scale) / 2) /
+            (img.naturalHeight * scale);
+        if (zoom.zoom <= 1 || !(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1))
+          return;
+        const size = 1 / zoom.zoom;
+        setZoom({
+          zoom: zoom.zoom,
+          center_x: zoom.center_x - size / 2 + fx * size,
+          center_y: zoom.center_y - size / 2 + fy * size,
+        });
+      };
       draw(null);
       poll();
       preview();

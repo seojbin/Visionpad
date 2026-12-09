@@ -22,6 +22,12 @@ class SwipeToggleRequest(BaseModel):
     enabled: bool
 
 
+class ZoomRequest(BaseModel):
+    zoom: float = Field(ge=1, le=4, allow_inf_nan=False)
+    center_x: float = Field(default=0.5, ge=0, le=1)
+    center_y: float = Field(default=0.5, ge=0, le=1)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     service = TrackingService(settings)
@@ -73,6 +79,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def stop():
         await asyncio.to_thread(service.stop)
         return service.snapshot()
+
+    @app.get("/camera/zoom")
+    async def get_zoom():
+        return service.zoom_state()
+
+    @app.post("/camera/zoom")
+    async def set_zoom(request: ZoomRequest):
+        return service.set_zoom(request.zoom, request.center_x, request.center_y)
 
     @app.post("/calibration/reset")
     async def reset():
