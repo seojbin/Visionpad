@@ -38,44 +38,67 @@ function environment(stored = {}) {
     return {ctx, window, document, elements, speech, input, key, load};
 }
 
-test('all real items, full paired pages and corrected C provenance', () => {
+test('all real items, full category pages, no drawn arrows and corrected C provenance', () => {
     const {window} = environment(), d = window.INVENTORY_DATA;
     assert.equal(d.items.length, 55);
+    assert.deepEqual(Array.from(d.variants, v => v.letter), ['A', 'B', 'C', 'D', 'E']);
     assert(d.variants.find(v => v.key === 'old').commit.startsWith('d1cb834'));
     const ids = new Set(d.items.map(i => `inventory_${i.id}`));
-    for (const v of d.variants) {
-        assert.equal(v.packed.length, 5);
+    const icons12 = ['seed', 'crop', 'fish', 'mineral', 'coin', 'bed', 'pot', 'page', 'person', 'bag', 'arrow_up', 'arrow_down'];
+    const e = d.variants.find(v => v.key === 'lab_none');
+    assert(e.iconsOnly);
+    for (const f of [...e.packed, ...e.native]) {
+        // E: only the twelve existing icons, no items.
+        assert.deepEqual(f.objects.filter(o => o.type !== 'tab').map(o => o.symbol), icons12);
+        assert(f.objects.every(o => o.type === 'tab' || o.type === 'icon'));
+    }
+    assert.equal(e.packed.length, 6);
+    for (const v of d.variants.filter(v => !v.iconsOnly)) {
+        assert.equal(v.packed.length, 6);
         const nativeIds = new Set(v.native.flatMap(f => f.objects.filter(o => o.type === 'resource').map(o => o.id)));
         assert.deepEqual(nativeIds, ids);
-        assert.equal(v.packed.flatMap(f => f.objects).filter(o => o.sampleRepeat).length, 5);
+        assert.equal(v.packed.flatMap(f => f.objects).filter(o => o.sampleRepeat).length, 17);
         for (const mode of ['packed', 'native']) for (const f of v[mode]) {
             assert.equal(f.dots.length, 40); assert(f.dots.every(r => /^[01]{60}$/.test(r)));
             assert.equal(f.timeDots.length, 4); assert(f.timeDots.every(r => /^[01]{40}$/.test(r)));
+            // Pages turn with the buttons under the pad; nothing on screen is an arrow.
+            assert(f.objects.every(o => o.type !== 'arrow'));
+            const tabs = f.objects.filter(o => o.type === 'tab');
+            if (v.tabs) {
+                assert.equal(tabs.length, 5);
+                assert.deepEqual(tabs.filter(t => t.selected).map(t => t.group), [f.group]);
+            } else assert.equal(tabs.length, 0);
         }
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 6; i++) {
             const items = v.packed[i].objects.filter(o => o.type === 'resource');
             assert.equal(items.length, 12);
             assert.deepEqual(Array.from(items, o => o.id), Array.from(d.variants[0].packed[i].objects.filter(o => o.type === 'resource'), o => o.id));
             assert(items.every(o => ids.has(o.id) && o.count === 20));
+            // A repeat fills its own category's last page.
+            assert(new Set(items.map(o => d.items.find(i => `inventory_${i.id}` === o.id).category)).size <= 3);
+            // Every slot is drawn at its own place (a repeat does not land on its original).
+            assert.equal(new Set(items.map(o => `${o.x},${o.y}`)).size, 12);
         }
     }
-    assert.equal(JSON.stringify(d.identical), '[["lab","old"]]');
+    assert.equal(JSON.stringify(d.identical), '[]');
     assert.notEqual(JSON.stringify(d.variants[0].packed[0].dots), JSON.stringify(d.variants[1].packed[0].dots));
 });
 
-test('pad paging, native arrows, same-page variant switch, boundaries and original pages', () => {
+test('pad paging across categories, tabs, same-page variant switch, boundaries and original pages', () => {
     const e = environment(), {window, key, input, document} = e, app = window.CompareApp;
+    const sub = () => document.getElementById('page-sub').textContent;
     app.showInventory('lab');
     key('ArrowRight');
-    assert.match(document.getElementById('page-sub').textContent, /2 \/ 5/);
+    assert.match(sub(), /음식 1 \/ 2 · 전체 2 \/ 6/);
     key('F1');
     assert.match(document.getElementById('page-title').textContent, /B안/);
-    assert.match(document.getElementById('page-sub').textContent, /2 \/ 5/);
-    const arrow = input.state().objects.find(o => o.type === 'arrow' && o.direction === 'right');
-    input.move(arrow.x, arrow.y); input.press(); input.release();
-    assert.match(document.getElementById('page-sub').textContent, /3 \/ 5/);
+    assert.match(sub(), /전체 2 \/ 6/);
+    app.showInventory('lab');
+    const fish = input.state().objects.find(o => o.type === 'tab' && o.group === 4);
+    input.move(fish.x, fish.y); input.press(); input.release();
+    assert.match(sub(), /물고기 1 \/ 1 · 전체 5 \/ 6/);
     for (let i = 0; i < 10; i++) key('ArrowRight');
-    assert.match(document.getElementById('page-sub').textContent, /5 \/ 5/);
+    assert.match(sub(), /전체 6 \/ 6/);
     const originalButton = document.getElementById('scene-tabs').children.findLast(b => b.textContent === '원본 분류·페이지');
     originalButton.handlers.click();
     assert.match(document.getElementById('page-sub').textContent, /1 \/ 6/);

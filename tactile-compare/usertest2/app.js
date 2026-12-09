@@ -44,6 +44,8 @@ let page = 0;
 let inventoryPage = 0, inventoryMode = "packed", inventoryHover = null;
 function inventoryFrames() { return PAGES[page].variant[inventoryMode]; }
 function inInventory() { return !testHook && PAGES[page].group === "inventory"; }
+// A repeated sample item shares its original's id on the same page: hover and detail key on the slot.
+function slotKey(o) { return o ? `${o.id}@${o.x},${o.y}` : null; }
 let pointerX = 30, pointerY = 20, pointerInside = false, pointerPressed = false;
 let detailMode = false, lastDetailId, lastSpoken = "", muted = false;
 let state = null;
@@ -118,12 +120,6 @@ function paintDots(c, target, dots, w, h) {
 }
 function objectAt(x, y) {
     const objects = state?.objects || [];
-    // Original inventory arrows can overlap the last icon row. Keep their
-    // native drawing, but give the small visible arrow an operable hit target.
-    if (inInventory()) {
-        const arrow = objects.find(o => o.type === "arrow" && Math.abs(x - o.x) <= 2 && Math.abs(y - o.y) <= 2);
-        if (arrow) return arrow;
-    }
     return objects.find(o => {
         const hw = (o.hit_width ?? o.width ?? 8) / 2, hh = (o.hit_height ?? o.height ?? 8) / 2;
         return Math.abs(x - o.x) <= hw && Math.abs(y - o.y) <= hh;
@@ -157,8 +153,9 @@ function draw() {
 function describe(o) {
     if (testHook) return testHook.describe(o);
     const p = PAGES[page];
-    if (p.group === "inventory") return o.type === "arrow"
-        ? (o.direction === "left" ? "이전 인벤토리 페이지" : "다음 인벤토리 페이지")
+    if (p.group === "inventory") return o.type === "tab"
+        ? `${o.labelKo} 탭${o.selected ? " (선택됨)" : ""}`
+        : o.type === "icon" ? `${o.labelKo} 아이콘 (예시)`
         : `${o.label} · ${o.count}개${o.sampleRepeat ? " (빈칸 채움용 반복 예시)" : ""}`;
     if (p.group === "icons") return `${o.label} (${o.type}, ${o.size})`;
     if (play?.state) return o.short_description || o.label || o.id;
@@ -192,7 +189,7 @@ function renderPanel() {
     $("side-text").textContent = p.group === "display" ? p.version.letter : p.short;
     $("page-title").textContent = p.title;
     $("page-sub").textContent = p.group === "display" ? p.version.text : p.group === "icons" ? p.desc
-        : p.group === "inventory" ? `${inventoryMode === "packed" ? "12칸 채운 비교" : "원본 분류·페이지"} · ${inventoryPage + 1} / ${inventoryFrames().length}페이지 · ${frame().objects.filter(o => o.type === "resource").length}개 아이템`
+        : p.group === "inventory" ? `${inventoryMode === "packed" ? "12칸 채운 비교" : "원본 분류·페이지"} · ${frame().groupLabel} ${frame().groupPage + 1} / ${frame().groupPages} · 전체 ${inventoryPage + 1} / ${inventoryFrames().length}페이지 · ${p.variant.iconsOnly ? "기존 아이콘 12종 (프레임 없음)" : frame().objects.filter(o => o.type === "resource").length + "개 아이템"}`
         : play?.error ? `게임 엔진에 연결하지 못해 첫 화면만 보입니다 (${play.error}). tactile-compare/server.py 로 열었는지 확인하세요.`
         : play?.done ? `${play.outcome === "clear" ? "클리어!" : "종료"} · 결과 화면 유지 중. 다시 하려면 카드의 시작 또는 처음부터를 누르세요.`
         : "실제 게임 엔진으로 진행 중 · 점을 쓸거나 눌러서 진행";
@@ -216,9 +213,11 @@ function renderPanel() {
         ? ["12칸 격자(13×11 칸, 가로 2칸·세로 3칸 이상 간격), 위 왼쪽부터 씨앗·작물·물고기·광물 / 동전·침대·냄비·문서 / 사람·가방·위·아래",
            p.desc]
         : p.group === "inventory"
-        ? ["← → 및 하단 화살표로 이 안의 인벤토리 페이지 이동. F1: 같은 페이지의 다음 안, F2: 다음 묶음.",
+        ? ["패드 아래의 ◀ ▶ 버튼(패드의 좌우 키)으로 인벤토리 페이지를 넘깁니다. 화면 안에는 화살표를 그리지 않습니다. 분류의 마지막 페이지 다음은 다음 분류입니다. F1: 같은 페이지의 다음 안, F2: 다음 묶음.",
+           ...(p.variant.tabs ? ["맨 위 줄은 분류 탭(일반·음식·씨앗/작물·물고기·광물/도구/생산품)입니다. 선택된 탭은 아래 페이지와 이어진 열린 틀, 나머지는 기호만. 탭을 누르면 그 분류의 첫 페이지로 갑니다. 분류마다 페이지가 따로 있고 아래 패널은 분류 안의 페이지를 보여 줍니다."] : []),
            "호버: 아이템 이름·수량 / 상세 설명 제스처: 원래 아이템 안내 / 클릭: 선택 안내 (비교용 수량 고정).",
-           `실제 아이템 ${window.INVENTORY_DATA.items.length}종. 12칸 비교는 같은 순서·수량이며 마지막 ${p.variant.repeated}칸은 실제 아이템 반복 예시. 원본 보기에서는 각 버전의 분류·빈칸도 보존합니다.`,
+           ...(p.variant.iconsOnly ? ["이 안은 아이템 대신 프레임 없는 기존 아이콘 12종(씨앗·작물·물고기·광물 / 동전·침대·냄비·문서 / 사람·가방·위·아래)만 모든 페이지에 놓은 예시입니다. 탭과 페이지 이동은 다른 탭 안과 같습니다."] : []),
+           `실제 아이템 ${window.INVENTORY_DATA.items.length}종을 분류별로 놓고, 분류의 마지막 페이지 빈칸을 같은 분류의 실제 아이템 반복 예시 ${p.variant.repeated}칸으로 채웠습니다(모든 페이지 12칸). 원본 보기는 반복 없이 실제 보유 아이템만.`,
            `원본 커밋: ${p.variant.commit.slice(0, 7)}`]
         : ["게임과 같은 엔진이 돌아갑니다: 점이 사라지고 흐려지며, 게임의 효과음과 영어 음성 안내가 나옵니다.",
            "게임이 미니게임을 마치면 아래 카드의 타이머가 진행 중일 때 '클리어'로 자동 기록됩니다.",
@@ -232,12 +231,6 @@ function renderPanel() {
             b.setAttribute("aria-pressed", String(inventoryMode === mode));
             b.addEventListener("click", () => { inventoryMode = mode; inventoryPage = 0; inventoryHover = null; rebuild(); announceInventory(); });
             tabs.append(b);
-        }
-        for (const [delta, label] of [[-1, "← 이전 아이템"], [1, "다음 아이템 →"]]) {
-            const b = document.createElement("button");
-            b.type = "button"; b.textContent = label;
-            b.disabled = inventoryPage + delta < 0 || inventoryPage + delta >= inventoryFrames().length;
-            b.addEventListener("click", () => turnInventory(delta)); tabs.append(b);
         }
     }
     if (p.group === "minigame") {
@@ -312,7 +305,15 @@ function setPage(i, announce = true) {
     rebuild();
 }
 function announceInventory() {
-    speak(`${PAGES[page].title}. ${inventoryPage + 1} / ${inventoryFrames().length} 페이지.`);
+    const f = frame();
+    speak(`${PAGES[page].title}. ${f.groupLabel} ${f.groupPage + 1} / ${f.groupPages} 페이지.`);
+}
+// A tab: the first page of its category in the current view.
+function openInventoryTab(group) {
+    const i = inventoryFrames().findIndex(f => f.group === group);
+    if (i < 0) return;
+    inventoryPage = i; inventoryHover = null; lastDetailId = undefined;
+    rebuild(); announceInventory();
 }
 function turnInventory(delta) {
     const next = inventoryPage + delta;
@@ -432,7 +433,7 @@ function click() {
     const o = objectAt(pointerX, pointerY);
     if (testHook) return testHook.onClick(o);
     if (inInventory()) {
-        if (o?.type === "arrow") { turnInventory(o.direction === "left" ? -1 : 1); return; }
+        if (o?.type === "tab") { openInventoryTab(o.group); return; }
         speak(CLICK_TEXT, o ? `${CLICK_TEXT} ${describe(o)} · ${o.tts || ""}` : CLICK_TEXT);
         return;
     }
@@ -442,11 +443,11 @@ function click() {
 function inspect(force = false) {
     if (!detailMode) return;
     const o = objectAt(pointerX, pointerY);
-    const id = o ? o.id : null;
+    const id = inInventory() ? slotKey(o) : o ? o.id : null;
     if (!force && id === lastDetailId) return;
     lastDetailId = id;
     if (inInventory()) {
-        if (o?.type === "arrow") speak(describe(o));
+        if (o?.type === "tab" || o?.type === "icon") speak(describe(o));
         else if (o) speak(o.tts || o.label, `${describe(o)} · ${o.tts || ""}`, "en-US");
         return;
     }
@@ -467,11 +468,11 @@ function movePointer(x, y) {
     pointerX = Math.floor(x); pointerY = Math.floor(y); pointerInside = true;
     if (inInventory() && !detailMode) {
         const o = objectAt(pointerX, pointerY);
-        if (o && o.id !== inventoryHover) {
-            if (o.type === "arrow") speak(describe(o));
+        if (o && slotKey(o) !== inventoryHover) {
+            if (o.type === "tab" || o.type === "icon") speak(describe(o));
             else speak(`${o.label}. ${o.count}.`, describe(o), "en-US");
         }
-        inventoryHover = o?.id || null;
+        inventoryHover = slotKey(o);
     }
     if (moved && (!detailMode || pointerPressed)) playPointer(pointerPressed ? "drag" : "move", pointerX, pointerY);
     inspect();
