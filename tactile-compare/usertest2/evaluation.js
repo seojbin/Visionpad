@@ -8,6 +8,7 @@
  *     satisfaction Likert item. "시작" starts the minigame on the pad from the beginning (played on the
  *     real game engine, see app.js) and the timer; the attempt is recorded as cleared when the game
  *     finishes the minigame ("minigame-done"), or by the experimenter's clear / fail buttons.
+ *  4. Inventory layouts: four Likert items per variant and one preference, persisted per participant.
  * Results stay in this browser until "결과 CSV 저장" downloads them. */
 (() => {
 "use strict";
@@ -16,17 +17,26 @@ const D = app.data;
 const $ = id => document.getElementById(id);
 const STORE = "tactile-usertest2-v1";
 const AGREE = ["전혀 아니다", "아니다", "보통", "그렇다", "매우 그렇다"];
+const INVENTORIES = app.inventories || [];
+const INVENTORY_QUESTIONS = [
+    {key: "separation", text: "인접한 아이템 아이콘의 경계를 구분하기 쉬웠다."},
+    {key: "layout", text: "아이템의 행·열 배치를 파악하기 쉬웠다."},
+    {key: "navigation", text: "페이지를 넘기며 아이템 목록을 탐색하기 쉬웠다."},
+    {key: "satisfaction", text: "이 인벤토리 배치는 전반적으로 만족스러웠다."},
+];
 const VARIANT = Object.fromEntries(D.iconVariants.map((v, i) => [v.key, {...v, letter: String.fromCharCode(65 + i)}]));
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { saved = {}; }
 const result = {participant: saved.participant || "", display: saved.display || {}, notes: saved.notes || {},
                 trials: saved.trials || [], attempts: saved.attempts || [], likert: saved.likert || {},
-                surveys: saved.surveys || {}, exportOptions: saved.exportOptions || {}};
+                surveys: saved.surveys || {}, exportOptions: saved.exportOptions || {},
+                inventory: saved.inventory || {ratings: {}, preference: "", notes: ""}};
 const exports = window.TestExport;
 const included = key => exports.selected(result, key);
 function saveSurvey() {
-    result.surveys[result.participant.trim()] = {display: {...result.display}, notes: {...result.notes}, likert: {...result.likert}};
+    result.surveys[result.participant.trim()] = {display: {...result.display}, notes: {...result.notes}, likert: {...result.likert},
+        inventory: structuredClone(result.inventory)};
 }
 function persist() { saveSurvey(); try { localStorage.setItem(STORE, JSON.stringify(result)); } catch { app.speak("브라우저 저장에 실패했습니다. 결과를 CSV로 저장하세요."); } }
 const who = () => $("participant").value.trim();
@@ -330,6 +340,43 @@ function renderGame(key) {
         `${i + 1}. ${a.outcome === "clear" ? "클리어" : "실패"} · ${fmt(a.ms)} · ${a.recognized ? "인식함" : "인식 못함"}`).join("<br>");
 }
 
+/* ---------- 4. inventory layout comparison ---------- */
+function buildInventory() {
+    const root = $("inventory-evaluation");
+    const inv = result.inventory;
+    const equal = (window.INVENTORY_DATA?.identical || []).map(pair => pair.map(key => INVENTORIES.find(v => v.key === key)?.letter).join("·")).join(", ");
+    root.innerHTML = `<div class="toolbar">${INVENTORIES.map(v => `<button type="button" data-inventory="${v.key}">${v.letter}안 열기 · ${esc(v.title)}</button>`).join("")}</div>` +
+        (equal ? `<p class="scene-sub">진행자 참고: ${equal}안은 서로 다른 커밋이지만 현재 인벤토리 촉각 출력이 동일합니다. 별도 안으로 기록하되 해석 시 동일 자극임을 고려하세요.</p>` : "") +
+        `<div class="inventory-table-wrap"><table class="inventory-table"><caption>인벤토리 배치 리커트 비교 · 1 전혀 아니다 — 5 매우 그렇다</caption><thead><tr><th scope="col">문항</th>` +
+        INVENTORIES.map(v => `<th scope="col">${v.letter} · ${esc(v.title)}<br><small>${esc(v.commit.slice(0, 7))}</small></th>`).join("") +
+        `</tr></thead><tbody>` + INVENTORY_QUESTIONS.map(q => `<tr><th scope="row">${q.text}</th>` + INVENTORIES.map(v =>
+            `<td><div class="likert-scale" role="radiogroup" aria-label="${v.letter}안 ${q.text}">` + AGREE.map((label, i) =>
+                `<label><input type="radio" name="inventory_${v.key}_${q.key}" data-variant="${v.key}" data-question="${q.key}" value="${i + 1}"${inv.ratings?.[v.key]?.[q.key] === i + 1 ? " checked" : ""}><span>${i + 1}</span><small>${label}</small></label>`).join("") +
+            `</div></td>`).join("") + `</tr>`).join("") + `</tbody></table></div>` +
+        `<fieldset class="likert-group"><legend>가장 선호하는 인벤토리 배치</legend><div class="inventory-pref">` +
+        [...INVENTORIES.map(v => [v.key, `${v.letter} · ${v.title}`]), ["tie", "차이 없음 / 동률"]].map(([key, label]) =>
+            `<label><input type="radio" name="inventory_preference" value="${key}"${inv.preference === key ? " checked" : ""}> ${esc(label)}</label>`).join("") +
+        `</div><label>선택 이유 / 관찰 메모<textarea class="memo" id="inventory-notes" rows="2" placeholder="좋았던 배치, 불편했던 간격이나 이동">${esc(inv.notes || "")}</textarea></label></fieldset>` +
+        `<p class="inventory-summary" id="inventory-summary" aria-live="polite"></p>`;
+    root.querySelectorAll("button[data-inventory]").forEach(b => b.addEventListener("click", () => app.showInventory(b.dataset.inventory)));
+    root.onchange = e => {
+        const t = e.target;
+        if (t.name === "inventory_preference") inv.preference = t.value;
+        else if (t.dataset.variant && t.dataset.question) {
+            inv.ratings ||= {}; inv.ratings[t.dataset.variant] ||= {};
+            inv.ratings[t.dataset.variant][t.dataset.question] = Number(t.value);
+        } else return;
+        persist(); renderInventorySummary();
+    };
+    $("inventory-notes").addEventListener("input", e => { inv.notes = e.target.value; persist(); });
+    renderInventorySummary();
+}
+function renderInventorySummary() {
+    const inv = result.inventory;
+    const count = INVENTORIES.reduce((n, v) => n + INVENTORY_QUESTIONS.filter(q => inv.ratings?.[v.key]?.[q.key] != null).length, 0);
+    $("inventory-summary").textContent = `리커트 ${count} / ${INVENTORIES.length * INVENTORY_QUESTIONS.length}문항 · 선호도 ${inv.preference ? "기록됨" : "미응답"}`;
+}
+
 /* ---------- CSV export ---------- */
 function csv(rows) {
     return exports.csv(rows);
@@ -350,6 +397,19 @@ function exportCsv() {
             const s = gameStats(m.key, participant);
             if (s.n) rows.push(["minigame_summary", participant, "", m.title, (s.recognized / s.n).toFixed(3), "recognition rate in choice column", "", "", "", "", "", "", s.meanClear === null ? "" : Math.round(s.meanClear), "", "", D.commit, "", s.recognized, s.n, s.cleared]);
             if (survey.likert[m.key] != null) rows.push(["minigame_likert", participant, "", `${m.title} 미니게임은 만족스러웠다.`, survey.likert[m.key], "1-5", "", "", "", "", "", "", "", "", "", D.commit]);
+        }
+        if (included("inventory") && survey.inventory) {
+            const inv = survey.inventory;
+            for (const v of INVENTORIES) for (const q of INVENTORY_QUESTIONS) {
+                const answer = inv.ratings?.[v.key]?.[q.key];
+                if (answer == null) continue;
+                rows.push(["inventory_likert", participant, "", `${v.letter} ${v.title}`, answer, "1-5; packed 12x5; fixed stock", "", q.text, "", "", "", "", "", "", "", v.commit, inv.notes || ""]);
+            }
+            if (inv.preference || inv.notes) {
+                const v = INVENTORIES.find(v => v.key === inv.preference);
+                rows.push(["inventory_preference", participant, "", "인벤토리 배치", v?.letter || inv.preference || "", v?.title || (inv.preference === "tie" ? "차이 없음 / 동률" : ""), "", "", "", "", "", "", "", "", "",
+                    INVENTORIES.map(v => `${v.letter}:${v.commit}`).join(";"), inv.notes || ""]);
+            }
         }
     }
     if (included("icons")) for (const t of result.trials)
@@ -374,9 +434,9 @@ function resetAll() {
     for (const k of Object.keys(running)) delete running[k];
     clearInterval(ticker); ticker = null;
     app.stopMinigame();
-    Object.assign(result, {display: {}, notes: {}, trials: [], attempts: [], likert: {}, surveys: {}, participant: ""});
+    Object.assign(result, {display: {}, notes: {}, trials: [], attempts: [], likert: {}, surveys: {}, participant: "", inventory: {ratings: {}, preference: "", notes: ""}});
     $("participant").value = "";
-    persist(); buildDisplay(); buildGames(); renderResults();
+    persist(); buildDisplay(); buildGames(); buildInventory(); renderResults();
 }
 
 $("participant").value = result.participant;
@@ -389,7 +449,8 @@ $("participant").addEventListener("input", e => {
     result.participant = e.target.value;
     const survey = result.surveys[who()] || {display: {}, notes: {}, likert: {}};
     result.display = {...survey.display}; result.notes = {...survey.notes}; result.likert = {...survey.likert};
-    persist(); buildDisplay(); buildGames(); renderResults();
+    result.inventory = structuredClone(survey.inventory || {ratings: {}, preference: "", notes: ""});
+    persist(); buildDisplay(); buildGames(); buildInventory(); renderResults();
 });
 $("test-start").addEventListener("click", startTest);
 $("test-stop").addEventListener("click", () => finish("테스트를 중단했습니다."));
@@ -397,6 +458,7 @@ $("export-csv").addEventListener("click", exportCsv);
 $("reset-results").addEventListener("click", resetAll);
 buildDisplay();
 buildGames();
+buildInventory();
 exports.bind(result, persist);
 renderResults();
 renderTestStatus();

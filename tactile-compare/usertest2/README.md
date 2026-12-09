@@ -50,3 +50,48 @@ After the game's graphics change:
 It prints a warning when a scene has no engraved furniture or has pins between the scene and the menu row. The narrow-frame symbol drawings are in `TALL` and `SMALL` in the builder.
 
 Live shearing frames are masked with the generated wool texture in the test viewer as well, so a server still holding the older solid drawing cannot overwrite the texture. Restart the test server and refresh the page after updating files.
+
+## 4. 인벤토리 배치 비교
+
+기존 미니게임 리커트 아래에 인벤토리 비교를 추가했습니다. 기존 실행 파일로 서버를 열고
+`http://localhost:8013/usertest2/`를 새로고침하면 됩니다. 변경 파일은 모두 `usertest2/` 안에 있습니다.
+
+| 안 | 기준 | 출력 |
+|---|---|---|
+| A | `user-testing/icon-lab` · `934b739` | 해당 브랜치의 실제 인벤토리 엔진, 12×10 슬롯의 작은 프레임 |
+| B | 현재 게임 · 생성 시점 `42e3fa6` | 13×11 슬롯, 확대된 프레임과 아이콘 |
+| C | 프레임 확대 직전 `d1cb834` | **신 아이콘 + 작은 프레임**. BANA 이전 버전이 아님 |
+
+A와 C는 코드 이력은 다르지만 현재 모든 인벤토리 페이지의 점 배열이 같습니다.
+생성기가 동일 여부를 비교해 `data/inventory.js`에 기록하고 평가 화면에도 안내합니다.
+세 안을 별도로 기록할 수 있으며, 선호도에는 **차이 없음 / 동률**도 있습니다.
+
+- 기본 **12칸 채운 비교**: 실제 등록 아이템 55종을 모두 20개씩 채우고, 같은 순서로
+  12칸 × 5페이지에 표시합니다. 마지막 5칸은 첫 5개 실제 아이템의 반복 예시이며
+  객체의 `sampleRepeat`로 표시합니다. 세 안의 의미·수량·순서가 일치합니다.
+- **원본 분류·페이지**: 각 버전의 실제 인벤토리 정렬·분류·화살표·하단 페이지 바를
+  그대로 표시합니다. 모든 아이템을 보유한 상태이며 6페이지(10/12/7/9/8/9개)입니다.
+  원본의 분류 경계와 빈칸도 보존합니다.
+- 패드 좌우 키, 화면 하단 좌우 버튼, 그림 안의 하단 화살표 클릭으로 같은 안의
+  아이템 페이지를 이동합니다. 경계에서는 멈춥니다. **F1**은 같은 페이지의 다음 안,
+  **F2**는 다음 묶음입니다. 기본 비교의 원래 페이지 순서와 묶음 이동은 유지됩니다.
+- 호버는 이름·수량, 상세 설명 제스처(Shift)는 원래 아이템 안내를 읽습니다.
+  아이템 클릭은 기존 테스트의 “이것은 클릭입니다.”를 유지하고 선택 아이템을 자막으로
+  보여줍니다. 수량과 게임 상태는 고정된 비교 샘플이며 음식을 실제로 소비하지 않습니다.
+  게임 저장 파일은 읽거나 쓰지 않습니다. 생성 시에만 임시 저장 폴더를 사용합니다.
+- 리커트 4문항(아이템 경계 구분, 행·열 배치 파악, 페이지 탐색, 전반적 만족도)을
+  각 안에 대해 1–5점으로 답하고, 최종 선호 안과 이유를 기록합니다. 기본 12칸 비교
+  화면을 기준으로 평가하세요. 원본 보기는 보조 확인용입니다.
+- 기존 참가자별 저장에 `inventory`만 추가합니다. 예전 응답도 유지하며 CSV에
+  `inventory_likert`, `inventory_preference` 행과 각 안의 전체 원본 커밋을 기록합니다.
+  인벤토리의 **CSV 포함**을 끄면 기존 응답을 보존하고 내보내기만 제외합니다.
+
+인벤토리 프레임 재생성 (현재 작업 폴더 + 고정한 A/C 커밋을 별도 프로세스로 렌더링):
+
+```powershell
+.venv\Scripts\python.exe tactile-compare\usertest2\tools\build_inventory.py
+node --test tactile-compare/usertest2/tests/inventory.cjs tactile-compare/tests/test_frontend.cjs
+```
+
+`--lab <commit>` / `--old <commit>`으로 기준을 지정할 수 있습니다. 실행에는 Git 이력이나
+추가 패키지가 필요하지 않습니다. 생성된 `data/inventory.js`를 기존 테스트 서버가 제공합니다.

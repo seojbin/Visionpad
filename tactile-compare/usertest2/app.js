@@ -1,6 +1,6 @@
 /* User test 2 (유저테스트 2차): pad viewer.
- * Pages come in three groups: the display versions (Village and Home, each menu bottom/top x furniture
- * engraved/outlined), the icon frame styles (narrow double-sided frame, big frame, no frame) and the first
+ * Pages come in four groups: the display versions (Village and Home, each menu bottom/top x furniture
+ * engraved/outlined), the icon frame styles (narrow double-sided frame, big frame, no frame), inventories and the first
  * screen of each minigame. Frames come from data/test2.js (rendered by the game engine; see
  * tools/build_test2.py). The Dot Pad modules (/pad/hardware.mjs + DotPadSDK) are the game's files, loaded
  * unchanged; they talk to this page only through window.DotdewInput and the "dotdew-state" event.
@@ -13,6 +13,7 @@
 (() => {
 "use strict";
 const D = window.TEST2_DATA;
+const INVENTORIES = window.INVENTORY_DATA?.variants || [];
 const W = 60, H = 40, TW = 40, TH = 4;
 const DETAIL_TEXT = "이것은 상세 설명입니다.";
 const CLICK_TEXT = "이것은 클릭입니다.";
@@ -23,7 +24,7 @@ const VERSIONS = [
     {letter: "C", key: "top_engraved", text: "메뉴 상단 · 가구 음각"},
     {letter: "D", key: "top_outline", text: "메뉴 상단 · 가구 외곽선"},
 ];
-const GROUPS = {display: "디스플레이", icons: "아이콘 프레임", minigame: "미니게임"};
+const GROUPS = {display: "디스플레이", icons: "아이콘 프레임", minigame: "미니게임", inventory: "인벤토리 배치"};
 const PAGES = [
     ...D.scenes.flatMap(s => VERSIONS.map(v => ({group: "display", scene: s.key, version: v,
         title: `${s.title} ${v.letter}안`, short: v.text, frame: D.display[s.key][v.key]}))),
@@ -31,6 +32,8 @@ const PAGES = [
         short: v.title, desc: v.desc, frame: D.icons[v.key]})),
     ...D.minigames.filter(m => m.dots).map(m => ({group: "minigame", minigame: m.key, title: `미니게임 · ${m.title}`,
         short: m.title, frame: {dots: m.dots, objects: m.objects}})),
+    ...INVENTORIES.map(v => ({group: "inventory", inventory: v.key, title: `인벤토리 ${v.letter}안`,
+        short: v.title, variant: v, frame: v.packed[0]})),
 ];
 const LABELS_KO = {
     "Shop": "상점", "Rowan": "로완", "Mine": "광산", "Fishing lake": "낚시터", "Home": "집", "Bed": "침대",
@@ -38,6 +41,9 @@ const LABELS_KO = {
 };
 
 let page = 0;
+let inventoryPage = 0, inventoryMode = "packed", inventoryHover = null;
+function inventoryFrames() { return PAGES[page].variant[inventoryMode]; }
+function inInventory() { return !testHook && PAGES[page].group === "inventory"; }
 let pointerX = 30, pointerY = 20, pointerInside = false, pointerPressed = false;
 let detailMode = false, lastDetailId, lastSpoken = "", muted = false;
 let state = null;
@@ -61,6 +67,7 @@ function texturedWoolDots(dots) {
 }
 function frame() {
     if (testHook) return testHook.frame;
+    if (inInventory()) return inventoryFrames()[inventoryPage];
     if (play?.state) {
         const dots = play.key === "shearing" && !play.done ? texturedWoolDots(play.state.dots) : play.state.dots;
         return {dots: dots.map(r => r.map(v => v ? "1" : "0").join("")), objects: play.state.inspect_objects || []};
@@ -72,10 +79,13 @@ function timeDots() {
     // Lower 40 x 4 pins: one 2-pin segment per page with a gap between groups; the current page raised
     // in full, the others as a base line.
     if (testHook) return testHook.timeDots();
+    if (inInventory()) return grid(frame().timeDots);
     if (play?.state?.time_dots) return play.state.time_dots.map(r => r.map(v => v ? 1 : 0));   // the game's own lower panel
     const rows = Array.from({length: TH}, () => Array(TW).fill(0));
+    // Inventories use their captured lower panel above. Preserve the original
+    // 19-page indicator spacing for all existing test sections.
     let x = 0, group = PAGES[0].group;
-    PAGES.forEach((p, i) => {
+    PAGES.filter(p => p.group !== "inventory").forEach((p, i) => {
         if (p.group !== group) { x += 1; group = p.group; }
         for (let dx = 0; dx < 1 && x + dx < TW; dx++) {
             if (i === page) for (let y = 0; y < TH; y++) rows[y][x + dx] = 1;
@@ -107,7 +117,14 @@ function paintDots(c, target, dots, w, h) {
     }
 }
 function objectAt(x, y) {
-    return (state?.objects || []).find(o => {
+    const objects = state?.objects || [];
+    // Original inventory arrows can overlap the last icon row. Keep their
+    // native drawing, but give the small visible arrow an operable hit target.
+    if (inInventory()) {
+        const arrow = objects.find(o => o.type === "arrow" && Math.abs(x - o.x) <= 2 && Math.abs(y - o.y) <= 2);
+        if (arrow) return arrow;
+    }
+    return objects.find(o => {
         const hw = (o.hit_width ?? o.width ?? 8) / 2, hh = (o.hit_height ?? o.height ?? 8) / 2;
         return Math.abs(x - o.x) <= hw && Math.abs(y - o.y) <= hh;
     }) || null;
@@ -140,6 +157,9 @@ function draw() {
 function describe(o) {
     if (testHook) return testHook.describe(o);
     const p = PAGES[page];
+    if (p.group === "inventory") return o.type === "arrow"
+        ? (o.direction === "left" ? "이전 인벤토리 페이지" : "다음 인벤토리 페이지")
+        : `${o.label} · ${o.count}개${o.sampleRepeat ? " (빈칸 채움용 반복 예시)" : ""}`;
     if (p.group === "icons") return `${o.label} (${o.type}, ${o.size})`;
     if (play?.state) return o.short_description || o.label || o.id;
     const label = String(o.label || "");
@@ -172,6 +192,7 @@ function renderPanel() {
     $("side-text").textContent = p.group === "display" ? p.version.letter : p.short;
     $("page-title").textContent = p.title;
     $("page-sub").textContent = p.group === "display" ? p.version.text : p.group === "icons" ? p.desc
+        : p.group === "inventory" ? `${inventoryMode === "packed" ? "12칸 채운 비교" : "원본 분류·페이지"} · ${inventoryPage + 1} / ${inventoryFrames().length}페이지 · ${frame().objects.filter(o => o.type === "resource").length}개 아이템`
         : play?.error ? `게임 엔진에 연결하지 못해 첫 화면만 보입니다 (${play.error}). tactile-compare/server.py 로 열었는지 확인하세요.`
         : play?.done ? `${play.outcome === "clear" ? "클리어!" : "종료"} · 결과 화면 유지 중. 다시 하려면 카드의 시작 또는 처음부터를 누르세요.`
         : "실제 게임 엔진으로 진행 중 · 점을 쓸거나 눌러서 진행";
@@ -194,11 +215,31 @@ function renderPanel() {
         : p.group === "icons"
         ? ["12칸 격자(13×11 칸, 가로 2칸·세로 3칸 이상 간격), 위 왼쪽부터 씨앗·작물·물고기·광물 / 동전·침대·냄비·문서 / 사람·가방·위·아래",
            p.desc]
+        : p.group === "inventory"
+        ? ["← → 및 하단 화살표로 이 안의 인벤토리 페이지 이동. F1: 같은 페이지의 다음 안, F2: 다음 묶음.",
+           "호버: 아이템 이름·수량 / 상세 설명 제스처: 원래 아이템 안내 / 클릭: 선택 안내 (비교용 수량 고정).",
+           `실제 아이템 ${window.INVENTORY_DATA.items.length}종. 12칸 비교는 같은 순서·수량이며 마지막 ${p.variant.repeated}칸은 실제 아이템 반복 예시. 원본 보기에서는 각 버전의 분류·빈칸도 보존합니다.`,
+           `원본 커밋: ${p.variant.commit.slice(0, 7)}`]
         : ["게임과 같은 엔진이 돌아갑니다: 점이 사라지고 흐려지며, 게임의 효과음과 영어 음성 안내가 나옵니다.",
            "게임이 미니게임을 마치면 아래 카드의 타이머가 진행 중일 때 '클리어'로 자동 기록됩니다.",
            "F1은 다음 미니게임, '처음부터'는 같은 미니게임을 새로 시작합니다."];
     notes.innerHTML = "";
     for (const text of items) { const li = document.createElement("li"); li.textContent = text; notes.append(li); }
+    if (p.group === "inventory") {
+        for (const [mode, label] of [["packed", "12칸 채운 비교"], ["native", "원본 분류·페이지"]]) {
+            const b = document.createElement("button");
+            b.type = "button"; b.textContent = label;
+            b.setAttribute("aria-pressed", String(inventoryMode === mode));
+            b.addEventListener("click", () => { inventoryMode = mode; inventoryPage = 0; inventoryHover = null; rebuild(); announceInventory(); });
+            tabs.append(b);
+        }
+        for (const [delta, label] of [[-1, "← 이전 아이템"], [1, "다음 아이템 →"]]) {
+            const b = document.createElement("button");
+            b.type = "button"; b.textContent = label;
+            b.disabled = inventoryPage + delta < 0 || inventoryPage + delta >= inventoryFrames().length;
+            b.addEventListener("click", () => turnInventory(delta)); tabs.append(b);
+        }
+    }
     if (p.group === "minigame") {
         const b = document.createElement("button");
         b.type = "button"; b.textContent = "처음부터";
@@ -257,13 +298,30 @@ function announcePage() {
 /* ---------- actions ---------- */
 function setPage(i, announce = true) {
     if (testHook) return;
+    const wasInventory = inInventory();
     page = (i + PAGES.length) % PAGES.length;
     lastDetailId = undefined;
+    inventoryHover = null;
     const p = PAGES[page];
+    if (p.group === "inventory") {
+        inventoryPage = wasInventory ? Math.min(inventoryPage, inventoryFrames().length - 1) : 0;
+    }
     if (announce) announcePage();
     if (p.group === "minigame") { startPlay(p.minigame); return; }
     stopPlay();
     rebuild();
+}
+function announceInventory() {
+    speak(`${PAGES[page].title}. ${inventoryPage + 1} / ${inventoryFrames().length} 페이지.`);
+}
+function turnInventory(delta) {
+    const next = inventoryPage + delta;
+    if (next < 0 || next >= inventoryFrames().length) {
+        speak(next < 0 ? "첫 인벤토리 페이지입니다. F1은 다음 안, F2는 다음 묶음입니다." : "마지막 인벤토리 페이지입니다. F1은 다음 안, F2는 다음 묶음입니다.");
+        return;
+    }
+    inventoryPage = next; inventoryHover = null; lastDetailId = undefined;
+    rebuild(); announceInventory();
 }
 
 /* ---------- playable minigames (the game engine runs in the test server) ---------- */
@@ -373,6 +431,11 @@ function nextGroup() {
 function click() {
     const o = objectAt(pointerX, pointerY);
     if (testHook) return testHook.onClick(o);
+    if (inInventory()) {
+        if (o?.type === "arrow") { turnInventory(o.direction === "left" ? -1 : 1); return; }
+        speak(CLICK_TEXT, o ? `${CLICK_TEXT} ${describe(o)} · ${o.tts || ""}` : CLICK_TEXT);
+        return;
+    }
     if (playPointer("down", pointerX, pointerY)) { playPointer("up", pointerX, pointerY); return; }
     speak(CLICK_TEXT, o ? `${CLICK_TEXT} (${describe(o)})` : CLICK_TEXT);
 }
@@ -382,6 +445,11 @@ function inspect(force = false) {
     const id = o ? o.id : null;
     if (!force && id === lastDetailId) return;
     lastDetailId = id;
+    if (inInventory()) {
+        if (o?.type === "arrow") speak(describe(o));
+        else if (o) speak(o.tts || o.label, `${describe(o)} · ${o.tts || ""}`, "en-US");
+        return;
+    }
     if (play?.state) { if (o) speak(o.description || describe(o), o.description || describe(o), "en-US"); return; }
     if (force || o) speak(DETAIL_TEXT, o ? `${DETAIL_TEXT} (${describe(o)})` : DETAIL_TEXT);
 }
@@ -397,6 +465,14 @@ function movePointer(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= W || y >= H) return;
     const moved = Math.floor(x) !== pointerX || Math.floor(y) !== pointerY;
     pointerX = Math.floor(x); pointerY = Math.floor(y); pointerInside = true;
+    if (inInventory() && !detailMode) {
+        const o = objectAt(pointerX, pointerY);
+        if (o && o.id !== inventoryHover) {
+            if (o.type === "arrow") speak(describe(o));
+            else speak(`${o.label}. ${o.count}.`, describe(o), "en-US");
+        }
+        inventoryHover = o?.id || null;
+    }
     if (moved && (!detailMode || pointerPressed)) playPointer(pointerPressed ? "drag" : "move", pointerX, pointerY);
     inspect();
     draw();
@@ -409,8 +485,8 @@ function keyDown(key) {
     if (held.has(k)) return;
     held.add(k);
     if (testHook && k !== "F4") testHook.onKey(k);
-    else if (k === "ARROWLEFT") setPage(page - 1);
-    else if (k === "ARROWRIGHT") setPage(page + 1);
+    else if (k === "ARROWLEFT") inInventory() ? turnInventory(-1) : setPage(page - 1);
+    else if (k === "ARROWRIGHT") inInventory() ? turnInventory(1) : setPage(page + 1);
     else if (k === "F1") nextVersion();
     else if (k === "F2") nextGroup();
     else if (k === "F3") speak(lastSpoken || "다시 들을 안내가 없습니다.");
@@ -517,7 +593,13 @@ if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.addEventListener
 else $("voice-info").textContent = "이 브라우저는 음성 합성을 지원하지 않습니다.";
 // Used by evaluation.js.
 window.CompareApp = {
-    data: D, pages: PAGES, versions: VERSIONS, speak,
+    data: D, pages: PAGES, versions: VERSIONS, inventories: INVENTORIES, speak,
+    showInventory: key => {
+        if (testHook) { speak("아이콘 테스트를 먼저 종료하세요."); return; }
+        inventoryMode = "packed";
+        setPage(PAGES.findIndex(p => p.group === "inventory" && p.inventory === key));
+        canvas.scrollIntoView({block: "center", behavior: "smooth"});
+    },
     pageIndex: test => PAGES.findIndex(test),
     showPage: i => { if (i < 0) return; setPage(i); canvas.scrollIntoView({block: "center", behavior: "smooth"}); },
     // Show a minigame's page and start it from the beginning (evaluation.js "시작").
