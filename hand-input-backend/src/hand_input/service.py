@@ -351,6 +351,15 @@ class TrackingService:
     def _open_v4l2(self, cv2):
         # /dev/videoN numbers include metadata nodes and loopback devices, so
         # camera.index counts only nodes that deliver frames, in device order.
+        device = self.settings.camera.device
+        if device:
+            cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
+            if cap.isOpened():
+                self._configure(cv2, cap)
+                if cap.read()[0]:
+                    return cap
+            cap.release()
+            raise RuntimeError(f"Camera {device} delivers no frames yet")
         index = self.settings.camera.index
         nodes = sorted(
             int(p.name[5:])

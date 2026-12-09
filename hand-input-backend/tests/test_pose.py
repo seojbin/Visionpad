@@ -66,15 +66,3 @@ def test_overhead_rejects_small_and_edge_on_hands():
         classify_overhead([(x * 0.01, y) for x, y in overhead_hand()])[0] == "unknown"
     )
     assert classify_overhead([(0, 0)] * 21)[0] == "unknown"
-
-
-def test_tightly_curled_or_collapsed_fingers_still_count_as_pointing():
-    points = overhead_hand((5,))
-    # Guessed tips of a tight fist: neither folded nor extended.
-    for m, x in [(9, 0), (13, 20), (17, 40)]:
-        points[m + 1], points[m + 2], points[m + 3] = (x, -95), (x + 3, -105), (x + 6, -110)
-    assert classify_overhead(points)[0] == "pointing"
-    points = overhead_hand((5,))
-    points[11] = points[10]  # middle finger's joints project onto one point
-    pose, metrics = classify_overhead(points)
-    assert pose == "pointing" and metrics[1]["collapsed"]

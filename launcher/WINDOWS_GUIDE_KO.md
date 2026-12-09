@@ -16,6 +16,6 @@
 
 **끄기**: 이 창에서 Ctrl+C를 누르거나 창을 닫으면 손 추적, 게임, scrcpy가 모두 꺼집니다. 손 추적이나 게임 중 하나가 멈춰도 전부 꺼집니다. OBS와 iVCam은 별도 앱이라 그대로 남습니다.
 
-손 추적은 항상 **0번 카메라**(`hand-input-backend/config.windows.toml`, `config.linux.toml`의 `index = 0`)를 엽니다. 폰 영상이 늦게 나와도 3초마다 다시 시도합니다. 웹캠과 폰을 함께 연결하면 0번이 웹캠일 수 있으니, 폰을 쓸 때는 웹캠을 뽑으세요.
+손 추적이 여는 카메라는 연결된 장치를 따릅니다. Windows는 안드로이드면 **OBS Virtual Camera**, 아이폰이면 **iVCam**, 그 외에는 두 가상 카메라가 아닌 첫 카메라(웹캠)를 이름으로 찾아 DirectShow 번호로 엽니다. 시작할 때 카메라 목록과 고른 번호를 출력합니다. Linux는 안드로이드면 `/dev/video10`(scrcpy 출력), 그 외에는 `config.linux.toml`의 `index = 0`(영상이 나오는 첫 카메라)을 엽니다. 찾지 못하면 설정 파일의 0번을 씁니다. 폰 영상이 늦게 나와도 3초마다 다시 시도합니다.
 
 이전 안드로이드 안내는 `WINDOWS_ANDROID_REFERENCE_KO.md`에 보관했습니다. 이 문서와 `IPHONE_USB_GUIDE_KO.md`에 나오는 `0_`~`3_` 번호 bat 파일과 `windows/` 폴더는 `START_WINDOWS.bat`, `START_LINUX.sh`, `launcher/`로 바뀌었습니다.

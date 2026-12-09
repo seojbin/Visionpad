@@ -24,20 +24,26 @@ def classify_overhead(points):
         (17, 18, 19, 20),
     ]:
         lengths = [_distance(points[a], points[b]) for a, b in [(m, p), (p, d), (d, t)]]
-        if min(lengths) < 1:
-            # A collapsed joint projects a finger curled straight down under the palm.
+        # if min(lengths) < 1:
+        #     return "unknown", metrics
+        bend = _angle(points[m], points[p], points[d])
+        # A zero-length segment (bend is then None) counts as folded.
+        if min(lengths) == 0 or bend is None:
             folded.append(True)
             extended.append(False)
-            metrics.append(
-                {"finger": m, "collapsed": True, "folded": True, "extended": False}
-            )
+            metrics.append({"finger": m, "zero_length": True, "folded": True, "extended": False})
             continue
-        bend = _angle(points[m], points[p], points[d])
         span = _distance(points[m], points[t]) / palm
         reach = _distance(points[m], points[t]) / sum(lengths)
         # Dorsal fists project the distal joints back over the proximal finger.
         is_folded = span <= 0.65 and bend <= 125 and reach <= 0.75
-        is_extended = span >= 0.7 and bend >= 150 and reach >= 0.9
+        # The index finger needs less span and reach than the others to count as extended.
+        index = m == 5
+        is_extended = (
+            span >= (0.5 if index else 0.7)
+            and bend >= 150
+            and reach >= (0.8 if index else 0.9)
+        )
         folded.append(is_folded)
         extended.append(is_extended)
         metrics.append(
@@ -52,9 +58,7 @@ def classify_overhead(points):
         )
     if all(folded):
         return "fist", metrics
-    # Tightly curled fingers hide their tips and the model guesses them, so they
-    # rarely pass the folded test; any finger that is not extended counts as down.
-    if extended[0] and not any(extended[1:]):
+    if extended[0] and all(folded[1:]):
         return "pointing", metrics
     if all(extended):
         return "open", metrics

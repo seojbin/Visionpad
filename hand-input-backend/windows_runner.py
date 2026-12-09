@@ -86,8 +86,18 @@ def main():
     parser.add_argument("--config", type=Path, default=ROOT / "config.windows.toml")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--no-auto-start", action="store_true")
+    # Set by launcher/start.py from the connected camera; override the config file.
+    parser.add_argument("--camera-index", type=int)
+    parser.add_argument("--camera-backend", choices=["auto", "dshow", "msmf", "v4l2"])
+    parser.add_argument("--camera-device", help="v4l2 node such as /dev/video10")
     args = parser.parse_args()
     settings = load_settings(args.config)
+    if args.camera_index is not None:
+        settings.camera.index = args.camera_index
+    if args.camera_backend:
+        settings.camera.backend = args.camera_backend
+    if args.camera_device:
+        settings.camera.device = args.camera_device
     print(
         f"Camera: http://127.0.0.1:{settings.server.port}; Visionpad input: ws://127.0.0.1:8765",
         flush=True,

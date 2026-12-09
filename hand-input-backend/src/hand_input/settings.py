@@ -20,6 +20,8 @@ class CameraSettings(StrictModel):
     height: int = Field(default=720, gt=0)
     fps: int = Field(default=30, gt=0)
     backend: Literal["auto", "dshow", "msmf", "v4l2"] = "dshow"
+    # v4l2 only: open this node (e.g. "/dev/video10") instead of counting by index.
+    device: str = ""
     # Software zoom: crop 1/zoom of the frame around zoom_center (0..1) and
     # scale it back up before markers and hands are detected.
     zoom: float = Field(default=1.0, ge=1, le=4, allow_inf_nan=False)

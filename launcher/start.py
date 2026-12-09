@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 
+import dshow_cameras
 import phone_iphone
 import phone_usb
 
@@ -110,6 +111,31 @@ def iphone_connected():
         return False
     count = result.stdout.strip()
     return count.isdigit() and int(count) > 0
+
+
+def camera_arguments(source):
+    """windows_runner.py arguments that open the camera for source: android, iphone or webcam."""
+    if not WINDOWS:
+        # scrcpy writes to the loopback node; otherwise the config's index 0 is the webcam.
+        return ["--camera-device", phone_usb.V4L2_DEVICE] if source == "android" else []
+    try:
+        names = dshow_cameras.video_devices()
+    except OSError as error:
+        print(f"Could not list cameras ({error}): using camera 0.", flush=True)
+        return []
+    print("Cameras: " + (", ".join(f"{i} {n}" for i, n in enumerate(names)) or "none"), flush=True)
+    virtual = ("obs virtual camera", "ivcam")
+    wanted = {
+        "android": lambda name: "obs virtual camera" in name,
+        "iphone": lambda name: "ivcam" in name,
+        "webcam": lambda name: not any(v in name for v in virtual),
+    }[source]
+    for index, name in enumerate(names):
+        if wanted(name.lower()):
+            print(f"Hand tracking uses camera {index}: {name}", flush=True)
+            return ["--camera-index", index, "--camera-backend", "dshow"]
+    print(f"No {source} camera in the list: using camera 0.", flush=True)
+    return []
 
 
 def kill_children_on_exit():
@@ -245,8 +271,8 @@ def main():
         signal.signal(signal.SIGHUP, interrupt)  # the terminal window was closed
     children = []
     try:
-        # Tracking always opens camera 0 (config.windows.toml / config.linux.toml);
-        # only the source differs.
+        # The connected source decides which camera tracking opens (camera_arguments).
+        source = "webcam"
         if android_connected():
             print("Android phone found: starting scrcpy.", flush=True)
             try:
@@ -263,6 +289,7 @@ def main():
                     ROOT,
                     children,
                 )
+                source = "android"
             except RuntimeError as error:
                 print(f"Phone camera skipped: {error}", flush=True)
         elif iphone_connected():
@@ -279,6 +306,7 @@ def main():
                         "Start iVCam on the iPhone too and confirm live video.",
                         flush=True,
                     )
+                    source = "iphone"
             else:
                 print(
                     "iPhone found, but iVCam has no Linux client: using the webcam.",
@@ -290,7 +318,8 @@ def main():
         config = "config.windows.toml" if WINDOWS else "config.linux.toml"
         tracking = start_child(
             "tracking",
-            [venv_python(BACKEND), "windows_runner.py", "--config", config],
+            [venv_python(BACKEND), "windows_runner.py", "--config", config]
+            + camera_arguments(source),
             BACKEND,
             children,
         )
@@ -309,7 +338,7 @@ def main():
         print("Camera: http://127.0.0.1:8766")
         print(f"Game:   http://127.0.0.1:{GAME_PORT}")
         print("Game hand-tracking address: ws://127.0.0.1:8765")
-        print("The camera retries every 3 seconds until camera 0 delivers frames.")
+        print("The camera retries every 3 seconds until it delivers frames.")
         print("Ctrl+C or closing this window stops everything.", flush=True)
         while tracking.poll() is None and game.poll() is None:
             time.sleep(0.5)
