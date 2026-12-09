@@ -301,8 +301,26 @@ def inventory_page(page):
     }
 
 
+GRID = IconGrid()      # the game's slot grid: positions and slot size come from engine/display/icons.py
+
+
+def slot_side(base, length):
+    """A slot side for a drawing `length` pins long: the grid's own size, grown to an odd side large
+    enough that one lowered pin separates the drawing from the frame (an odd box has its outline on
+    the box edge, see icons._radii; the drawing is centred as draw_icon_pattern centres it)."""
+    return max(base, length // 2 * 2 + 5)
+
+
+def single_slot(rows):
+    """The object box for the one-icon layout: a game slot (IconGrid size) in the middle of the pad,
+    grown for larger drawings."""
+    return {"x": WIDTH // 2, "y": HEIGHT // 2,
+            "width": min(WIDTH, slot_side(GRID.width, max(map(len, rows), default=0))),
+            "height": min(HEIGHT, slot_side(GRID.height, len(rows)))}
+
+
 def compose(req):
-    """Draw like IconRenderer: a 12x10 slot frame plus the pattern centred in it. Registered items use
+    """Draw like IconRenderer: a game slot frame (IconGrid size) plus the pattern centred in it. Registered items use
     their own frame and symbol (style_of, FRAMES); the inventory layout is the game's own page."""
     if req.layout == "inventory":
         return inventory_page(req.page)
@@ -316,13 +334,9 @@ def compose(req):
                 raise HTTPException(404, f"No registered item {item.item!r}")
             item.name = item.name or found.label
     if req.layout == "grid":
-        objects = IconGrid().place([{"id": str(i)} for i in range(len(req.items))], WIDTH, HEIGHT)
+        objects = GRID.place([{"id": str(i)} for i in range(len(req.items))], WIDTH, HEIGHT)
     else:
-        # The 12x10 game slot, grown for larger drawings so one lowered pin still separates the
-        # pattern from the frame (draw_single draws its box one pin inside the object box).
-        objects = [{"x": WIDTH // 2, "y": HEIGHT // 2,
-                    "width": min(WIDTH, max(12, max(map(len, item.rows), default=0) // 2 * 2 + 6)),
-                    "height": min(HEIGHT, max(10, len(item.rows) // 2 * 2 + 6))} for item in req.items[:1]]
+        objects = [single_slot(item.rows) for item in req.items[:1]]
     symbols = set()
     with tactile.SymbolTrace(host) as trace:
         for obj, item in zip(objects, req.items):
@@ -359,7 +373,8 @@ def compose(req):
         "exemptions": exempt,
         "dots": matrix, "width": WIDTH, "height": HEIGHT,
         "time_dots": DotPad(TIME_WIDTH, TIME_HEIGHT).to_list(), "time_width": TIME_WIDTH, "time_height": TIME_HEIGHT,
-        "slots": [{"x": o["x"], "y": o["y"], "name": item.name} for o, item in zip(objects, req.items)],
+        "slots": [{"x": o["x"], "y": o["y"], "width": o["width"], "height": o["height"], "name": item.name}
+                  for o, item in zip(objects, req.items)],
     }
 
 

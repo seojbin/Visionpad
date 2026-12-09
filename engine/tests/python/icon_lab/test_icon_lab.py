@@ -60,19 +60,21 @@ class CatalogTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_grid_matches_icon_renderer(self):
+        # Slot positions and sizes are the engine's (IconGrid), drawn by the engine's IconRenderer.
         rows = list(IconRenderer.PATTERNS["coin"])
         result = icon_lab.compose(icon_lab.RenderRequest(layout="grid", items=[{"name": "coin", "rows": rows}] * 2))
-        self.assertEqual([(s["x"], s["y"]) for s in result["slots"]], [(8, 6), (22, 6)])
+        placed = IconGrid().place([{"id": "a"}, {"id": "b"}], 60, 40)
+        self.assertEqual([(s["x"], s["y"], s["width"], s["height"]) for s in result["slots"]],
+                         [(o["x"], o["y"], o["width"], o["height"]) for o in placed])
 
         class Host:
             dotpad = DotPad(60, 40)
             draw_icon_pattern = icon_lab.Rendering.draw_icon_pattern
         host = Host()
         icons = IconRenderer(host)
-        for slot in result["slots"]:
-            obj = {"x": slot["x"], "y": slot["y"], "width": 12, "height": 10}
+        for obj in placed:
             icons.frame(obj)
-            host.draw_icon_pattern(slot["x"], slot["y"], rows)
+            host.draw_icon_pattern(obj["x"], obj["y"], rows)
         self.assertEqual(result["dots"], host.dotpad.to_list())
 
     def test_single_without_frame_is_only_the_pattern(self):
@@ -94,7 +96,9 @@ class RenderTests(unittest.TestCase):
             with self.subTest(frame=frame):
                 result = icon_lab.compose(icon_lab.RenderRequest(frame=frame.value, items=[{"rows": rows}]))
                 pad = DotPad(60, 40)
-                obj = {"x": 30, "y": 20, "width": 12, "height": 10}
+                grid = IconGrid()       # a game symbol gets the game's own slot size
+                obj = {"x": 30, "y": 20, "width": grid.width, "height": grid.height}
+                self.assertEqual([(s["width"], s["height"]) for s in result["slots"]], [(grid.width, grid.height)])
                 FRAMES[frame](pad, obj)
                 icon_lab.Rendering.draw_icon_pattern(type("Host", (), {"dotpad": pad})(), 30, 20, rows)
                 self.assertEqual(result["dots"], pad.to_list())
@@ -243,8 +247,9 @@ class ItemTests(unittest.TestCase):
 
     def game_icon(self, item_id, x, y):
         self.engine.dotpad.clear()
+        grid = IconGrid()
         drawn = self.engine.icons.draw({"type": "resource", "id": f"inventory_{item_id}",
-                                        "x": x, "y": y, "width": 12, "height": 10})
+                                        "x": x, "y": y, "width": grid.width, "height": grid.height})
         self.assertTrue(drawn, item_id)
         return self.engine.dotpad.to_list()
 
