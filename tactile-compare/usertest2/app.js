@@ -189,7 +189,7 @@ function renderPanel() {
     $("side-text").textContent = p.group === "display" ? p.version.letter : p.short;
     $("page-title").textContent = p.title;
     $("page-sub").textContent = p.group === "display" ? p.version.text : p.group === "icons" ? p.desc
-        : p.group === "inventory" ? `${inventoryMode === "packed" ? "12칸 채운 비교" : "원본 분류·페이지"} · ${frame().groupLabel} ${frame().groupPage + 1} / ${frame().groupPages} · 전체 ${inventoryPage + 1} / ${inventoryFrames().length}페이지 · ${p.variant.iconsOnly ? "기존 아이콘 12종 (프레임 없음)" : frame().objects.filter(o => o.type === "resource").length + "개 아이템"}`
+        : p.group === "inventory" ? `${inventoryMode === "packed" ? "아이콘 12종 비교" : "원본 분류·페이지"} · ${frame().groupLabel} ${frame().groupPage + 1} / ${frame().groupPages} · 전체 ${inventoryPage + 1} / ${inventoryFrames().length}페이지 · ${frame().icons ? "아이콘 12종" : frame().objects.filter(o => o.type === "resource").length + "개 실제 아이템"}`
         : play?.error ? `게임 엔진에 연결하지 못해 첫 화면만 보입니다 (${play.error}). tactile-compare/server.py 로 열었는지 확인하세요.`
         : play?.done ? `${play.outcome === "clear" ? "클리어!" : "종료"} · 결과 화면 유지 중. 다시 하려면 카드의 시작 또는 처음부터를 누르세요.`
         : "실제 게임 엔진으로 진행 중 · 점을 쓸거나 눌러서 진행";
@@ -216,8 +216,8 @@ function renderPanel() {
         ? ["패드 아래의 ◀ ▶ 버튼(패드의 좌우 키)으로 인벤토리 페이지를 넘깁니다. 화면 안에는 화살표를 그리지 않습니다. 탭(분류)의 마지막 페이지 다음은 다음 탭입니다. F1: 같은 페이지의 다음 안, F2: 다음 묶음.",
            ...(p.variant.tabs ? ["맨 위 줄은 탭 4개입니다(아이템 열 위): 일반·도구·재료(T), 음식(냄비), 씨앗·작물(씨앗), 물고기. 선택된 탭은 아래 페이지와 이어진 열린 틀, 나머지는 기호만. 탭을 누르면 그 탭의 첫 페이지로 갑니다. 탭마다 페이지가 따로 있고 아래 패널은 탭 안의 페이지를 보여 줍니다."] : []),
            "호버: 아이템 이름·수량 / 상세 설명 제스처: 원래 아이템 안내 / 클릭: 선택 안내 (비교용 수량 고정).",
-           ...(p.variant.iconsOnly ? ["이 안은 아이템 대신 프레임 없는 기존 아이콘 12종(씨앗·작물·물고기·광물 / 동전·침대·냄비·문서 / 사람·가방·위·아래)만 모든 페이지에 놓은 예시입니다. 탭과 페이지 이동은 다른 탭 안과 같습니다."] : []),
-           `실제 아이템 ${window.INVENTORY_DATA.items.length}종을 탭별로 놓고, 탭의 마지막 페이지 빈칸을 같은 탭의 실제 아이템 반복 예시 ${p.variant.repeated}칸으로 채웠습니다(모든 페이지 12칸). 원본 보기는 반복 없이 실제 보유 아이템만.`,
+           "모든 안의 모든 페이지에 같은 아이콘 12종(씨앗·작물·물고기·광물 / 동전·침대·냄비·문서 / 사람·가방·위·아래)이 그 버전의 기호와 프레임으로 놓입니다. 안끼리는 배치와 프레임만 다릅니다. 페이지 구성(탭과 쪽수)은 실제 아이템 55종을 모두 가진 인벤토리 그대로입니다.",
+           p.variant.frames === "none" ? "이 안은 프레임 없이 기호만 있어 실제 아이템 보기가 없습니다(기호 없는 아이템은 핀이 없음)." : "원본 분류·페이지: 실제 보유 아이템과 그 아이템의 프레임·기호.",
            `원본 커밋: ${p.variant.commit.slice(0, 7)}`]
         : ["게임과 같은 엔진이 돌아갑니다: 점이 사라지고 흐려지며, 게임의 효과음과 영어 음성 안내가 나옵니다.",
            "게임이 미니게임을 마치면 아래 카드의 타이머가 진행 중일 때 '클리어'로 자동 기록됩니다.",
@@ -225,7 +225,7 @@ function renderPanel() {
     notes.innerHTML = "";
     for (const text of items) { const li = document.createElement("li"); li.textContent = text; notes.append(li); }
     if (p.group === "inventory") {
-        for (const [mode, label] of [["packed", "12칸 채운 비교"], ["native", "원본 분류·페이지"]]) {
+        for (const [mode, label] of [["packed", "아이콘 12종 비교"], ["native", "원본 분류·페이지"]]) {
             const b = document.createElement("button");
             b.type = "button"; b.textContent = label;
             b.setAttribute("aria-pressed", String(inventoryMode === mode));

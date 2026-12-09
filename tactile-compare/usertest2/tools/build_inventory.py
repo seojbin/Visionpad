@@ -3,10 +3,12 @@
 Run from the repository root with .venv/Scripts/python.exe. Git snapshots run in
 separate processes. Two views are exported per version:
 
-  packed  Every page full: the items of each of the four tabs (TABS) in the game's order, the
-          tab's last page completed with repeats of that tab's real items (`sampleRepeat`).
-          Same items, order and pages in every version.
-  native  The real stock only (every registered item owned), the version's own pages.
+  packed  The comparison view: six pages in the tab structure (TABS: the items of each tab, in the
+          game's order, fill its pages), every page showing the same twelve existing icons
+          (ICONS12, the icon test's set and order) drawn by that version's own symbols and frame,
+          so the versions differ only in layout and frames.
+  native  The real stock (every registered item owned): the version's own pages, or for a tabbed
+          version its tab pages, with the items' own frames and symbols.
 
 No page is drawn with on-screen arrows: the test turns pages with the arrow buttons under the
 pad (and the pad's panning keys), so the item rows keep the whole screen.
@@ -17,12 +19,10 @@ others as bare symbols on the base line), then three rows of four item icons. Ea
 own pages; the lower panel shows the page within the tab. The game has five category page groups
 (CATEGORY_STYLE): the tool tab holds two of them, general items and minerals/tools/products.
 
-The tabbed layout also comes in the icon lab's frame choices (--frames): "category" (the game's
-CATEGORY_STYLE: single frames around symbols, double frames for items without a symbol), "single"
-(one frame for every item) and "icons12" (no frames: every page holds only the twelve existing icons
-of the icon test, ICONS12, in its order, as an example of frameless icons; not items). A double frame
-around a symbol is not offered: its inner outline leaves a 7 x 5 opening, the size of the symbols
-themselves, so they would touch it.
+The tabbed layout comes in two of the icon lab's frame choices (--frames): "single" (the frame
+every symbol gets in the game) and "none" (the symbols alone). A double frame around a symbol is not
+offered: its inner outline leaves a 7 x 5 opening, the size of the symbols themselves, so they would
+touch it.
 """
 import argparse
 import io
@@ -66,7 +66,7 @@ TAB_TOP, TAB_Y, BASE_Y = 1, 5, 9
 ITEM_Y = (15, 25, 35)
 
 
-FRAME_MODES = ("category", "single", "icons12")
+FRAME_MODES = ("single", "none")
 # The twelve existing icons (user test 2 icon test, tools/build_test2.py ICONS), in its slot order.
 ICONS12 = [("seed", "Seed", "씨앗"), ("crop", "Crop", "작물"), ("fish", "Fish", "물고기"), ("mineral", "Mineral", "광물"),
            ("coin", "Gold", "동전"), ("bed", "Bed", "침대"), ("pot", "Pot", "냄비"), ("page", "Document", "문서"),
@@ -74,13 +74,12 @@ ICONS12 = [("seed", "Seed", "씨앗"), ("crop", "Crop", "작물"), ("fish", "Fis
            ("arrow_down", "Down", "아래로 이동")]
 
 
-def capture(root, manifest=None, tabs=False, frames="category"):
+def capture(root, manifest=None, tabs=False, frames="single"):
     sys.path.insert(0, str(root))
     from engine.config import load_config
     from engine.core.engine import GameEngine
     from engine.items import CATEGORY_STYLE, Category
-    from engine.display.icons import SYMBOLS, FRAMES, IconRenderer
-    from engine.items import Frame, style_of
+    from engine.display.icons import SYMBOLS, draw_single
     with tempfile.TemporaryDirectory(prefix="inventory-saves-") as saves:
         e = GameEngine(load_config("game"), save_dir=saves)
         e.inventory_items_per_page = PER_PAGE
@@ -170,25 +169,15 @@ def capture(root, manifest=None, tabs=False, frames="category"):
             for x, tab in zip(TAB_X, sorted(TABS)):
                 e.draw_icon_pattern(x, TAB_Y, SYMBOLS[TABS[tab][2]])
 
-        def draw_items(arranged):
-            """Item icons in the chosen frame style (category = exactly the game's renderer)."""
-            if frames == "category":
-                return
+        def draw_icons(arranged):
+            """The twelve icons in the slots: this version's symbols, its single frame unless frameless."""
             e.dotpad.clear()
-            if frames == "icons12":
-                for slot, (symbol, _, _) in enumerate(ICONS12):
-                    e.draw_icon_pattern(ITEM_X[slot % 4], ITEM_Y[slot // 4], IconRenderer.PATTERNS[symbol])
-                return
-            for obj in arranged:
-                item = e.registry.items.get(obj["id"].removeprefix("inventory_"))
-                frame, symbol = style_of(item)
-                rows = IconRenderer.PATTERNS.get(symbol, ()) if symbol else ()
-                if frames == "single":
-                    frame = Frame.SINGLE
-                FRAMES[frame](e.dotpad, obj)
-                e.draw_icon_pattern(obj["x"], obj["y"], rows)
+            for obj, (symbol, _, _) in zip(arranged, ICONS12):
+                if frames != "none":
+                    draw_single(e.dotpad, obj)
+                e.draw_icon_pattern(obj["x"], obj["y"], SYMBOLS[symbol])
 
-        def render_pages(pages):
+        def render_pages(pages, icons):
             out = []
             for number, (group, index, count, chunk) in enumerate(pages):
                 items = []
@@ -215,19 +204,22 @@ def capture(root, manifest=None, tabs=False, frames="category"):
                 # Lower panel: the page within the tab (A), else the page of the whole inventory.
                 e.inventory_page, e.inventory_page_count = (index, count) if tabs else (number, len(pages))
                 e.render()
+                if icons:
+                    draw_icons(arranged)
+                elif tabs and frames == "none":
+                    raise ValueError("A frameless version shows the icons only")
                 if tabs:
-                    draw_items(arranged)
                     selected = sorted(TABS).index(group)
                     draw_tabs(selected)
                 f = frame()
                 for target, source in zip(f["objects"], arranged):
                     target["sampleRepeat"] = source.get("sampleRepeat", False)
-                if frames == "icons12":
+                if icons:
+                    f["icons"] = True
                     f["objects"] = [{"id": f"icon_{symbol}", "type": "icon", "symbol": symbol, "label": label,
-                                     "labelKo": label_ko, "tts": f"{label}.", "sampleRepeat": False,
-                                     "x": ITEM_X[slot % 4], "y": ITEM_Y[slot // 4], "width": 12, "height": 10,
-                                     "hit_width": 13, "hit_height": 9}
-                                    for slot, (symbol, label, label_ko) in enumerate(ICONS12)]
+                                     "labelKo": label_ko, "tts": f"{label}.",
+                                     **{k: obj[k] for k in ("x", "y", "width", "height", "hit_width", "hit_height")}}
+                                    for obj, (symbol, label, label_ko) in zip(arranged, ICONS12)]
                 f.update(group=group, groupLabel=TABS[group][1], groupPage=index, groupPages=count)
                 if tabs:
                     f["objects"] += [{"id": f"inventory_tab_{g}", "type": "tab", "group": g,
@@ -240,20 +232,22 @@ def capture(root, manifest=None, tabs=False, frames="category"):
             e.get_objects = own_objects
             return out
 
-        packed = render_pages(group_pages(fill=True))
-        # The tabbed layout replaces the branch's unfinished page layout in both views.
-        native = render_pages(group_pages(fill=False)) if tabs else native_pages
-        if frames == "icons12":
-            native = packed   # the same twelve icons on every page: no stock to differ
-        repeated = sum(o.get("sampleRepeat", False) for f in packed for o in f["objects"])
-        return {"manifest": manifest, "native": native, "packed": packed, "repeated": repeated}
+        # The page structure (tabs and their pages) of the full stock; every page shows the twelve icons.
+        packed = render_pages(group_pages(fill=True), icons=True)
+        # Real items: the tabbed layout replaces the branch's unfinished page layout; a frameless
+        # version has no item view (items without a symbol would have no pins at all).
+        if frames == "none":
+            native = packed
+        else:
+            native = render_pages(group_pages(fill=False), icons=False) if tabs else native_pages
+        return {"manifest": manifest, "native": native, "packed": packed}
 
 
 def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
 
-def run_capture(root, manifest_path=None, tabs=False, frames="category"):
+def run_capture(root, manifest_path=None, tabs=False, frames="single"):
     command = [sys.executable, str(Path(__file__).resolve()), "--capture", str(root)]
     if manifest_path:
         command += ["--manifest", str(manifest_path)]
@@ -273,7 +267,7 @@ def main():
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--tabs", action="store_true", help="capture in the tabbed layout (icon-lab versions)")
-    parser.add_argument("--frames", choices=FRAME_MODES, default="category", help="frame style of the tabbed layout")
+    parser.add_argument("--frames", choices=FRAME_MODES, default="single", help="frame style of the tabbed layout")
     args = parser.parse_args()
     if args.capture:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest else None
@@ -283,12 +277,11 @@ def main():
     commit = git("rev-parse", "HEAD").decode().strip()
     dirty = bool(git("status", "--porcelain", "--", "engine", "game").strip())
     # Letters A-C keep their meaning from the first version of this comparison (answers are stored by key).
-    variants = [{"key": "lab", "letter": "A", "title": "icon-lab 탭 · 분류별 프레임", "ref": args.lab, "tabs": True, "frames": "category"},
+    variants = [{"key": "lab", "letter": "A", "title": "icon-lab 탭 · 단일 프레임", "ref": args.lab, "tabs": True, "frames": "single"},
                 {"key": "current", "letter": "B", "title": "현재 게임 인벤토리", "ref": commit, "tabs": False},
                 {"key": "old", "letter": "C", "title": "신 아이콘 · 확대 전 작은 프레임", "ref": args.old, "tabs": False},
-                {"key": "lab_single", "letter": "D", "title": "icon-lab 탭 · 단일 프레임", "ref": args.lab, "tabs": True, "frames": "single"},
-                {"key": "lab_none", "letter": "E", "title": "icon-lab 탭 · 프레임 없는 기존 아이콘 12종", "ref": args.lab, "tabs": True,
-                 "frames": "icons12", "iconsOnly": True}]
+                {"key": "lab_none", "letter": "D", "title": "icon-lab 탭 · 프레임 없음", "ref": args.lab, "tabs": True,
+                 "frames": "none"}]
     with tempfile.TemporaryDirectory(prefix="inventory-build-") as folder:
         folder = Path(folder)
         manifest_path = folder / "manifest.json"
@@ -304,10 +297,9 @@ def main():
                     root.mkdir()
                     with tarfile.open(fileobj=io.BytesIO(git("archive", sha, "engine", "game"))) as archive:
                         archive.extractall(root, filter="data")
-                result = run_capture(root, manifest_path, tabs=variant["tabs"], frames=variant.get("frames", "category"))
-            variant.update({k: result[k] for k in ("native", "packed", "repeated")})
-            print(f"{variant['key']}: {sha[:7]}, native {len(result['native'])} pages, "
-                  f"packed {len(result['packed'])} pages, {result['repeated']} repeats")
+                result = run_capture(root, manifest_path, tabs=variant["tabs"], frames=variant.get("frames", "single"))
+            variant.update({k: result[k] for k in ("native", "packed")})
+            print(f"{variant['key']}: {sha[:7]}, native {len(result['native'])} pages, packed {len(result['packed'])} pages")
     identical = []
     for i, a in enumerate(variants):
         for b in variants[i + 1:]:

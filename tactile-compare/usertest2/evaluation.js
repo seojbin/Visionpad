@@ -403,7 +403,7 @@ function exportCsv() {
             for (const v of INVENTORIES) for (const q of INVENTORY_QUESTIONS) {
                 const answer = inv.ratings?.[v.key]?.[q.key];
                 if (answer == null) continue;
-                rows.push(["inventory_likert", participant, "", `${v.letter} ${v.title}`, answer, "1-5; category pages 12x6, no on-screen arrows; fixed stock", "", q.text, "", "", "", "", "", "", "", v.commit, inv.notes || ""]);
+                rows.push(["inventory_likert", participant, "", `${v.letter} ${v.title}`, answer, "1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows", "", q.text, "", "", "", "", "", "", "", v.commit, inv.notes || ""]);
             }
             if (inv.preference || inv.notes) {
                 const v = INVENTORIES.find(v => v.key === inv.preference);

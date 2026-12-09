@@ -38,26 +38,28 @@ function environment(stored = {}) {
     return {ctx, window, document, elements, speech, input, key, load};
 }
 
-test('all real items, full category pages, no drawn arrows and corrected C provenance', () => {
+test('the same twelve icons on every page, tab structure, no drawn arrows and corrected C provenance', () => {
     const {window} = environment(), d = window.INVENTORY_DATA;
-    assert.equal(d.items.length, 55);
-    assert.deepEqual(Array.from(d.variants, v => v.letter), ['A', 'B', 'C', 'D', 'E']);
-    assert(d.variants.find(v => v.key === 'old').commit.startsWith('d1cb834'));
-    const ids = new Set(d.items.map(i => `inventory_${i.id}`));
     const icons12 = ['seed', 'crop', 'fish', 'mineral', 'coin', 'bed', 'pot', 'page', 'person', 'bag', 'arrow_up', 'arrow_down'];
-    const e = d.variants.find(v => v.key === 'lab_none');
-    assert(e.iconsOnly);
-    for (const f of [...e.packed, ...e.native]) {
-        // E: only the twelve existing icons, no items.
-        assert.deepEqual(f.objects.filter(o => o.type !== 'tab').map(o => o.symbol), icons12);
-        assert(f.objects.every(o => o.type === 'tab' || o.type === 'icon'));
-    }
-    assert.equal(e.packed.length, 6);
-    for (const v of d.variants.filter(v => !v.iconsOnly)) {
-        assert.equal(v.packed.length, 6);
-        const nativeIds = new Set(v.native.flatMap(f => f.objects.filter(o => o.type === 'resource').map(o => o.id)));
-        assert.deepEqual(nativeIds, ids);
-        assert.equal(v.packed.flatMap(f => f.objects).filter(o => o.sampleRepeat).length, 17);
+    assert.equal(d.items.length, 55);
+    assert.deepEqual(Array.from(d.variants, v => v.letter), ['A', 'B', 'C', 'D']);
+    assert(d.variants.find(v => v.key === 'old').commit.startsWith('d1cb834'));
+    assert.deepEqual(Array.from(d.tabs, t => t.symbol), ['tool', 'pot', 'seed', 'fish']);
+    const ids = new Set(d.items.map(i => `inventory_${i.id}`));
+    for (const v of d.variants) {
+        // The real stock's tab pages: tool tab 2, food 2, seeds and crops 1, fish 1.
+        assert.deepEqual(Array.from(v.packed, f => f.group), [1, 1, 2, 2, 3, 4]);
+        for (const f of v.packed) {
+            assert(f.icons);
+            const icons = f.objects.filter(o => o.type !== 'tab');
+            assert.deepEqual(Array.from(icons, o => o.symbol), icons12);
+            assert(icons.every(o => o.type === 'icon'));
+            assert.equal(new Set(icons.map(o => `${o.x},${o.y}`)).size, 12);
+        }
+        if (v.frames !== 'none') {
+            const nativeIds = new Set(v.native.flatMap(f => f.objects.filter(o => o.type === 'resource').map(o => o.id)));
+            assert.deepEqual(nativeIds, ids);
+        }
         for (const mode of ['packed', 'native']) for (const f of v[mode]) {
             assert.equal(f.dots.length, 40); assert(f.dots.every(r => /^[01]{60}$/.test(r)));
             assert.equal(f.timeDots.length, 4); assert(f.timeDots.every(r => /^[01]{40}$/.test(r)));
@@ -69,20 +71,10 @@ test('all real items, full category pages, no drawn arrows and corrected C prove
                 assert.deepEqual(tabs.filter(t => t.selected).map(t => t.group), [f.group]);
             } else assert.equal(tabs.length, 0);
         }
-        for (let i = 0; i < 6; i++) {
-            const items = v.packed[i].objects.filter(o => o.type === 'resource');
-            assert.equal(items.length, 12);
-            assert.deepEqual(Array.from(items, o => o.id), Array.from(d.variants[0].packed[i].objects.filter(o => o.type === 'resource'), o => o.id));
-            assert(items.every(o => ids.has(o.id) && o.count === 20));
-            // Every item on a page (repeats included) belongs to that page's tab.
-            const tab = d.tabs.find(t => t.tab === v.packed[i].group);
-            assert(items.every(o => tab.groups.includes(d.items.find(it => `inventory_${it.id}` === o.id).group)));
-            // Every slot is drawn at its own place (a repeat does not land on its original).
-            assert.equal(new Set(items.map(o => `${o.x},${o.y}`)).size, 12);
-        }
     }
     assert.equal(JSON.stringify(d.identical), '[]');
-    assert.notEqual(JSON.stringify(d.variants[0].packed[0].dots), JSON.stringify(d.variants[1].packed[0].dots));
+    // Framed and frameless icon-lab pages differ only by the frames.
+    assert.notEqual(JSON.stringify(d.variants[0].packed[0].dots), JSON.stringify(d.variants[3].packed[0].dots));
 });
 
 test('pad paging across categories, tabs, same-page variant switch, boundaries and original pages', () => {
@@ -112,11 +104,11 @@ test('pad paging across categories, tabs, same-page variant switch, boundaries a
 test('inventory hover/detail/click and test takeover keep separate input behavior', () => {
     const {window, input, key, speech} = environment(), app = window.CompareApp;
     app.showInventory('current');
-    const item = input.state().objects.find(o => o.type === 'resource');
-    input.move(item.x, item.y);
-    assert(speech.at(-1).includes(item.label));
+    const icon = input.state().objects.find(o => o.type === 'icon' && o.symbol === 'bed');
+    input.move(icon.x, icon.y);
+    assert.equal(speech.at(-1), '침대 아이콘 (예시)');
     input.setDetailMode(true);
-    assert.equal(speech.at(-1), item.tts);
+    assert.equal(speech.at(-1), '침대 아이콘 (예시)');
     input.setDetailMode(false); key('F4');
     assert.equal(speech.at(-1), '이것은 클릭입니다.');
     let keys = [];
