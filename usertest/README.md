@@ -13,7 +13,7 @@ Standalone pages for testing the Dot Pad graphics with participants. They do not
 Double-click `start-compare.bat`, or run:
 
 ```
-.venv\Scripts\python.exe tactile-compare\server.py
+.venv\Scripts\python.exe usertest\server.py
 ```
 
 Open http://localhost:8013/ in Chrome or Edge and pick a test. Web Serial and Web Bluetooth only work on localhost.
@@ -37,7 +37,7 @@ The logical sweep area, completion threshold and saved shearing progress remain 
 Regression checks (no physical pad required):
 
 ```
-python -m unittest discover -s tactile-compare/tests
-node --test tactile-compare/tests/test_frontend.cjs
+python -m unittest discover -s usertest/tests
+node --test usertest/tests/test_frontend.cjs
 python -m unittest discover -s game/pasture/tests
 ```
