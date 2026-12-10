@@ -1,12 +1,12 @@
 """F2 inventory: four tabs over owned items, built from the item registry (engine/items).
 
 The top row of the twelve-slot grid holds the four tabs (TABS); below them the current tab's items
-sit in their own 2 x 3 layout (POSITIONS, user test 3 version "grid-2x3"): six per page in 19 x 13
-frames, one lowered pin between frames and under the tabs. A tab is one CATEGORY_STYLE page group
-(food with gold first; seeds and crops; fish and minerals; tools, usable items, supplies and
-products); categories keep their declaration order inside a tab, then each item's `order`. A tab
-with more than six items
-continues on its next page. Empty items are hidden; gold is always shown, so the food tab always
+sit in the grid layout chosen by engine/config/game.json interaction.inventory.grid (GRIDS): "2x4"
+(default) puts eight per page in the shared grid's two lower rows; "2x3" (user test 3 version
+"grid-2x3") puts six per page in their own 19 x 13 frames, one lowered pin between frames and under
+the tabs. A tab is one CATEGORY_STYLE page group (food with gold first; seeds and crops; fish and
+minerals; tools, usable items, supplies and products); categories keep their declaration order inside
+a tab, then each item's `order`. A tab with more items than a page holds continues on its next page. Empty items are hidden; gold is always shown, so the food tab always
 has a page. A tab with nothing to show has no page: its tab stays and says so.
 
 Pages are numbered across all tabs (inventory_page), so Left/Right and the page buttons under the
@@ -16,22 +16,63 @@ Item entries draw their category's symbol from the symbol set chosen by engine/c
 interaction.inventory.symbol_set (big, narrow or small; engine/display/icons.py SYMBOL_SETS), and so do
 the tab symbols. The flower seed choice and every other page keep the big drawings.
 
-Engine attributes (save format): inventory_page, inventory_page_count.
+Engine attributes (save format): inventory_page, inventory_page_count. The grid and the symbol set are
+read from the config (inventory_grid, inventory_symbol_set) and not saved.
 """
+from dataclasses import dataclass
+
 from engine.core import order
 from engine.core.registry import Feature
 from engine.display.icons import symbol_rows
 from engine.items import CATEGORY_STYLE, Category, Frame, ItemDef, Store, SymbolSet, style_of
 
-# Item frame centres, 2 rows x 3 columns under the tabs (tabs: rows 1-11). Frames are ITEM_WIDTH x
-# ITEM_HEIGHT: columns x 0-18, 20-38, 40-58; rows y 13-25, 27-39. Off the shared 13 x 11 grid
-# (skip_grid), so the frame size is the item's own; symbols stay centred.
-ITEM_WIDTH, ITEM_HEIGHT = 19, 13
-POSITIONS = [
-    (9, 19), (29, 19), (49, 19),
-    (9, 33), (29, 33), (49, 33),
-]
-ITEM_COLUMNS = 3
+
+@dataclass(frozen=True)
+class Grid:
+    """Where a page's items go. positions: frame centres, one per item (so len(positions) items per
+    page); width x height: the frame (double_height for double-framed items); hit_width x hit_height:
+    the hit box; columns: items per row. own_frames: the items leave the shared 13 x 11 grid
+    (skip_grid) and keep their own frame size, and carry their row and column for the companion
+    window's card grid; without it the shared grid places them."""
+    positions: tuple
+    width: int
+    height: int
+    double_height: int
+    hit_width: int
+    hit_height: int
+    columns: int
+    own_frames: bool = False
+
+    @property
+    def per_page(self):
+        return len(self.positions)
+
+
+# interaction.inventory.grid -> layout. The tabs are the same in every layout.
+GRIDS = {
+    # Two rows of four in the shared grid's second and third rows (the grid places them).
+    "2x4": Grid(positions=((9, 15), (23, 15), (37, 15), (51, 15),
+                           (9, 25), (23, 25), (37, 25), (51, 25)),
+                width=10, height=6, double_height=8, hit_width=13, hit_height=9, columns=4),
+    # User test 3 version "grid-2x3" (commit 402d430): 2 rows x 3 columns under the tabs (tabs: rows
+    # 1-11), frames 19 x 13 at columns x 0-18, 20-38, 40-58 and rows y 13-25, 27-39; symbols centred.
+    "2x3": Grid(positions=((9, 19), (29, 19), (49, 19),
+                           (9, 33), (29, 33), (49, 33)),
+                width=19, height=13, double_height=13, hit_width=17, hit_height=11, columns=3,
+                own_frames=True),
+}
+DEFAULT_GRID = "2x4"
+
+
+def grid_setting(name):
+    """interaction.inventory.grid as a Grid; an unknown name stops the game at load."""
+    try:
+        return GRIDS[name]
+    except (KeyError, TypeError):
+        choices = ", ".join(repr(g) for g in GRIDS)
+        raise ValueError(f"engine/config/game.json interaction.inventory.grid: unknown grid "
+                         f"{name!r}; use one of {choices}") from None
+
 # CATEGORY_STYLE page group -> (tab label, symbol drawn in the tab), left to right.
 TABS = {
     1: ("Food", "pot"),
@@ -50,6 +91,7 @@ class Inventory(Feature):
         reg.item(ItemDef("wood", "Wood", Category.PRODUCT, Store("resources", "wood"), order=10))
 
     def register(self, reg):
+        self.grid = grid_setting(self.engine.inventory_grid)
         self.register_items(reg)
         reg.owns("inventory_page", "inventory_page_count")
         reg.page("inventory", objects=self.page_objects, icon_grid=True,
@@ -111,7 +153,7 @@ class Inventory(Feature):
 
     def pages(self):
         """(tab, [(item, count)]) per page, tabs in TABS order; a tab with nothing to show has none."""
-        page_size = min(len(POSITIONS), max(2, self.engine.inventory_items_per_page))
+        page_size = min(self.grid.per_page, max(2, self.engine.inventory_items_per_page))
         pages = []
         for tab in TABS:
             entries = self.entries(tab)
@@ -155,26 +197,30 @@ class Inventory(Feature):
         e = self.engine
         pages, tab, _, _ = self.current()
         objects = self.tab_objects(pages, tab)       # first on the grid: the top row
-        for slot, ((item, count), (x, y)) in enumerate(zip(pages[e.inventory_page][1], POSITIONS)):
+        grid = self.grid
+        for slot, ((item, count), (x, y)) in enumerate(zip(pages[e.inventory_page][1], grid.positions)):
             frame, _ = style_of(item)
             tts = f"{item.label} {count}."
             hint = item.hint(e) if item.hint else ""
             if hint:
                 tts += f". {hint}"
-            objects.append({
+            entry = {
                 "id": f"inventory_{item.id}", "type": "resource", "count": count,
                 # The companion window (viewer.js) draws its food frame for resource_kind "food";
                 # every double-framed item gets it, as before.
                 "resource_kind": "food" if frame == Frame.DOUBLE else str(item.category),
                 "recipe_id": item.ref if item.category == Category.FOOD else None,
                 "seed_id": item.ref if item.category in (Category.SEED, Category.CROP) else None,
-                "x": x, "y": y, "width": ITEM_WIDTH, "height": ITEM_HEIGHT,
-                "hit_width": ITEM_WIDTH - 2, "hit_height": ITEM_HEIGHT - 2, "skip_grid": True,
-                # Row and column for the companion window's card grid (below the tab row).
-                "grid_row": 1 + slot // ITEM_COLUMNS, "grid_column": slot % ITEM_COLUMNS,
-                "grid_slot": 4 + slot,
+                "x": x, "y": y, "width": grid.width,
+                "height": grid.double_height if frame == Frame.DOUBLE else grid.height,
+                "hit_width": grid.hit_width, "hit_height": grid.hit_height,
                 "label": item.label, "tts": tts, "action": item.select,
-            })
+            }
+            if grid.own_frames:
+                # Off the shared grid; row and column for the companion window's card grid (below the tab row).
+                entry.update(skip_grid=True, grid_row=1 + slot // grid.columns,
+                             grid_column=slot % grid.columns, grid_slot=4 + slot)
+            objects.append(entry)
         for delta, x, label, direction in [(-1, 9, "Previous page", "left"), (1, 51, "Next page", "right")]:
             if 0 <= e.inventory_page + delta < e.inventory_page_count:
                 objects.append({"id": f"inventory_page_{direction}", "type": "arrow",

@@ -4,11 +4,13 @@
     python engine/tools/tactile_audit.py --show     # also print every page as dots (# raised, . lowered)
     python engine/tools/tactile_audit.py --png DIR  # also save every page as a picture, with and without object boxes
     python engine/tools/tactile_audit.py --symbol-set small --only inventory   # inventory pages, small symbols
+    python engine/tools/tactile_audit.py --grid 2x3 --only inventory           # inventory pages, 2x3 grid
 
---symbol-set overrides engine/config/game.json interaction.inventory.symbol_set (big, narrow, small) for
-the run; --only keeps the scenarios whose name contains the text. Uses a temporary save folder; never
-touches real saves. The shared test engine/tests/python/display/test_tactile_rules.py runs the same
-scenarios, and the inventory ones once per symbol set.
+--symbol-set overrides engine/config/game.json interaction.inventory.symbol_set (big, narrow, small) and
+--grid interaction.inventory.grid (2x4, 2x3) for the run; --only keeps the scenarios whose name contains
+the text. Uses a temporary save folder; never touches real saves. The shared test
+engine/tests/python/display/test_tactile_rules.py runs the same scenarios, and the inventory ones once
+per grid and symbol set.
 """
 import argparse
 import sys
@@ -22,6 +24,7 @@ from engine.config import load_config
 from engine.core.engine import GameEngine
 from engine.display import tactile
 from engine.items import SymbolSet
+from game.inventory.feature import GRIDS
 
 # Objects that must stand alone: every selectable shape on a map scene and every framed icon.
 ISOLATED_TYPES = frozenset((
@@ -51,11 +54,12 @@ def _own_every_item(e):
         item.store.add(e, 1)
 
 
-def owned_inventory_pages():
+def owned_inventory_pages(grid=None):
     """(scenario name, page index) for every inventory page with every item owned, named by tab:
-    "inventory, every item owned: Food page 1". Empty when this checkout has no inventory."""
+    "inventory, every item owned: Food page 1". grid: the inventory grid (default: the config's).
+    Empty when this checkout has no inventory."""
     with tempfile.TemporaryDirectory() as tmp:
-        e = GameEngine(load_config("game"), save_dir=tmp)
+        e = GameEngine(game_config(grid=grid), save_dir=tmp)
         if "inventory" not in e.registry.pages:
             return []
         from game.inventory.feature import TABS
@@ -67,8 +71,9 @@ def owned_inventory_pages():
         return result
 
 
-def scenarios():
-    """(name, setup(engine)) pairs; each setup leaves the engine on the page to check."""
+def scenarios(grid=None):
+    """(name, setup(engine)) pairs; each setup leaves the engine on the page to check. grid: the
+    inventory grid the engines will use, which sets how many inventory pages there are."""
     def page(name, before=None):
         def setup(e):
             if name not in e.registry.pages and name != "load_game":
@@ -220,7 +225,7 @@ def scenarios():
         ("shop: tools", page("shop_tools")),
         ("inventory", page("inventory")),
         *[(f"inventory page {i + 1} (stocked)", inventory_page(i)) for i in range(2)],
-        *[(name, owned_inventory_page(index)) for name, index in owned_inventory_pages()],
+        *[(name, owned_inventory_page(index)) for name, index in owned_inventory_pages(grid)],
         ("plot detail", plot),
         ("shop: buy (stocked)", page("shop_buy", stocked)),
         ("shop: sell (stocked)", page("shop_sell", stocked)),
@@ -260,8 +265,8 @@ def every_page_scenarios(covered):
     return [(f"page {name}", opener(name)) for name in pages if name not in covered]
 
 
-def all_scenarios():
-    named = scenarios()
+def all_scenarios(grid=None):
+    named = scenarios(grid)
     covered = set()
     with tempfile.TemporaryDirectory() as tmp:
         for _, setup in named:
@@ -347,25 +352,28 @@ def write_png(path, matrix, cell=12, boxes=()):
                            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def game_config(symbol_set=None):
-    """The game configuration, with interaction.inventory.symbol_set replaced when one is given."""
+def game_config(symbol_set=None, grid=None):
+    """The game configuration, with interaction.inventory.symbol_set and .grid replaced when given."""
     config = load_config("game")
+    inventory = config.setdefault("interaction", {}).setdefault("inventory", {})
     if symbol_set is not None:
-        config.setdefault("interaction", {}).setdefault("inventory", {})["symbol_set"] = str(SymbolSet(symbol_set))
+        inventory["symbol_set"] = str(SymbolSet(symbol_set))
+    if grid is not None:
+        inventory["grid"] = grid
     return config
 
 
-def run(show=False, out=print, png_dir=None, symbol_set=None, only=None):
+def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=None):
     """Check every scenario (only: those whose name contains this text) and return the problem count.
-    symbol_set overrides the inventory's symbol set for the run."""
+    symbol_set and grid override the inventory's symbol set and grid for the run."""
     total = 0
     if png_dir:
         Path(png_dir).mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for number, (name, setup) in enumerate(all_scenarios(), 1):
+        for number, (name, setup) in enumerate(all_scenarios(grid), 1):
             if only and only not in name:
                 continue
-            e = GameEngine(game_config(symbol_set), save_dir=tmp)
+            e = GameEngine(game_config(symbol_set, grid), save_dir=tmp)
             try:
                 setup(e)
             except PageMissing:
@@ -393,9 +401,12 @@ def main():
     parser.add_argument("--png", metavar="DIR", help="also save each page as a picture of the pins (for a visual dot review)")
     parser.add_argument("--symbol-set", choices=[str(s) for s in SymbolSet],
                         help="inventory symbol set for this run (default: the one in engine/config/game.json)")
+    parser.add_argument("--grid", choices=list(GRIDS),
+                        help="inventory grid for this run (default: the one in engine/config/game.json)")
     parser.add_argument("--only", metavar="TEXT", help="check only the scenarios whose name contains TEXT")
     args = parser.parse_args()
-    total = run(args.show, png_dir=args.png, symbol_set=args.symbol_set, only=args.only)
+    total = run(args.show, png_dir=args.png, symbol_set=args.symbol_set, only=args.only,
+                grid=args.grid)
     print(f"{total} problem(s).")
     return 1 if total else 0
 
