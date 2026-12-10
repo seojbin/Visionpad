@@ -1,0 +1,2 @@
+# The sample exports are compared byte for byte: keep their CRLF line endings and BOM in every checkout.
+*.csv -text

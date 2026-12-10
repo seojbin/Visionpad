@@ -1,0 +1,7 @@
+﻿section,participant,session,item_or_version,commit,trial,question,icons_shown,kinds_actual,answer,correct,error,ms,symbols,time
+likert,P01,,구버전 아이콘은 서로 구분하기 쉬웠다.,,,,,,4,,,,,
+likert,P01,,신버전 아이콘은 서로 구분하기 쉬웠다.,,,,,,5,,,,,
+likert,P01,,어느 쪽 아이콘이 서로 구분하기 쉬웠습니까?,,,,,,2,,,,,
+likert,P02,,구버전 아이콘은 서로 구분하기 쉬웠다.,,,,,,3,,,,,
+icon_kinds,P01,s1,old,c-old,1,2,6,3,3,1,0,1500,seed crop seed fish crop seed,2026-12-01T10:00:00.000Z
+icon_kinds,P01,s1,new,c-new,1,1,5,2,3,0,1,2300,coin bed coin coin bed,2026-12-01T10:00:05.000Z
