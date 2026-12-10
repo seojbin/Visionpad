@@ -1,10 +1,11 @@
-"""Inventory tabs (user test 2): four tabs in the grid's top row, eight items below them."""
+"""Inventory tabs (user test 2): four tabs in the grid's top row; below them six items in 2 x 3 larger
+frames (user test 3 version "grid-2x3")."""
 import tempfile
 import unittest
 
 from engine.config import load_config
 from engine.core.engine import GameEngine
-from game.inventory.feature import TABS
+from game.inventory.feature import ITEM_HEIGHT, ITEM_WIDTH, POSITIONS, TABS
 
 
 class InventoryTabTests(unittest.TestCase):
@@ -87,6 +88,34 @@ class InventoryTabTests(unittest.TestCase):
                     self.assertEqual(m[bottom][right], 1)
             for x in (14, 15, 29, 30, 44, 45):          # two lowered pins between tabs
                 self.assertEqual([m[y][x] for y in range(0, 13)], [0] * 13)
+
+    def test_six_items_per_page_in_2x3_frames_apart_from_each_other_and_the_tabs(self):
+        e = self.e
+        self.assertEqual(len(POSITIONS), 6)
+        self.assertEqual((ITEM_WIDTH, ITEM_HEIGHT), (19, 13))
+        e.inventory_items_per_page = 12                  # the config value cannot raise it above six
+        shown = []
+        for page in range(e.inventory_page_count):
+            e.inventory_page = page
+            e.render()
+            items = [o for o in e.get_objects() if o['type'] == 'resource']
+            shown += [o['id'] for o in items]
+            with self.subTest(page=page):
+                self.assertLessEqual(len(items), 6)
+                self.assertEqual([(o['x'], o['y']) for o in items], POSITIONS[:len(items)])
+                for o in items:
+                    self.assertEqual((o['width'], o['height'], o['hit_width'], o['hit_height']), (19, 13, 17, 11))
+                m = e.dotpad.matrix
+                if len(items) == 6:
+                    for o in items:                      # the frame's corners: x-9..x+9, y-6..y+6
+                        for x, y in ((o['x'] - 9, o['y'] - 6), (o['x'] + 9, o['y'] + 6)):
+                            self.assertEqual(m[y][x], 1)
+                for x in (19, 39):                       # one lowered pin between columns
+                    self.assertEqual([m[y][x] for y in range(13, 40)], [0] * 27)
+                for y in (12, 26):                       # under the tabs, between the rows
+                    self.assertEqual(m[y], [0] * 60)
+        self.assertEqual(len(shown), len(set(shown)))
+        self.assertGreater(e.inventory_page_count, 9)    # more pages than with eight per page
 
     def test_state_reports_do_not_change_the_saved_page_fields(self):
         e = self.e

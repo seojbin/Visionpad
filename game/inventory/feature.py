@@ -1,9 +1,11 @@
 """F2 inventory: four tabs over owned items, built from the item registry (engine/items).
 
-The top row of the twelve-slot grid holds the four tabs (TABS); the two rows below hold the
-current tab's items, eight per page. A tab is one CATEGORY_STYLE page group (food with gold first;
-seeds and crops; fish and minerals; tools, usable items, supplies and products); categories keep
-their declaration order inside a tab, then each item's `order`. A tab with more than eight items
+The top row of the twelve-slot grid holds the four tabs (TABS); below them the current tab's items
+sit in their own 2 x 3 layout (POSITIONS, user test 3 version "grid-2x3"): six per page in 19 x 13
+frames, one lowered pin between frames and under the tabs. A tab is one CATEGORY_STYLE page group
+(food with gold first; seeds and crops; fish and minerals; tools, usable items, supplies and
+products); categories keep their declaration order inside a tab, then each item's `order`. A tab
+with more than six items
 continues on its next page. Empty items are hidden; gold is always shown, so the food tab always
 has a page. A tab with nothing to show has no page: its tab stays and says so.
 
@@ -21,10 +23,15 @@ from engine.core.registry import Feature
 from engine.display.icons import symbol_rows
 from engine.items import CATEGORY_STYLE, Category, Frame, ItemDef, Store, SymbolSet, style_of
 
+# Item frame centres, 2 rows x 3 columns under the tabs (tabs: rows 1-11). Frames are ITEM_WIDTH x
+# ITEM_HEIGHT: columns x 0-18, 20-38, 40-58; rows y 13-25, 27-39. Off the shared 13 x 11 grid
+# (skip_grid), so the frame size is the item's own; symbols stay centred.
+ITEM_WIDTH, ITEM_HEIGHT = 19, 13
 POSITIONS = [
-    (9, 15), (23, 15), (37, 15), (51, 15),
-    (9, 25), (23, 25), (37, 25), (51, 25)
+    (9, 19), (29, 19), (49, 19),
+    (9, 33), (29, 33), (49, 33),
 ]
+ITEM_COLUMNS = 3
 # CATEGORY_STYLE page group -> (tab label, symbol drawn in the tab), left to right.
 TABS = {
     1: ("Food", "pot"),
@@ -148,7 +155,7 @@ class Inventory(Feature):
         e = self.engine
         pages, tab, _, _ = self.current()
         objects = self.tab_objects(pages, tab)       # first on the grid: the top row
-        for (item, count), (x, y) in zip(pages[e.inventory_page][1], POSITIONS):
+        for slot, ((item, count), (x, y)) in enumerate(zip(pages[e.inventory_page][1], POSITIONS)):
             frame, _ = style_of(item)
             tts = f"{item.label} {count}."
             hint = item.hint(e) if item.hint else ""
@@ -161,8 +168,12 @@ class Inventory(Feature):
                 "resource_kind": "food" if frame == Frame.DOUBLE else str(item.category),
                 "recipe_id": item.ref if item.category == Category.FOOD else None,
                 "seed_id": item.ref if item.category in (Category.SEED, Category.CROP) else None,
-                "x": x, "y": y, "width": 10, "height": 8 if frame == Frame.DOUBLE else 6,
-                "hit_width": 13, "hit_height": 9, "label": item.label, "tts": tts, "action": item.select,
+                "x": x, "y": y, "width": ITEM_WIDTH, "height": ITEM_HEIGHT,
+                "hit_width": ITEM_WIDTH - 2, "hit_height": ITEM_HEIGHT - 2, "skip_grid": True,
+                # Row and column for the companion window's card grid (below the tab row).
+                "grid_row": 1 + slot // ITEM_COLUMNS, "grid_column": slot % ITEM_COLUMNS,
+                "grid_slot": 4 + slot,
+                "label": item.label, "tts": tts, "action": item.select,
             })
         for delta, x, label, direction in [(-1, 9, "Previous page", "left"), (1, 51, "Next page", "right")]:
             if 0 <= e.inventory_page + delta < e.inventory_page_count:
