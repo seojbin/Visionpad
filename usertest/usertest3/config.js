@@ -11,13 +11,31 @@
  *             {type: "kinds", questions, icons: [min, max], kinds: [min, max], order: "random"|"fixed", feedback}
  *             {type: "task", items: [{key, prompt, target: {type?, id?, label?}}]}
  *
- * The groups below are user test 2's display and icon frame tests rebuilt as library versions
- * (tools/usertest2_versions.py), so the page can be tried without new versions.
+ * The first group is the inventory grid A/B test (grid-2x4: main; grid-2x3: ut3/inventory/grid-2x3).
+ * The others are user test 2's display and icon frame tests rebuilt as library versions
+ * (tools/usertest2_versions.py).
  */
 window.UT3_CONFIG = {
     title: "유저테스트 3차",
     store: "tactile-usertest3-v1",
     groups: [
+        {
+            key: "inventory", title: "인벤토리 배치",
+            versions: ["grid-2x4", "grid-2x3"],
+            blocks: [
+                {type: "task", items: [
+                    {key: "find_fish", prompt: "연어를 찾아 누르세요.", target: {label: "Salmon"}},
+                    {key: "find_tool", prompt: "곡괭이를 찾아 누르세요.", target: {label: "Pickaxe"}},
+                ]},
+                {type: "likert", items: [
+                    {key: "boundary", text: "아이템끼리 경계를 구분하기 쉬웠다."},
+                    {key: "layout", text: "아이템의 행과 열 배치를 파악하기 쉬웠다."},
+                    {key: "paging", text: "탭과 페이지를 넘기며 찾기 쉬웠다."},
+                    {key: "satisfaction", text: "이 화면은 전반적으로 만족스러웠다."},
+                ]},
+                {type: "preference", question: "가장 마음에 드는 인벤토리 배치는?", allowTie: true},
+            ],
+        },
         {
             key: "display-village", title: "마을 디스플레이",
             versions: ["bottom-engraved", "bottom-outline", "top-engraved", "top-outline"],
