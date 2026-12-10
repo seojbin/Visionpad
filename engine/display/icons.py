@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 
-from engine.items import Category, Frame, ItemDef, style_of
+from engine.items import Category, Frame, ItemDef, SymbolSet, style_of
 
 
 @dataclass(frozen=True)
@@ -221,6 +221,140 @@ SYMBOL_ALIASES = {
     'nav_up': 'arrow_up', 'nav_down': 'arrow_down', 'nav_left': 'arrow_left', 'start': 'arrow_right',
 }
 
+# SymbolSet.SMALL: the first drawings, at most 7x5 (SYMBOLS at commit d1cb834, before the frames grew
+# to 13x11). arrow_left did not exist yet and 'material' was the same, so both come from SYMBOLS.
+SMALL_SYMBOLS = {
+    'seed':    ('010',
+                '111',
+                '010'),
+    'crop':    ('10001',
+                '01010',
+                '00100',
+                '00100',
+                '01110'),
+    'fish':    ('0111001',
+                '1000110',
+                '1000100',
+                '1000110',
+                '0111001'),
+    'mineral': ('00100',
+                '01010',
+                '10001',
+                '01010',
+                '00100'),
+    'tool':    ('11111',
+                '00100',
+                '00100',
+                '00100'),
+    'water':   ('00100',
+                '01010',
+                '10001',
+                '10001',
+                '01110'),
+    'coin':    ('01110',
+                '10001',
+                '10101',
+                '10001',
+                '01110'),
+    'bag':     ('1000001',
+                '1000001',
+                '1000001',
+                '0100010',
+                '0011100'),
+    'person':  ('01110',
+                '01110',
+                '00100',
+                '11111',
+                '10001'),
+    'bed':     ('1000000',
+                '1110000',
+                '1111111',
+                '1000001'),
+    'pot':     ('0011100',
+                '1111111',
+                '0100010',
+                '0100010',
+                '0111110'),
+    'page':    ('11110',
+                '10011',
+                '10001',
+                '10001',
+                '11111'),
+    'arrow_up':    ('00100',
+                    '01110',
+                    '11111'),
+    'arrow_down':  ('11111',
+                    '01110',
+                    '00100'),
+    'arrow_right': ('100',
+                    '110',
+                    '111',
+                    '110',
+                    '100'),
+    'check':   ('000001',
+                '000011',
+                '100110',
+                '111100',
+                '011000'),
+}
+
+# SymbolSet.NARROW: user test 2's narrow frame (usertest/usertest2/tools/build_test2.py, its rule
+# symbol(name, "narrow")): a symbol at most 7 pins wide keeps its SYMBOLS drawing; a wider one gets a
+# 7-wide, 7-tall drawing (that file's TALL: crop, mineral, pot, bag) or, for the wide flat shapes that
+# gain nothing from more rows, its SMALL drawing (fish, bed). That rule had no drawing for 'check'
+# (8 wide, not one of user test 2's 12 symbols); here it falls back to SYMBOLS like any missing one.
+NARROW_SYMBOLS = {
+    'crop':    ('1001001',
+                '0101010',
+                '0011100',
+                '0001000',
+                '0001000',
+                '0001000',
+                '0011100'),
+    'mineral': ('0001000',
+                '0010100',
+                '0100010',
+                '1000001',
+                '0100010',
+                '0010100',
+                '0001000'),
+    'pot':     ('0011100',
+                '1111111',
+                '0100010',
+                '0100010',
+                '0100010',
+                '0100010',
+                '0111110'),
+    'bag':     ('1000001',
+                '1000001',
+                '1000001',
+                '1000001',
+                '0100010',
+                '0100010',
+                '0011100'),
+    'fish':    SMALL_SYMBOLS['fish'],
+    'bed':     SMALL_SYMBOLS['bed'],
+}
+
+# Symbol set -> its drawings (engine/items SymbolSet). BIG is SYMBOLS itself; another set holds only
+# the drawings it changes and symbol_rows() takes the rest from SYMBOLS. The set picks only which
+# drawing of a symbol is used: CATEGORY_STYLE still picks the symbol. Only the inventory's item
+# entries use a set other than BIG (engine/config/game.json interaction.inventory.symbol_set).
+SYMBOL_SETS = {
+    SymbolSet.BIG: SYMBOLS,
+    SymbolSet.NARROW: NARROW_SYMBOLS,
+    SymbolSet.SMALL: SMALL_SYMBOLS,
+}
+
+
+def symbol_rows(name, symbol_set=SymbolSet.BIG):
+    """Rows of one symbol in a set: the set's own drawing, else the BIG one. Retired names resolve
+    first (SYMBOL_ALIASES); an unknown symbol gives () (the frame alone), like IconRenderer.PATTERNS.get.
+    An unknown set name raises ValueError."""
+    drawings = SYMBOL_SETS[SymbolSet(symbol_set)]
+    name = name if name in SYMBOLS else SYMBOL_ALIASES.get(name, name)
+    return drawings.get(name, SYMBOLS.get(name, ()))
+
 
 def _radii(obj):
     """Half extents of the outline: on the edge of an odd box (13x11 grid slot), one pin inside an even one."""
@@ -242,7 +376,8 @@ def draw_double(dotpad, obj):
     dotpad.draw_box(round(obj['x']), round(obj['y']), max(2, 2 * (rx - 2)), max(2, 2 * (ry - 2)))
 
 
-# Frame style -> drawing; engine/items CATEGORY_STYLE picks the style per item category.
+# Frame style -> drawing; engine/items CATEGORY_STYLE picks the style per item category. Which drawing
+# of the symbol goes inside is a separate choice: SYMBOL_SETS (one frame style serves every set).
 FRAMES = {Frame.SINGLE: draw_single, Frame.DOUBLE: draw_double}
 
 

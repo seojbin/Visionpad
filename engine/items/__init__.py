@@ -12,6 +12,7 @@ symbols and inventory pages per category); an item may override the frame or sym
 
 What each part does
     Category, Action, Frame   Fixed vocabularies (enums) the other parts use.
+    SymbolSet                 Which drawings of the symbols (big, narrow, small); inventory items only.
     Store                     Where an item's count lives; reads and changes it.
     ItemDef                   One item: id, label, category, Store, and what selecting it does.
     Style, CATEGORY_STYLE     Per category: frame, symbol and inventory page group.
@@ -25,7 +26,8 @@ How they connect
         game/inventory/feature.py   pages: CATEGORY_STYLE page groups, counts from item.store,
                                     speech from label and hint, selection from item.select
         engine/display/icons.py     IconRenderer.style() -> style_of() -> FRAMES[frame] + symbol
-                                    (objects reach it through reg.icon(style=...))
+                                    (objects reach it through reg.icon(style=...)); the inventory
+                                    draws that symbol from SYMBOL_SETS[engine.inventory_symbol_set]
         game/shop/feature.py        rows of a kind declared with reg.shop_item(category=...) are
                                     drawn in that category's style; TOOL kinds go on the Tools counter
         game/village/quests.py      Rowan's request catalog by category; counts through item.store
@@ -64,6 +66,19 @@ class Frame(StrEnum):
     are the frame names icons.py always used, so older callers passing "rectangle" still work."""
     SINGLE = "rectangle"
     DOUBLE = "double_rectangle"
+
+
+class SymbolSet(StrEnum):
+    """Drawings of the symbols; engine/display/icons.py SYMBOL_SETS maps each to its drawings. The set
+    picks only which drawing of a symbol is used; CATEGORY_STYLE still picks the symbol. Chosen for
+    the inventory's item entries by engine/config/game.json interaction.inventory.symbol_set.
+        BIG     the game's drawings (SYMBOLS, at most 9x7); every other page always uses these
+        NARROW  user test 2's narrow-frame drawings: the symbols wider than 7 pins redrawn 7 wide
+                (crop, mineral, pot, bag 7x7; fish, bed 7x5 from SMALL)
+        SMALL   the first drawings, before the frames grew (commit d1cb834, at most 7x5)"""
+    BIG = "big"
+    NARROW = "narrow"
+    SMALL = "small"
 
 
 @dataclass(frozen=True)
