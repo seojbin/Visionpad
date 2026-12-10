@@ -1,0 +1,25 @@
+﻿section,participant,session,item,choice_or_answer,detail,trial,question,icons_shown,kinds_actual,correct,error,ms,symbols,time,engine,notes,recognized,attempts,cleared
+display_preference,P01,,마을,D,메뉴 상단 · 가구 외곽선,,,,,,,,,,56acdce+,"한글, ""따옴표""
+두 번째 줄",,,
+display_preference,P01,,집,A,메뉴 하단 · 가구 음각,,,,,,,,,,56acdce+,,,,
+minigame_summary,P01,,요리,0.000,recognition rate in choice column,,,,,,,,,,56acdce+,,0,1,0
+minigame_likert,P01,,요리 미니게임은 만족스러웠다.,5,1-5,,,,,,,,,,56acdce+,,,,
+minigame_summary,P01,,양털 깎기,1.000,recognition rate in choice column,,,,,,,12340,,,56acdce+,,1,1,1
+minigame_likert,P01,,양털 깎기 미니게임은 만족스러웠다.,4,1-5,,,,,,,,,,56acdce+,,,,
+inventory_likert,P01,,A icon-lab 탭 · 단일 프레임,4,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,인접한 아이템 아이콘의 경계를 구분하기 쉬웠다.,,,,,,,,934b739ef659ab73f9378c5b9ace1c61e7abbee6,탭이 편함,,,
+inventory_likert,P01,,A icon-lab 탭 · 단일 프레임,3,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,아이템의 행·열 배치를 파악하기 쉬웠다.,,,,,,,,934b739ef659ab73f9378c5b9ace1c61e7abbee6,탭이 편함,,,
+inventory_likert,P01,,A icon-lab 탭 · 단일 프레임,5,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,페이지를 넘기며 아이템 목록을 탐색하기 쉬웠다.,,,,,,,,934b739ef659ab73f9378c5b9ace1c61e7abbee6,탭이 편함,,,
+inventory_likert,P01,,A icon-lab 탭 · 단일 프레임,4,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,이 인벤토리 배치는 전반적으로 만족스러웠다.,,,,,,,,934b739ef659ab73f9378c5b9ace1c61e7abbee6,탭이 편함,,,
+inventory_likert,P01,,B 현재 게임 인벤토리,3,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,인접한 아이템 아이콘의 경계를 구분하기 쉬웠다.,,,,,,,,bab2a4426f7aa02983205ee700e7a6ffcf84540a,탭이 편함,,,
+inventory_likert,P01,,B 현재 게임 인벤토리,3,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,아이템의 행·열 배치를 파악하기 쉬웠다.,,,,,,,,bab2a4426f7aa02983205ee700e7a6ffcf84540a,탭이 편함,,,
+inventory_likert,P01,,B 현재 게임 인벤토리,5,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,페이지를 넘기며 아이템 목록을 탐색하기 쉬웠다.,,,,,,,,bab2a4426f7aa02983205ee700e7a6ffcf84540a,탭이 편함,,,
+inventory_likert,P01,,B 현재 게임 인벤토리,4,"1-5; 12 icons on 6 pages (4 tabs), no on-screen arrows",,이 인벤토리 배치는 전반적으로 만족스러웠다.,,,,,,,,bab2a4426f7aa02983205ee700e7a6ffcf84540a,탭이 편함,,,
+inventory_preference,P01,,인벤토리 배치,A,icon-lab 탭 · 단일 프레임,,,,,,,,,,A:934b739ef659ab73f9378c5b9ace1c61e7abbee6;B:bab2a4426f7aa02983205ee700e7a6ffcf84540a;C:d1cb83498b78aea83b51d185b37ceade57f80dad;D:934b739ef659ab73f9378c5b9ace1c61e7abbee6;E:bab2a4426f7aa02983205ee700e7a6ffcf84540a,탭이 편함,,,
+display_preference,P02,,집,C,메뉴 상단 · 가구 음각,,,,,,,,,,56acdce+,,,,
+minigame_summary,P02,,양털 깎기,0.000,recognition rate in choice column,,,,,,,20000,,,56acdce+,,0,1,1
+minigame_likert,P02,,양털 깎기 미니게임은 만족스러웠다.,2,1-5,,,,,,,,,,56acdce+,,,,
+inventory_preference,P02,,인벤토리 배치,tie,차이 없음 / 동률,,,,,,,,,,A:934b739ef659ab73f9378c5b9ace1c61e7abbee6;B:bab2a4426f7aa02983205ee700e7a6ffcf84540a;C:d1cb83498b78aea83b51d185b37ceade57f80dad;D:934b739ef659ab73f9378c5b9ace1c61e7abbee6;E:bab2a4426f7aa02983205ee700e7a6ffcf84540a,,,,
+icon_kinds,P01,s1,세로 이중선 프레임,3,frame order 1,1,2,6,3,1,0,1800,seed crop seed fish crop seed,2026-12-01T10:00:00.000Z,56acdce+,,,,
+minigame_attempt,P01,,양털 깎기,clear,recognized,,,,,1,,12340,,2026-12-01T10:01:00.000Z,56acdce+,,1,,
+minigame_attempt,P01,,요리,fail,not recognized,,,,,0,,9000,,2026-12-01T10:02:00.000Z,56acdce+,,0,,
+minigame_attempt,P02,,양털 깎기,clear,not recognized,,,,,1,,20000,,2026-12-01T10:03:00.000Z,56acdce+,,0,,

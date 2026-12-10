@@ -365,7 +365,7 @@ The third-round review found and fixed: the General goods bag touching its count
 
 ### After user test 1 (fourth round)
 
-Changes from the owner's notes on user test 1 (`tactile-compare/usertest1/`):
+Changes from the owner's notes on user test 1 (`usertest/usertest1/`):
 
 - **Bigger icons.** Grid frames grew from 12 × 10 to 13 × 11; the top row starts on the first pin row and the bottom row ends on the last, two lowered pins between frames across and at least three down. Symbols grew to at most 9 × 7 (`IconGrid`, `SYMBOLS` in `engine/display/icons.py`). Every icon page uses the same slots (`IconGrid.slot(row, column)`).
 - **Menu at the bottom.** On icon pages with a scene (home, care, village, shop, plot detail) the grid puts the menu in the bottom row; the pasture, animal, pet and flower detail pages do the same by hand. The double divider is fixed at rows 26 and 27 (two touching lines, two lowered rows below the scene and one above the frames).
@@ -377,7 +377,7 @@ Changes from the owner's notes on user test 1 (`tactile-compare/usertest1/`):
 - **Fewer pins** on the home flower pot.
 - The care page's Back icon had no symbol (`nav_left`); it now shows the left arrow.
 
-User test 2 (`tactile-compare/usertest2/`) compares the menu position and engraved vs outlined furniture, three icon frame styles, and records per-minigame recognition, clear time and satisfaction.
+User test 2 (`usertest/usertest2/`) compares the menu position and engraved vs outlined furniture, three icon frame styles, and records per-minigame recognition, clear time and satisfaction.
 
 ### Learning support: the Guide
 

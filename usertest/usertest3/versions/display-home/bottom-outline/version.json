@@ -1,0 +1,20 @@
+{
+ "id": "bottom-outline",
+ "group": "display-home",
+ "name": "메뉴 하단 · 가구 외곽선",
+ "description": "",
+ "kind": "transform",
+ "source": {
+  "from": "display-home/bottom-engraved",
+  "transforms": [
+   "outline_furniture"
+  ]
+ },
+ "build_options": {
+  "from": "usertest2"
+ },
+ "created": "2026-12-10T10:48:52+00:00",
+ "status": "candidate",
+ "commit": "42e3fa610774b86f45e863779e0ee348b7072d8b",
+ "frames_sha256": "ad190104887f8432f5c6a59bf0c06916aeacaf96c92af7b9d1d3cfc57c4f73bb"
+}
