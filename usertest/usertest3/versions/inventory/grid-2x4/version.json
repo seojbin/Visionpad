@@ -1,0 +1,27 @@
+{
+ "id": "grid-2x4",
+ "group": "inventory",
+ "name": "2x4 (현재)",
+ "description": "탭 아래 2행 4열, 페이지당 8개",
+ "kind": "capture",
+ "source": {
+  "branch": "main",
+  "commit": "3746f6ad74af7fa548f5ca64a4ed799606269105",
+  "page": [
+   "inventory, every item owned: Food page 1",
+   "inventory, every item owned: Food page 2",
+   "inventory, every item owned: Food page 3",
+   "inventory, every item owned: Seeds and crops page 1",
+   "inventory, every item owned: Seeds and crops page 2",
+   "inventory, every item owned: Fish and minerals page 1",
+   "inventory, every item owned: Fish and minerals page 2",
+   "inventory, every item owned: Tools page 1",
+   "inventory, every item owned: Tools page 2"
+  ]
+ },
+ "build_options": {},
+ "created": "2026-12-10T13:44:22+00:00",
+ "status": "candidate",
+ "commit": "3746f6ad74af7fa548f5ca64a4ed799606269105",
+ "frames_sha256": "6567b196e82c976fc1769170272a0c2bde407c8a515b1de805e30e845b2b736b"
+}

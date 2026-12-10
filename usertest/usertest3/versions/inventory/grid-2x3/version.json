@@ -1,0 +1,29 @@
+{
+ "id": "grid-2x3",
+ "group": "inventory",
+ "name": "2x3",
+ "description": "탭 아래 2행 3열, 페이지당 6개, 큰 프레임",
+ "kind": "capture",
+ "source": {
+  "branch": "ut3/inventory/grid-2x3",
+  "commit": "402d430203c2055cb01658e631ae696fd3645656",
+  "page": [
+   "inventory, every item owned: Food page 1",
+   "inventory, every item owned: Food page 2",
+   "inventory, every item owned: Food page 3",
+   "inventory, every item owned: Food page 4",
+   "inventory, every item owned: Seeds and crops page 1",
+   "inventory, every item owned: Seeds and crops page 2",
+   "inventory, every item owned: Fish and minerals page 1",
+   "inventory, every item owned: Fish and minerals page 2",
+   "inventory, every item owned: Tools page 1",
+   "inventory, every item owned: Tools page 2",
+   "inventory, every item owned: Tools page 3"
+  ]
+ },
+ "build_options": {},
+ "created": "2026-12-10T13:44:24+00:00",
+ "status": "candidate",
+ "commit": "402d430203c2055cb01658e631ae696fd3645656",
+ "frames_sha256": "dd6659b3008c6e773c43d54294b66ee7f97fa7792658c172151771babd6d178e"
+}
