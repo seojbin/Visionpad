@@ -26,6 +26,9 @@ class Rendering:
         scene = self.registry.page_hook(self.current_page, "scene")
         if scene:
             scene()
+        overlay = self.registry.page_hook(self.current_page, "overlay")
+        if overlay:
+            overlay()
         self.draw_time_bar()
 
     def draw_divider(self):

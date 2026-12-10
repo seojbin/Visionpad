@@ -10,7 +10,7 @@ from engine.core.state import SharedState
 from engine.display.dotpad import DotPad
 from engine.display.icons import IconGrid, IconLayout, IconRenderer
 from engine.display.keypad import KeypadUI
-from engine.items import SymbolSet
+from engine.items import FrameStyle, SymbolSet
 from game import load_features
 from engine.paths import SAVES_DIR
 from engine.services.saves import SaveMixin
@@ -27,6 +27,16 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
         except ValueError:
             choices = ", ".join(repr(str(s)) for s in SymbolSet)
             raise ValueError(f"engine/config/game.json interaction.inventory.symbol_set: unknown symbol set "
+                             f"{value!r}; use one of {choices}") from None
+
+    @staticmethod
+    def frame_style_setting(value):
+        """interaction.inventory.frame_style as a FrameStyle; an unknown name stops the game at load."""
+        try:
+            return FrameStyle(value)
+        except ValueError:
+            choices = ", ".join(repr(str(s)) for s in FrameStyle)
+            raise ValueError(f"engine/config/game.json interaction.inventory.frame_style: unknown frame style "
                              f"{value!r}; use one of {choices}") from None
 
     def __init__(self, config, save_dir=None):
@@ -48,6 +58,8 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
         # Where the inventory's items go (game/inventory/feature.py GRIDS; the inventory refuses an unknown
         # name at load); not saved.
         self.inventory_grid = inventory.get("grid", "2x4")
+        # How the inventory's item area is framed (engine/display/icons.py FRAME_STYLES); not saved.
+        self.inventory_frame_style = self.frame_style_setting(inventory.get("frame_style", FrameStyle.SINGLE))
         self.client_settings = {
             "visual_refresh_interval_ms": max(50, int(feedback.get("visual_refresh_interval_ms", 100))),
             "audio": interaction.get("audio", {})

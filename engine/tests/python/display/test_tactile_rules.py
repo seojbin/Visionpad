@@ -6,9 +6,9 @@ from engine.config import load_config
 from engine.core.engine import GameEngine
 from engine.display import tactile
 from engine.display.icons import IconRenderer, SYMBOLS, SYMBOL_ALIASES
-from engine.items import SymbolSet
+from engine.items import FrameStyle, SymbolSet
 from engine.tools import tactile_audit
-from game.inventory.feature import GRIDS
+from game.inventory.feature import GRIDS, check_frame_fit
 
 
 class RulesTests(unittest.TestCase):
@@ -19,18 +19,34 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(total, 0, "\n".join(lines))
         self.assertGreaterEqual(sum(1 for line in lines if not line.startswith("    ")), 25)
 
-    def test_every_inventory_page_follows_the_rules_in_every_grid_and_symbol_set(self):
-        """Every page with every item owned, in each inventory grid (game/inventory GRIDS) and symbol set
-        (engine/items SymbolSet)."""
+    def test_every_inventory_page_follows_the_rules_in_every_grid_symbol_set_and_frame_style(self):
+        """Every page with every item owned, in each inventory grid (game/inventory GRIDS), symbol set
+        (engine/items SymbolSet) and frame style (engine/items FrameStyle): 2 x 3 x 7 = 42. The one
+        combination whose symbols cannot keep a lowered pin from the frame (double_side, 2x4, big) is
+        refused at load instead."""
+        checked, refused = 0, []
         for grid in GRIDS:
             for symbol_set in SymbolSet:
-                with self.subTest(grid=grid, symbol_set=symbol_set):
-                    lines = []
-                    total = tactile_audit.run(out=lines.append, symbol_set=symbol_set, only="inventory", grid=grid)
-                    self.assertEqual(total, 0, "\n".join(lines))
-                    owned = [line for line in lines if line.startswith("inventory, every item owned")]
-                    self.assertEqual(len(owned), len(tactile_audit.owned_inventory_pages(grid)))
-                    self.assertGreaterEqual(len(owned), 8)
+                for frame_style in FrameStyle:
+                    with self.subTest(grid=grid, symbol_set=symbol_set, frame_style=frame_style):
+                        try:
+                            check_frame_fit(grid, frame_style, symbol_set)
+                        except ValueError:
+                            refused.append((grid, symbol_set, frame_style))
+                            with self.assertRaises(ValueError):
+                                GameEngine(tactile_audit.game_config(symbol_set, grid, frame_style),
+                                           save_dir=tempfile.gettempdir())
+                            continue
+                        lines = []
+                        total = tactile_audit.run(out=lines.append, symbol_set=symbol_set, only="inventory",
+                                                  grid=grid, frame_style=frame_style)
+                        self.assertEqual(total, 0, "\n".join(lines))
+                        owned = [line for line in lines if line.startswith("inventory, every item owned")]
+                        self.assertEqual(len(owned), len(tactile_audit.owned_inventory_pages(grid)))
+                        self.assertGreaterEqual(len(owned), 8)
+                        checked += 1
+        self.assertEqual(checked + len(refused), 42)
+        self.assertEqual(refused, [("2x4", SymbolSet.BIG, FrameStyle.DOUBLE_SIDE)])
 
     def test_symbol_vocabulary_is_small_and_fits_inside_a_frame(self):
         drawn = {name: rows for name, rows in SYMBOLS.items() if rows}

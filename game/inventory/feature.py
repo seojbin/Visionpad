@@ -16,15 +16,23 @@ Item entries draw their category's symbol from the symbol set chosen by engine/c
 interaction.inventory.symbol_set (big, narrow or small; engine/display/icons.py SYMBOL_SETS), and so do
 the tab symbols. The flower seed choice and every other page keep the big drawings.
 
-Engine attributes (save format): inventory_page, inventory_page_count. The grid and the symbol set are
-read from the config (inventory_grid, inventory_symbol_set) and not saved.
+The item area is framed in the style chosen by engine/config/game.json interaction.inventory.frame_style
+(single, double_side, double_side_out, none, lattice, cross, cross_mid; engine/display/icons.py
+FRAME_STYLES): the item entries' frames, and for lattice and the crosses the lines between the cells
+(drawn by the page's scene). The tabs keep their boxes in every style.
+
+Engine attributes (save format): inventory_page, inventory_page_count. The grid, the symbol set and the
+frame style are read from the config (inventory_grid, inventory_symbol_set, inventory_frame_style) and
+not saved.
 """
 from dataclasses import dataclass
 
 from engine.core import order
 from engine.core.registry import Feature
-from engine.display.icons import symbol_rows
-from engine.items import CATEGORY_STYLE, Category, Frame, ItemDef, Store, SymbolSet, style_of
+from functools import partial
+
+from engine.display.icons import FRAME_STYLES, IconGrid, ItemArea, symbol_rows, symbols_too_wide
+from engine.items import CATEGORY_STYLE, Category, Frame, FrameStyle, ItemDef, Store, SymbolSet, style_of
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,26 @@ class Grid:
     @property
     def per_page(self):
         return len(self.positions)
+
+    def cells(self):
+        """Every item cell's frame box (left, top, right, bottom), inclusive, in slot order: the shared
+        grid's slots below the tab row, or the layout's own frames."""
+        if self.own_frames:
+            rx, ry = (self.width - 1) // 2, (self.height - 1) // 2
+            return tuple((x - rx, y - ry, x + rx, y + ry) for x, y in self.positions)
+        shared = IconGrid()
+        rx, ry = (shared.width - 1) // 2, (shared.height - 1) // 2
+        centres = (shared.slot(1 + slot // self.columns, slot % self.columns) for slot in range(self.per_page))
+        return tuple((x - rx, y - ry, x + rx, y + ry) for x, y in centres)
+
+    def area(self):
+        """The item area for the frame styles (engine/display/icons.py ItemArea): the cells, kept one
+        pin clear of the tab boxes on the shared grid's top row."""
+        shared = IconGrid()
+        rx, ry = (shared.width - 1) // 2, (shared.height - 1) // 2
+        tabs = tuple((x - rx, y - ry, x + rx, y + ry)
+                     for x, y in (shared.slot(0, column) for column in range(len(TABS))))
+        return ItemArea(self.cells(), keep_clear=tabs)
 
 
 # interaction.inventory.grid -> layout. The tabs are the same in every layout.
@@ -73,6 +101,31 @@ def grid_setting(name):
         raise ValueError(f"engine/config/game.json interaction.inventory.grid: unknown grid "
                          f"{name!r}; use one of {choices}") from None
 
+def item_drawings(symbol_set):
+    """{symbol: rows} for every symbol an inventory item can show (CATEGORY_STYLE), in a symbol set."""
+    names = sorted({style.symbol for style in CATEGORY_STYLE.values() if style.symbol})
+    return {name: symbol_rows(name, symbol_set) for name in names}
+
+
+def check_frame_fit(grid_name, frame_style, symbol_set):
+    """Refuse (at load) a frame style whose doubled sides leave too little room in this grid's frames for
+    the symbol set's item symbols (one lowered pin each side): double_side in 2x4 with big symbols."""
+    too_wide = symbols_too_wide(frame_style, GRIDS[grid_name].area(), item_drawings(symbol_set))
+    if not too_wide:
+        return
+    names = ", ".join(f"{name} ({width} pins)" for name, width in sorted(too_wide.items()))
+    sets = [repr(str(s)) for s in SymbolSet
+            if not symbols_too_wide(frame_style, GRIDS[grid_name].area(), item_drawings(s))]
+    grids = [repr(g) for g in GRIDS
+             if not symbols_too_wide(frame_style, GRIDS[g].area(), item_drawings(symbol_set))]
+    ways = [f"symbol_set {' or '.join(sets)}"] if sets else []
+    ways += [f"grid {' or '.join(grids)}"] if grids else []
+    raise ValueError(f"engine/config/game.json interaction.inventory.frame_style: {str(frame_style)!r} leaves "
+                     f"too little room inside the {grid_name} frames for the {str(symbol_set)!r} symbols "
+                     f"{names}: a symbol keeps one lowered pin from the doubled sides; use "
+                     f"{' or '.join(ways) or 'another frame style'}")
+
+
 # CATEGORY_STYLE page group -> (tab label, symbol drawn in the tab), left to right.
 TABS = {
     1: ("Food", "pot"),
@@ -92,16 +145,20 @@ class Inventory(Feature):
 
     def register(self, reg):
         self.grid = grid_setting(self.engine.inventory_grid)
+        check_frame_fit(self.engine.inventory_grid, self.engine.inventory_frame_style,
+                        self.engine.inventory_symbol_set)
+        self.frame_style = FRAME_STYLES[FrameStyle(self.engine.inventory_frame_style)]
+        self.area = self.grid.area()
         self.register_items(reg)
         reg.owns("inventory_page", "inventory_page_count")
         reg.page("inventory", objects=self.page_objects, icon_grid=True,
                  menu_text=lambda: f'Inventory.',
                  on_menu_open=self.first_page, navigate=self.navigate,
                  panel=lambda: (self.engine.inventory_page, self.engine.inventory_page_count, None),
-                 detail=lambda: "Inventory. Select an item to use.")
+                 detail=lambda: "Inventory. Select an item to use.", overlay=self.draw_area)
         reg.action("inventory_page:", self.turn_page)
         reg.action("inventory_tab:", self.open_tab)
-        reg.icon("resource", style=self.icon_style, pattern=self.icon_rows)
+        reg.icon("resource", style=self.icon_style, pattern=self.icon_rows, frame=self.icon_frame)
         # Tabs sit on the grid's top row but draw themselves (draw_tab): the selected one is open below.
         reg.icon("inventory_tab", skip=lambda o: True)
         reg.renderer("inventory_tab", self.draw_tab)
@@ -127,6 +184,21 @@ class Inventory(Feature):
         item = e.registry.items.get(obj['id'].removeprefix('inventory_'))
         symbol = style_of(item)[1] if item is not None else None
         return symbol_rows(symbol, symbol_set) if symbol else ()
+
+    def icon_frame(self, obj):
+        """An inventory entry's frame in the chosen frame style; None keeps the shared frame, which every
+        other resource icon (flower seed choice) and the single style use."""
+        e = self.engine
+        if (e.inventory_frame_style == FrameStyle.SINGLE or e.current_page != "inventory"
+                or not obj['id'].startswith('inventory_')):
+            return None
+        return partial(self.frame_style.item, area=self.area)
+
+    def draw_area(self):
+        """The frame style's lines between the item cells (lattice, crosses), over every cell of the
+        grid whether a page fills it or not; nothing for the other styles."""
+        if self.frame_style.area:
+            self.frame_style.area(self.engine.dotpad, self.area)
 
     def reset(self):
         e = self.engine

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 
-from engine.items import Category, Frame, ItemDef, SymbolSet, style_of
+from engine.items import Category, Frame, FrameStyle, ItemDef, SymbolSet, style_of
 
 
 @dataclass(frozen=True)
@@ -381,6 +381,247 @@ def draw_double(dotpad, obj):
 FRAMES = {Frame.SINGLE: draw_single, Frame.DOUBLE: draw_double}
 
 
+# ---- Inventory frame styles (engine/items FrameStyle) ----
+
+def _box(obj):
+    """(x, y, x0, y0, x1, y1): centre and inclusive frame edges, as draw_single draws them."""
+    rx, ry = _radii(obj)
+    x, y = round(obj['x']), round(obj['y'])
+    return x, y, x - rx, y - ry, x + rx, y + ry
+
+
+@dataclass(frozen=True)
+class ItemArea:
+    """The cells of an item grid (the inventory's item area), for the frame styles that draw between
+    or around cells. cells: every cell's frame box (left, top, right, bottom), inclusive, page full or
+    not; keep_clear: boxes nothing may come within one pin of (the tabs); width: the screen width.
+    Gaps, line positions and cross points come from the cells, so every grid gets its own."""
+    cells: tuple
+    keep_clear: tuple = ()
+    width: int = 60
+
+    @staticmethod
+    def _gaps(spans):
+        """(first, last) pin of every gap between consecutive spans (first, last)."""
+        spans = sorted(set(spans))
+        return tuple((a[1] + 1, b[0] - 1) for a, b in zip(spans, spans[1:]) if b[0] - 1 >= a[1] + 1)
+
+    @property
+    def gap_columns(self):
+        return self._gaps((c[0], c[2]) for c in self.cells)
+
+    @property
+    def gap_rows(self):
+        return self._gaps((c[1], c[3]) for c in self.cells)
+
+    @property
+    def line_columns(self):
+        """One line per gap column: its middle pin (the left one of an even gap)."""
+        return tuple(a + (b - a) // 2 for a, b in self.gap_columns)
+
+    @property
+    def line_rows(self):
+        return tuple(a + (b - a) // 2 for a, b in self.gap_rows)
+
+    @property
+    def bounds(self):
+        """(left, top, right, bottom) of all cells."""
+        return (min(c[0] for c in self.cells), min(c[1] for c in self.cells),
+                max(c[2] for c in self.cells), max(c[3] for c in self.cells))
+
+    @property
+    def outward_fits(self):
+        """Outward doubled sides of the first and last column stay on the screen."""
+        left, _, right, _ = self.bounds
+        return left - 1 >= 0 and right + 1 < self.width
+
+    @property
+    def cross_points(self):
+        """Where four cells meet: every gap line column crossing every gap line row."""
+        return tuple((x, y) for y in self.line_rows for x in self.line_columns)
+
+    def content(self):
+        """Pins a cell may raise in a frameless style: the largest symbol of any set (centred as
+        draw_icon_pattern centres it) and the inner box, per cell."""
+        drawings = [rows for table in SYMBOL_SETS.values() for rows in table.values() if rows]
+        sw = max(max(map(len, rows)) for rows in drawings)
+        sh = max(len(rows) for rows in drawings)
+        boxes = []
+        for left, top, right, bottom in self.cells:
+            x, y = (left + right) // 2, (top + bottom) // 2
+            boxes.append((x - sw // 2, y - sh // 2, x - sw // 2 + sw - 1, y - sh // 2 + sh - 1))
+            boxes.append(inner_box(left, top, right, bottom))
+        return boxes
+
+    def cross_arm(self, longest=5):
+        """The longest arm, at most `longest`, whose crosses keep at least one lowered pin from every
+        symbol, inner box and tab (and from each other), and stay inside the item area."""
+        left, top, right, bottom = self.bounds
+        blocked = self.content() + list(self.keep_clear)
+        for arm in range(longest, 0, -1):
+            crosses = [cross_pins(x, y, arm) for x, y in self.cross_points]
+            pins = set().union(*crosses) if crosses else set()
+            if any(not (left <= x <= right and top <= y <= bottom) for x, y in pins):
+                continue
+            if any(l - 1 <= x <= r + 1 and t - 1 <= y <= b + 1 for x, y in pins for l, t, r, b in blocked):
+                continue
+            if any(abs(x - u) <= 1 and abs(y - v) <= 1 for i, a in enumerate(crosses) for b in crosses[i + 1:]
+                   for x, y in a for u, v in b):
+                continue
+            return arm
+        return 0
+
+
+def inner_box(left, top, right, bottom, inset_x=2):
+    """The double frame's inner box for a frame box: two pins inside it (inset_x across)."""
+    rx, ry = (right - left) // 2, (bottom - top) // 2
+    x, y = left + rx, top + ry
+    ix, iy = max(1, rx - inset_x), max(1, ry - 2)
+    return x - ix, y - iy, x + ix, y + iy
+
+
+def _draw_inner(dotpad, obj, inset_x=2):
+    """The inner box of a double frame (draw_double's second outline), inset_x pins in across."""
+    _, _, x0, y0, x1, y1 = _box(obj)
+    l, t, r, b = inner_box(x0, y0, x1, y1, inset_x)
+    dotpad.draw_box((l + r) / 2, (t + b) / 2, r - l, b - t)
+
+
+def _sides(dotpad, x0, x1, xs, y0, y1):
+    """Top and bottom line from x0 to x1, vertical lines at every x in xs from y0 to y1."""
+    dotpad.draw_line(x0, y0, x1, y0)
+    dotpad.draw_line(x0, y1, x1, y1)
+    for x in xs:
+        dotpad.draw_line(x, y0, x, y1)
+
+
+def item_single(dotpad, obj, frame, rows, area):
+    """The item frames as they always were (FRAMES)."""
+    FRAMES[Frame(frame)](dotpad, obj)
+
+
+def double_side_lines(x0, x1, area):
+    """FrameStyle.DOUBLE_SIDE's vertical lines for a frame from x0 to x1: both sides doubled inward."""
+    return x0, x0 + 1, x1 - 1, x1
+
+
+def double_side_out_lines(x0, x1, area):
+    """FrameStyle.DOUBLE_SIDE_OUT's vertical lines: both sides doubled outward (x0-1, x1+1), except the
+    outer edge of the first and last column, doubled inward (x0+1 / x1-1) when the area's outward lines
+    would leave the screen (ItemArea.outward_fits)."""
+    left, _, right, _ = area.bounds
+    outward = area.outward_fits
+    return (x0, x0 - 1 if outward or x0 != left else x0 + 1,
+            x1, x1 + 1 if outward or x1 != right else x1 - 1)
+
+
+def item_double_side(dotpad, obj, frame, rows, area):
+    """Both vertical sides drawn twice, growing inward (x0, x0+1, x1-1, x1); top and bottom one line.
+    The inner box moves one pin further in across, so a lowered pin stays between it and the sides."""
+    _, _, x0, y0, x1, y1 = _box(obj)
+    _sides(dotpad, x0, x1, double_side_lines(x0, x1, area), y0, y1)
+    if Frame(frame) == Frame.DOUBLE:
+        _draw_inner(dotpad, obj, inset_x=3)
+
+
+def item_double_side_out(dotpad, obj, frame, rows, area):
+    """Both vertical sides doubled outward (x0-1, x1+1): neighbours join through the gap into one solid
+    bar. When the area's first or last column cannot go outward (area.outward_fits), the outer edge of
+    the first and last column is doubled inward (x0+1 / x1-1) and every inner box moves one pin further
+    in across, so inner boxes look alike on the page."""
+    _, _, x0, y0, x1, y1 = _box(obj)
+    _sides(dotpad, x0, x1, double_side_out_lines(x0, x1, area), y0, y1)
+    if Frame(frame) == Frame.DOUBLE:
+        _draw_inner(dotpad, obj, inset_x=2 if area.outward_fits else 3)
+
+
+def item_frameless(dotpad, obj, frame, rows, area):
+    """No frame. A double-framed item keeps its inner box, and an item without a symbol shows that
+    same box, so every slot has something to feel."""
+    if Frame(frame) == Frame.DOUBLE or not rows:
+        _draw_inner(dotpad, obj)
+
+
+def area_lattice(dotpad, area):
+    """Lines in the gaps between cells across the whole item area, a # grid with no outer border."""
+    left, top, right, bottom = area.bounds
+    for x in area.line_columns:
+        dotpad.draw_line(x, top, x, bottom)
+    for y in area.line_rows:
+        dotpad.draw_line(left, y, right, y)
+
+
+def cross_pins(x, y, arm):
+    return {(x + d, y) for d in range(-arm, arm + 1)} | {(x, y + d) for d in range(-arm, arm + 1)}
+
+
+def _crosses(dotpad, area, arm):
+    for x, y in area.cross_points:
+        for px, py in sorted(cross_pins(x, y, arm)):
+            dotpad.set_dot(px, py)
+
+
+def area_cross(dotpad, area):
+    """A short + (arm 2) where four cells meet."""
+    _crosses(dotpad, area, 2)
+
+
+def area_cross_mid(dotpad, area):
+    """A + where four cells meet with the longest arm that keeps one lowered pin from every symbol,
+    inner box and tab (ItemArea.cross_arm, at most 5)."""
+    _crosses(dotpad, area, area.cross_arm())
+
+
+@dataclass(frozen=True)
+class FrameStyleDrawing:
+    """One frame style: item(dotpad, obj, frame, rows, area) draws an item's frame in place of FRAMES
+    (frame: its Frame; rows: its symbol, () for none); area(dotpad, area) draws between the cells,
+    once per page, or is None; side_lines(x0, x1, area) -> the x of every vertical frame line of a cell
+    from x0 to x1, or None for the styles whose sides are the plain frame's (or none)."""
+    item: object
+    area: object = None
+    side_lines: object = None
+
+
+def symbols_too_wide(style, area, drawings):
+    """{symbol name: its raised width} for the drawings ({name: rows}) that would not keep one lowered
+    pin from a vertical frame line of `style` in some cell of `area` (centred as draw_icon_pattern
+    centres them). Empty when every drawing fits; the inventory refuses a style that leaves it not empty."""
+    lines = FRAME_STYLES[FrameStyle(style)].side_lines
+    if lines is None:
+        return {}
+    result = {}
+    for name, rows in drawings.items():
+        columns = [i for i in range(max(map(len, rows), default=0)) if any(r[i:i + 1] == "1" for r in rows)]
+        if not columns:
+            continue
+        shift = max(map(len, rows)) // 2
+        for left, _, right, _ in area.cells:
+            x = (left + right) // 2
+            first, last = x - shift + columns[0], x - shift + columns[-1]
+            xs = lines(left, right, area)
+            inner_left = max(v for v in xs if v < x)
+            inner_right = min(v for v in xs if v > x)
+            if first <= inner_left + 1 or last >= inner_right - 1:
+                result[name] = columns[-1] - columns[0] + 1
+                break
+    return result
+
+
+# Inventory frame style -> drawing (engine/items FrameStyle; engine/config/game.json
+# interaction.inventory.frame_style). Only the inventory's item entries and the gaps between them use a
+# style other than SINGLE; the symbols inside come from SYMBOL_SETS as before.
+FRAME_STYLES = {
+    FrameStyle.SINGLE: FrameStyleDrawing(item_single),
+    FrameStyle.DOUBLE_SIDE: FrameStyleDrawing(item_double_side, side_lines=double_side_lines),
+    FrameStyle.DOUBLE_SIDE_OUT: FrameStyleDrawing(item_double_side_out, side_lines=double_side_out_lines),
+    FrameStyle.NONE: FrameStyleDrawing(item_frameless),
+    FrameStyle.LATTICE: FrameStyleDrawing(item_frameless, area_lattice),
+    FrameStyle.CROSS: FrameStyleDrawing(item_frameless, area_cross),
+    FrameStyle.CROSS_MID: FrameStyleDrawing(item_frameless, area_cross_mid),
+}
+
+
 @dataclass(frozen=True)
 class IconSpec:
     frame: Frame = Frame.SINGLE
@@ -466,8 +707,13 @@ class IconRenderer:
         if skip and skip(obj):
             return False
         spec = self.spec(obj)
-        self.frame(obj, spec.frame)
         rows = spec.pattern or self.PATTERNS.get(spec.symbol, ())
+        framer = self.engine.registry.icon_frames.get(obj.get('type'))
+        draw_frame = framer(obj) if framer else None
+        if draw_frame:
+            draw_frame(self.dotpad, obj, spec.frame, rows)
+        else:
+            self.frame(obj, spec.frame)
         self.pattern(obj['x'], obj['y'], rows)
         return True
 

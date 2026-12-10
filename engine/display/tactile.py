@@ -348,9 +348,18 @@ class SymbolTrace:
         name, x, y = self.places.get(tag, (tag, "?", "?"))
         return f"{name} at ({x}, {y})"
 
-    def contacts(self, matrix):
-        """Symbols that touch another drawing (8-neighbour contact) or were drawn over one."""
+    def contacts(self, matrix, joined=()):
+        """Symbols that touch another drawing (8-neighbour contact) or were drawn over one.
+
+        joined: ids of objects whose own drawings (frames) may touch or overlap each other's, on
+        purpose (engine/tools/tactile_audit.py JOINED_FRAME_STYLES); their symbols are still checked
+        against everything, and their frames against everything else."""
         height, width = len(matrix), len(matrix[0]) if matrix else 0
+        joined_tags = {f"object {i}" for i in joined}
+
+        def allowed(tag, other):
+            return tag in joined_tags and other in joined_tags
+
         touching = {}
         for (x, y), tag in self.owner.items():
             if tag == "line" or not (0 <= x < width and 0 <= y < height) or not matrix[y][x]:
@@ -366,13 +375,13 @@ class SymbolTrace:
         seen = set()
         for (tag, other), point in sorted(touching.items(), key=lambda item: item[0]):
             pair = frozenset((tag, other))
-            if pair in seen:
+            if pair in seen or allowed(tag, other):
                 continue
             seen.add(pair)
             what = "a line or frame" if other == "line" else self._where(other)
             problems.append(f"{self._where(tag)} touches {what} at {point}")
         for tag, point, previous in self.overlaps:
-            if self.owner.get(point) == tag:
+            if self.owner.get(point) == tag and not allowed(tag, previous):
                 what = "a line or frame" if previous == "line" else self._where(previous)
                 problems.append(f"{self._where(tag)} is drawn over {what} at {point}")
         return problems

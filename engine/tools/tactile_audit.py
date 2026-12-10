@@ -5,12 +5,14 @@
     python engine/tools/tactile_audit.py --png DIR  # also save every page as a picture, with and without object boxes
     python engine/tools/tactile_audit.py --symbol-set small --only inventory   # inventory pages, small symbols
     python engine/tools/tactile_audit.py --grid 2x3 --only inventory           # inventory pages, 2x3 grid
+    python engine/tools/tactile_audit.py --frame-style lattice --only inventory # inventory pages, lattice
 
---symbol-set overrides engine/config/game.json interaction.inventory.symbol_set (big, narrow, small) and
---grid interaction.inventory.grid (2x4, 2x3) for the run; --only keeps the scenarios whose name contains
-the text. Uses a temporary save folder; never touches real saves. The shared test
+--symbol-set overrides engine/config/game.json interaction.inventory.symbol_set (big, narrow, small),
+--grid interaction.inventory.grid (2x4, 2x3) and --frame-style interaction.inventory.frame_style (single,
+double_side, double_side_out, none, lattice, cross, cross_mid) for the run; --only keeps the scenarios
+whose name contains the text. Uses a temporary save folder; never touches real saves. The shared test
 engine/tests/python/display/test_tactile_rules.py runs the same scenarios, and the inventory ones once
-per grid and symbol set.
+per grid, symbol set and frame style.
 """
 import argparse
 import sys
@@ -23,7 +25,7 @@ if __package__ in (None, ""):
 from engine.config import load_config
 from engine.core.engine import GameEngine
 from engine.display import tactile
-from engine.items import SymbolSet
+from engine.items import FrameStyle, SymbolSet
 from game.inventory.feature import GRIDS
 
 # Objects that must stand alone: every selectable shape on a map scene and every framed icon.
@@ -35,6 +37,11 @@ ISOLATED_TYPES = frozenset((
 # The mine keeps its filled rocks with damage patterns (owner decision: the filled rock and its cracks
 # read better than an outline there).
 SOLID_PAGES = frozenset(("mine", "water_minigame", "fertilizer_minigame", "harvest", "cooking", "shearing", "egg_collect"))
+# Inventory frame styles whose item frames join their neighbours on purpose: double_side_out doubles the
+# vertical sides outward, so neighbouring frames meet in the gap and are felt as one solid bar between
+# the items (the design being tried). Exempt from "framed icons stand alone" for the inventory's item
+# entries only: their frames may touch each other. Their symbols, inner boxes and the tabs keep every rule.
+JOINED_FRAME_STYLES = frozenset((FrameStyle.DOUBLE_SIDE_OUT,))
 
 
 class PageMissing(Exception):
@@ -298,14 +305,23 @@ def icon_symbols(e, objects):
     return found
 
 
+def joined_frames(e, objects):
+    """Ids of the objects whose frames may join (JOINED_FRAME_STYLES): the inventory's item entries
+    while the inventory is open in such a style; empty otherwise."""
+    if e.current_page != "inventory" or getattr(e, "inventory_frame_style", None) not in JOINED_FRAME_STYLES:
+        return frozenset()
+    return frozenset(o["id"] for o in objects if o.get("type") == "resource" and o["id"].startswith("inventory_"))
+
+
 def check(e):
     with tactile.SymbolTrace(e) as trace:
         e.render()
     objects = e.get_objects()
+    joined = joined_frames(e, objects)
     allow_solid = e.current_page in SOLID_PAGES
-    problems = tactile.audit(e.dotpad.to_list(), objects, ISOLATED_TYPES | ICON_TYPES(e),
-                             allow_solid=allow_solid, fill_types=ISOLATED_TYPES)
-    problems.extend(trace.contacts(e.dotpad.to_list()))
+    problems = tactile.audit(e.dotpad.to_list(), [o for o in objects if o.get("id") not in joined],
+                             ISOLATED_TYPES | ICON_TYPES(e), allow_solid=allow_solid, fill_types=ISOLATED_TYPES)
+    problems.extend(trace.contacts(e.dotpad.to_list(), joined=joined))
     symbols = icon_symbols(e, objects)
     if len(symbols) > tactile.MAX_SYMBOLS_PER_PAGE:
         problems.append(f"{len(symbols)} different icon symbols on one page (at most {tactile.MAX_SYMBOLS_PER_PAGE})")
@@ -352,20 +368,23 @@ def write_png(path, matrix, cell=12, boxes=()):
                            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def game_config(symbol_set=None, grid=None):
-    """The game configuration, with interaction.inventory.symbol_set and .grid replaced when given."""
+def game_config(symbol_set=None, grid=None, frame_style=None):
+    """The game configuration, with interaction.inventory.symbol_set, .grid and .frame_style replaced
+    when given."""
     config = load_config("game")
     inventory = config.setdefault("interaction", {}).setdefault("inventory", {})
     if symbol_set is not None:
         inventory["symbol_set"] = str(SymbolSet(symbol_set))
     if grid is not None:
         inventory["grid"] = grid
+    if frame_style is not None:
+        inventory["frame_style"] = str(FrameStyle(frame_style))
     return config
 
 
-def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=None):
+def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=None, frame_style=None):
     """Check every scenario (only: those whose name contains this text) and return the problem count.
-    symbol_set and grid override the inventory's symbol set and grid for the run."""
+    symbol_set, grid and frame_style override the inventory's symbol set, grid and frame style for the run."""
     total = 0
     if png_dir:
         Path(png_dir).mkdir(parents=True, exist_ok=True)
@@ -373,7 +392,7 @@ def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=No
         for number, (name, setup) in enumerate(all_scenarios(grid), 1):
             if only and only not in name:
                 continue
-            e = GameEngine(game_config(symbol_set, grid), save_dir=tmp)
+            e = GameEngine(game_config(symbol_set, grid, frame_style), save_dir=tmp)
             try:
                 setup(e)
             except PageMissing:
@@ -403,10 +422,16 @@ def main():
                         help="inventory symbol set for this run (default: the one in engine/config/game.json)")
     parser.add_argument("--grid", choices=list(GRIDS),
                         help="inventory grid for this run (default: the one in engine/config/game.json)")
+    parser.add_argument("--frame-style", choices=[str(s) for s in FrameStyle],
+                        help="inventory frame style for this run (default: the one in engine/config/game.json)")
     parser.add_argument("--only", metavar="TEXT", help="check only the scenarios whose name contains TEXT")
     args = parser.parse_args()
-    total = run(args.show, png_dir=args.png, symbol_set=args.symbol_set, only=args.only,
-                grid=args.grid)
+    try:
+        total = run(args.show, png_dir=args.png, symbol_set=args.symbol_set, only=args.only,
+                    grid=args.grid, frame_style=args.frame_style)
+    except ValueError as error:                # a setting the game refuses at load
+        print(error)
+        return 2
     print(f"{total} problem(s).")
     return 1 if total else 0
 

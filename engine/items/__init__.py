@@ -13,6 +13,7 @@ symbols and inventory pages per category); an item may override the frame or sym
 What each part does
     Category, Action, Frame   Fixed vocabularies (enums) the other parts use.
     SymbolSet                 Which drawings of the symbols (big, narrow, small); inventory items only.
+    FrameStyle                How the inventory's item area is framed (single, double_side, ...).
     Store                     Where an item's count lives; reads and changes it.
     ItemDef                   One item: id, label, category, Store, and what selecting it does.
     Style, CATEGORY_STYLE     Per category: frame, symbol and inventory page group.
@@ -79,6 +80,31 @@ class SymbolSet(StrEnum):
     BIG = "big"
     NARROW = "narrow"
     SMALL = "small"
+
+
+class FrameStyle(StrEnum):
+    """How the inventory's item area is framed; engine/display/icons.py FRAME_STYLES maps each to its
+    drawing. Chosen by engine/config/game.json interaction.inventory.frame_style; only the inventory's
+    item entries and the gaps between them change (the tabs keep their boxes). Double-framed items keep
+    their inner box in every style.
+        SINGLE           the item frames as they always were (Frame.SINGLE / Frame.DOUBLE)
+        DOUBLE_SIDE      the vertical sides drawn twice, growing inward (x0, x0+1, x1-1, x1)
+        DOUBLE_SIDE_OUT  the vertical sides doubled outward (x0-1, x1+1), so neighbours join through
+                         the gap into one solid bar; where that would leave the screen, the outer edge
+                         of the first and last column is doubled inward instead
+        NONE             no frames
+        LATTICE          no frames; lines in the gaps between cells, no outer border
+        CROSS            no frames; a short + (arm 2) where four cells meet
+        CROSS_MID        like CROSS with the longest arm that keeps one lowered pin from every symbol,
+                         inner box and tab (at most 5)
+    In the frameless styles an item without a symbol shows the double frame's inner box alone."""
+    SINGLE = "single"
+    DOUBLE_SIDE = "double_side"
+    DOUBLE_SIDE_OUT = "double_side_out"
+    NONE = "none"
+    LATTICE = "lattice"
+    CROSS = "cross"
+    CROSS_MID = "cross_mid"
 
 
 @dataclass(frozen=True)
