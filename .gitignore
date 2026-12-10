@@ -98,7 +98,9 @@ desktop.ini
 
 # Dot Inc. DotPadSDK 3.0.3 is committed in engine/web/core/pad/vendor/ (see README.md, "License note").
 
-# Claude Code per-user settings (the shared .claude/CLAUDE.md is committed)
+# AI agent instruction files stay local, never committed
+AGENTS.md
+CLAUDE.md
 .claude/
 
 # Local AI agent working files (never uploaded)

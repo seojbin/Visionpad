@@ -486,7 +486,6 @@ F3를 0.8초 길게 누르면 새 파일에 저장한다. 누르고 있는 도�
 | `START_WINDOWS.bat`, `START_LINUX.sh` | `launcher/start.py`를 호출하는 얇은 실행 파일. |
 | `demo/` | 데모·테스트용 공통 세이브 `cheat_save.json`과 이를 Save 1에 넣는 실행 파일. [demo/README.md](demo/README.md) 참고. |
 | `.audio/`, `saves/` | 설치하고 플레이하면 생기며 저장소에 올리지 않는다: 음성 모델, 음성 캐시, 오디오 보고서와 저장 파일. 이전 버전의 음성과 캐시(`models/`, `.cache/`, `output/`)는 자동으로 `.audio/`로 옮겨진다. |
-| `AGENTS.md` | 사람과 AI 에이전트를 위한 규칙: 폴더 담당, 승인이 필요한 변경, 저장 형식. |
 
 ## 시스템 구성
 
@@ -695,7 +694,7 @@ Bluetooth는 `engine/web/core/pad/vendor/`의 Dot Inc. SDK 3.0.3을 쓰며, 이 
 2. `game/__init__.py`의 `ENABLED`에 `<name>`을 추가한다.
 3. 선택: `client.js`(화면 문구), `audio/`, `assets/`, `engine/config/game.json`의 설정 항목, `game/<name>/tests/`의 테스트, README.
 
-2단계, 설정 값, 소리, 이미지, 그리고 `engine/`의 모든 변경은 승인이 필요하다. 예시는 [game/README.md](game/README.md), 규칙은 [AGENTS.md](AGENTS.md)에 있다.
+2단계, 설정 값, 소리, 이미지, 그리고 `engine/`의 모든 변경은 승인이 필요하다. 예시는 [game/README.md](game/README.md)에 있다.
 
 ## 테스트
 

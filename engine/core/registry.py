@@ -237,7 +237,7 @@ class Registry:
 
     def expose(self, name, function):
         """Make `engine.<name>(...)` call this feature. Use it for tests and tools, or between paired
-        features; prefer events and slots for everything else (AGENTS.md)."""
+        features; prefer events and slots for everything else."""
         self._claim(self.api, name, function, "Engine method")
         self.api_owners[name] = self._current
 

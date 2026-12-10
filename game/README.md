@@ -1,6 +1,6 @@
 # game
 
-One folder per feature. A task for feature X edits only `game/X/` (see `AGENTS.md`). Shared code is in `engine/`.
+One folder per feature. A task for feature X edits only `game/X/`. Shared code is in `engine/`.
 
 | Feature | What it is |
 |---|---|

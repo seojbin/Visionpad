@@ -1,6 +1,6 @@
 # engine
 
-Shared code that every feature uses: the server, the game engine core, the Dot Pad display, saves, speech, the browser player (audio, keys, pad), the companion window, configuration, the launcher and installer logic, dev tools and the shared tests. Changes here need approval (see `AGENTS.md`).
+Shared code that every feature uses: the server, the game engine core, the Dot Pad display, saves, speech, the browser player (audio, keys, pad), the companion window, configuration, the launcher and installer logic, dev tools and the shared tests. Changes here need approval.
 
 The server owns game state and checks every action. The browser sends pointer and key input and receives dot frames, public state, speech and sound events. Mouse, keyboard, pad buttons and hand tracking all become the same move, press, drag and release events.
 

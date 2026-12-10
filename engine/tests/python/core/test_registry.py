@@ -178,7 +178,7 @@ class SaveOrderTests(unittest.TestCase):
 
 class ExposeTests(unittest.TestCase):
     # Every engine method provided by a feature. A new entry here is a new cross-feature or
-    # legacy entry point: review it (AGENTS.md: prefer events or slots).
+    # legacy entry point: review it (prefer events or slots).
     EXPECTED = {
         "buy_shop_item": "shop",
         "can_craft_recipe": "cooking",

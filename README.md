@@ -500,7 +500,6 @@ No peer-reviewed study of icon or shape recognition on the Dot Pad itself was fo
 | `START_WINDOWS.bat`, `START_LINUX.sh` | Thin wrappers that call `launcher/start.py`. |
 | `demo/` | Shared demo and test save `cheat_save.json` and the scripts that put it in Save 1. See [demo/README.md](demo/README.md). |
 | `.audio/`, `saves/` | Created when you install and play, not committed: voices, speech cache and audio reports; saved games. Voices and cache from older versions (`models/`, `.cache/`, `output/`) are moved into `.audio/` automatically. |
-| `AGENTS.md` | Rules for people and AI agents: who owns which folder, what needs approval, the save format. |
 
 ## System structure
 
@@ -709,7 +708,7 @@ User evaluation should test the open tactile design questions listed under [Refe
 2. Add `<name>` to `ENABLED` in `game/__init__.py`.
 3. Optional: `client.js` (page texts), `audio/`, `assets/`, a section in `engine/config/game.json`, tests in `game/<name>/tests/`, and a README.
 
-Step 2, config values, sounds, images and any `engine/` change need approval. A worked example is in [game/README.md](game/README.md); the rules are in [AGENTS.md](AGENTS.md).
+Step 2, config values, sounds, images and any `engine/` change need approval. A worked example is in [game/README.md](game/README.md).
 
 ## Tests
 
