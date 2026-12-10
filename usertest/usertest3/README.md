@@ -19,27 +19,56 @@ Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see t
 
 `status` is `candidate` (offered by default), `chosen` or `archived`. `commit` is always the full hash the pins came from (a transform inherits its source's) and is written on every CSV row.
 
-### Tools
+### Versions in development: `ut3/<group>/<id>` branches
+
+The game change behind a new version lives on its own branch, `ut3/<group>/<id>` (for example `ut3/display-home/big-bed`), made from `main`. The branch holds only the game change (`game/`, and `engine/` with the owner's approval), never the version files. Captures read the branch's commit through `git archive`, so the branch is never checked out to run the test, and the game on `main` stays as it is. The version files (`usertest3/versions/...`) are committed where usertest3 lives, normally `main` through a pull request. If the version is chosen, its branch is merged into `main` the same way. A branch that was not chosen is kept: its commit is what the version's pins came from.
+
+### Add a version
+
+1. Make the change on its branch and commit it:
+   ```powershell
+   git switch -c ut3/display-home/big-bed main
+   # edit game/..., then run the game's tests
+   git commit -am "Bigger bed outline for user test 3"
+   git switch -        # back to the branch with usertest3
+   ```
+2. Build the version. Any rev is stored as the full commit hash, and an existing id is refused (versions are frozen: choose a new id instead of rebuilding):
+   ```powershell
+   # capture: a tactile_audit scenario (list them with engine\tools\tactile_audit.py); --page repeats for several pages
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group display-home --id big-bed --kind capture `
+       --commit ut3/display-home/big-bed --branch ut3/display-home/big-bed --page home `
+       --prepare adopt_cat --prepare houseplant_flower --name "큰 침대" --description "침대 외곽선 확대"
+   # transform of an existing page version
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group display-home --id big-bed-top --kind transform `
+       --from display-home/big-bed --transform menu_top --name "큰 침대 · 메뉴 상단"
+   # icon set (or --symbols-file symbols.json: a list of {name, label, rows})
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group icons --id thin --kind iconset `
+       --commit main --symbols seed,crop,fish,mineral --frame single
+   ```
+   `--branch` is checked: the commit must be on that branch (local or `origin/`).
+3. Check it: `.venv\Scripts\python.exe usertest\usertest3\tools\list.py --group display-home`, then open the page and look at it with F1.
+4. Add its id to the group's `versions` in `config.js` (or leave the group on `"candidates"`). Commit `versions/<group>/<id>/`, the rewritten `versions/index.js` and `config.js` together.
+
+## Run a session
+
+1. Start the server (`usertest\server.py`, see the folder above) and open http://localhost:8013/usertest3/ in Chrome or Edge. Connect the Dot Pad with **USB 패드 연결** or **블루투스 패드 연결**.
+2. Enter the participant ID and press **이 참가자로 시작**. Untick any version this participant should not see (default: every candidate).
+3. Show each group with F2 and its versions with F1, then go through that group's blocks under **평가** (details below).
+4. Press **결과 CSV 저장** after each participant. Answers stay in this browser until **이 브라우저의 응답 모두 지우기**.
+
+## Mark one chosen
+
+When a group's result is decided:
 
 ```powershell
-# capture: any rev is stored as the full hash; --page repeats for several pages
-.venv\Scripts\python.exe usertest\usertest3\tools\build.py --group display-home --id my-home --kind capture `
-    --commit ut3/display-home/my-home --branch ut3/display-home/my-home --page home --name "새 집 화면"
-# transform of an existing version
-.venv\Scripts\python.exe usertest\usertest3\tools\build.py --group display-home --id my-home-top --kind transform `
-    --from display-home/my-home --transform menu_top
-# icon set (or --symbols-file symbols.json with {name, label, rows})
-.venv\Scripts\python.exe usertest\usertest3\tools\build.py --group icons --id thin --kind iconset `
-    --commit main --symbols seed,crop,fish,mineral --frame single
-.venv\Scripts\python.exe usertest\usertest3\tools\list.py [--group G] [--status S]
-.venv\Scripts\python.exe usertest\usertest3\tools\status.py display-home/my-home chosen
+.venv\Scripts\python.exe usertest\usertest3\tools\status.py display-home/big-bed chosen
+.venv\Scripts\python.exe usertest\usertest3\tools\status.py display-home/bottom-engraved archived     # versions no longer offered
+.venv\Scripts\python.exe usertest\usertest3\tools\list.py --group display-home
 ```
 
-`build.py` refuses an id that exists. `build.py` and `status.py` rewrite `versions/index.js`, which the page loads; commit `versions/` with it.
+The status is the only thing that changes in a built version (`frames.json` stays frozen). `status.py` rewrites `versions/index.js`; commit both. Archived versions stay in the library and in old CSVs, but a group on `"candidates"` no longer offers them. Then open a pull request that merges the chosen version's branch (`ut3/display-home/big-bed`) into `main`.
 
-**Branches.** A version in development lives on a branch `ut3/<group>/<id>`: change the game there, commit, and capture that commit with `--branch ut3/<group>/<id>` (the build checks that the commit is on the branch). The page never runs the branch; the pins come from its commit. When a version is `chosen`, its branch can be merged into `main` through a pull request.
-
-## Test page
+## Test page in detail
 
 1. **세션 준비**: enter the participant ID and press **이 참가자로 시작**. Untick versions a participant should not see (default: every candidate). Picks and answers are stored per participant in this browser.
 2. **패드**: F1 next version in the group, F2 next group, ← → pages within a version, F4 / Space / click to press, Shift for the detail text, F3 to repeat. Lower panel: rows 0–1 one block per version of the group (the current one raised), rows 2–3 one pin per page. A capture with its own lower panel (the game's) shows that instead. Connect a Dot Pad over USB or Bluetooth as in the other tests.
