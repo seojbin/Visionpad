@@ -10,6 +10,7 @@ from engine.core.state import SharedState
 from engine.display.dotpad import DotPad
 from engine.display.icons import IconGrid, IconLayout, IconRenderer
 from engine.display.keypad import KeypadUI
+from engine.items import SymbolSet
 from game import load_features
 from engine.paths import SAVES_DIR
 from engine.services.saves import SaveMixin
@@ -17,6 +18,16 @@ from engine.spectator.state import spectator_snapshot
 
 
 class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, TimeAndSleep, Rendering):
+
+    @staticmethod
+    def symbol_set_setting(value):
+        """interaction.inventory.symbol_set as a SymbolSet; an unknown name stops the game at load."""
+        try:
+            return SymbolSet(value)
+        except ValueError:
+            choices = ", ".join(repr(str(s)) for s in SymbolSet)
+            raise ValueError(f"engine/config/game.json interaction.inventory.symbol_set: unknown symbol set "
+                             f"{value!r}; use one of {choices}") from None
 
     def __init__(self, config, save_dir=None):
         config = self.prepare_display_config(config)
@@ -32,6 +43,8 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
         # The physical layout has twelve slots and reserves its bottom row for arrows.
         self.inventory_items_per_page = max(1, min(12, int(inventory.get("items_per_page", 12))))
         self.inventory_hide_zero_items = bool(inventory.get("hide_zero_items", True))
+        # Which drawings the inventory's items use (engine/display/icons.py SYMBOL_SETS); not saved.
+        self.inventory_symbol_set = self.symbol_set_setting(inventory.get("symbol_set", SymbolSet.BIG))
         self.client_settings = {
             "visual_refresh_interval_ms": max(50, int(feedback.get("visual_refresh_interval_ms", 100))),
             "audio": interaction.get("audio", {})

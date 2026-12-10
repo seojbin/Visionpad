@@ -10,11 +10,16 @@ has a page. A tab with nothing to show has no page: its tab stays and says so.
 Pages are numbered across all tabs (inventory_page), so Left/Right and the page buttons under the
 pad still run through every page in order; selecting a tab jumps to its first page.
 
+Item entries draw their category's symbol from the symbol set chosen by engine/config/game.json
+interaction.inventory.symbol_set (big, narrow or small; engine/display/icons.py SYMBOL_SETS), and so do
+the tab symbols. The flower seed choice and every other page keep the big drawings.
+
 Engine attributes (save format): inventory_page, inventory_page_count.
 """
 from engine.core import order
 from engine.core.registry import Feature
-from engine.items import CATEGORY_STYLE, Category, Frame, ItemDef, Store, style_of
+from engine.display.icons import symbol_rows
+from engine.items import CATEGORY_STYLE, Category, Frame, ItemDef, Store, SymbolSet, style_of
 
 POSITIONS = [
     (9, 15), (23, 15), (37, 15), (51, 15),
@@ -47,7 +52,7 @@ class Inventory(Feature):
                  detail=lambda: "Inventory. Select an item to use.")
         reg.action("inventory_page:", self.turn_page)
         reg.action("inventory_tab:", self.open_tab)
-        reg.icon("resource", style=self.icon_style)
+        reg.icon("resource", style=self.icon_style, pattern=self.icon_rows)
         # Tabs sit on the grid's top row but draw themselves (draw_tab): the selected one is open below.
         reg.icon("inventory_tab", skip=lambda o: True)
         reg.renderer("inventory_tab", self.draw_tab)
@@ -62,6 +67,17 @@ class Inventory(Feature):
         """The item behind an inventory entry; other resource icons (flower seed choice) name a category."""
         item = self.engine.registry.items.get(obj['id'].removeprefix('inventory_'))
         return item or obj.get('resource_kind')
+
+    def icon_rows(self, obj):
+        """An inventory entry's symbol in the chosen symbol set; () keeps the shared (big) drawing,
+        which every other resource icon (flower seed choice) and the big set use."""
+        e = self.engine
+        symbol_set = e.inventory_symbol_set
+        if symbol_set == SymbolSet.BIG or e.current_page != "inventory" or not obj['id'].startswith('inventory_'):
+            return ()
+        item = e.registry.items.get(obj['id'].removeprefix('inventory_'))
+        symbol = style_of(item)[1] if item is not None else None
+        return symbol_rows(symbol, symbol_set) if symbol else ()
 
     def reset(self):
         e = self.engine
@@ -166,7 +182,8 @@ class Inventory(Feature):
     def draw_tab(self, obj):
         """A box with the tab symbol; the selected tab's bottom line is open onto the items below
         (the icon lab's tabs). Tabs keep the grid's two lowered pins between them, so the bottom
-        lines do not join across the gaps (tactile separation rule)."""
+        lines do not join across the gaps (tactile separation rule). The symbol is drawn in the
+        inventory's symbol set, like the items below it."""
         e = self.engine
         pad = e.dotpad
         left, right = obj["x"] - obj["width"] // 2, obj["x"] + obj["width"] // 2
@@ -179,7 +196,7 @@ class Inventory(Feature):
         for x in range(left, right + 1):
             if not (obj["selected"] and left < x < right):
                 pad.set_dot(x, bottom)
-        e.draw_icon_pattern(obj["x"], obj["y"], e.icons.PATTERNS[obj["symbol"]])
+        e.draw_icon_pattern(obj["x"], obj["y"], symbol_rows(obj["symbol"], e.inventory_symbol_set))
 
     def announce(self):
         _, tab, page, count = self.current()

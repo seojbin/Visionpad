@@ -6,6 +6,7 @@ from engine.config import load_config
 from engine.core.engine import GameEngine
 from engine.display import tactile
 from engine.display.icons import IconRenderer, SYMBOLS, SYMBOL_ALIASES
+from engine.items import SymbolSet
 from engine.tools import tactile_audit
 
 
@@ -16,6 +17,17 @@ class RulesTests(unittest.TestCase):
         total = tactile_audit.run(out=lines.append)
         self.assertEqual(total, 0, "\n".join(lines))
         self.assertGreaterEqual(sum(1 for line in lines if not line.startswith("    ")), 25)
+
+    def test_every_inventory_page_follows_the_rules_in_every_symbol_set(self):
+        """Every page with every item owned, in each inventory symbol set (engine/items SymbolSet)."""
+        for symbol_set in SymbolSet:
+            with self.subTest(symbol_set=symbol_set):
+                lines = []
+                total = tactile_audit.run(out=lines.append, symbol_set=symbol_set, only="inventory")
+                self.assertEqual(total, 0, "\n".join(lines))
+                owned = [line for line in lines if line.startswith("inventory, every item owned")]
+                self.assertEqual(len(owned), len(tactile_audit.owned_inventory_pages()))
+                self.assertGreaterEqual(len(owned), 8)
 
     def test_symbol_vocabulary_is_small_and_fits_inside_a_frame(self):
         drawn = {name: rows for name, rows in SYMBOLS.items() if rows}

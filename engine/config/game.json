@@ -2548,7 +2548,8 @@
     },
     "inventory": {
       "items_per_page": 12,
-      "hide_zero_items": true
+      "hide_zero_items": true,
+      "symbol_set": "big"
     },
     "audio": {
       "task_spatial": {
