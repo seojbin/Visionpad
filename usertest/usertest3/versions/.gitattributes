@@ -1,0 +1,2 @@
+# Built versions are frozen (frames_sha256): keep them byte for byte in every checkout.
+* -text

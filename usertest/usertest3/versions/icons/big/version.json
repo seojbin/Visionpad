@@ -1,0 +1,68 @@
+{
+ "id": "big",
+ "group": "icons",
+ "name": "큰 프레임 · 큰 아이콘",
+ "description": "",
+ "kind": "iconset",
+ "source": {
+  "commit": "42e3fa610774b86f45e863779e0ee348b7072d8b",
+  "symbols": [
+   {
+    "name": "seed",
+    "label": "씨앗"
+   },
+   {
+    "name": "crop",
+    "label": "작물"
+   },
+   {
+    "name": "fish",
+    "label": "물고기"
+   },
+   {
+    "name": "mineral",
+    "label": "광물"
+   },
+   {
+    "name": "coin",
+    "label": "동전"
+   },
+   {
+    "name": "bed",
+    "label": "침대"
+   },
+   {
+    "name": "pot",
+    "label": "냄비"
+   },
+   {
+    "name": "page",
+    "label": "문서"
+   },
+   {
+    "name": "person",
+    "label": "사람"
+   },
+   {
+    "name": "bag",
+    "label": "가방"
+   },
+   {
+    "name": "arrow_up",
+    "label": "위로 이동"
+   },
+   {
+    "name": "arrow_down",
+    "label": "아래로 이동"
+   }
+  ],
+  "frame": "single"
+ },
+ "build_options": {
+  "from": "usertest2"
+ },
+ "created": "2026-12-10T10:48:54+00:00",
+ "status": "candidate",
+ "commit": "42e3fa610774b86f45e863779e0ee348b7072d8b",
+ "frames_sha256": "06aa3c4da3d113cb9425b686cecc398c8f18c7f6f7870b5358a80625b8e07d31"
+}
