@@ -5,6 +5,7 @@ Standalone pages for testing the Dot Pad graphics with participants. They do not
 | Folder | Test |
 |---|---|
 | [`usertest1/`](usertest1/README.md) | 유저테스트 1차: before/after the BANA-based redesign (Village, Home, icons), Likert, and the icon kind-count test. Kept as it was run. |
+| [`usertest3/`](usertest3/README.md) | 유저테스트 3차: a library of frozen screen versions (captured from any commit's engine, transformed, or icon sets) compared in groups set up in `config.js`, with Likert, preference, icon kinds and find-it tasks. Shared code in `common/`. |
 | [`usertest2/`](usertest2/README.md) | 유저테스트 2차: display preference (4 versions), the icon kind test in 3 frame styles, and the minigames, played on the live game engine with per-minigame cards. |
 
 ## Start
