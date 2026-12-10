@@ -29,6 +29,17 @@ def pins(rows):
                      for x, value in enumerate(row) if value == "1")
 
 
+def inside(obj, x, y):
+    """(x, y) is inside the object's box, not on its edge."""
+    return abs(x - obj["x"]) < obj["width"] // 2 and abs(y - obj["y"]) < obj["height"] // 2
+
+
+def interior(dots, obj):
+    """The raised pins inside an object's box, relative to its centre."""
+    return frozenset((x - obj["x"], y - obj["y"]) for y, row in enumerate(dots) for x, value in enumerate(row)
+                     if value and inside(obj, x, y))
+
+
 def engine_with(symbol_set, tmp):
     return GameEngine(tactile_audit.game_config(symbol_set), save_dir=tmp)
 
@@ -140,7 +151,7 @@ class InventoryUsesTheSetTests(unittest.TestCase):
                 result[name] = (e.current_page, e.dotpad.to_list(), e.get_objects())
         return result
 
-    def test_the_setting_changes_only_inventory_item_pins(self):
+    def test_the_setting_changes_only_inventory_item_and_tab_pins(self):
         items = engine_with(SymbolSet.BIG, self.temp.name).registry.items
         big = self.render_all(SymbolSet.BIG)
         self.assertIn("page flower_seeds", big)
@@ -157,19 +168,23 @@ class InventoryUsesTheSetTests(unittest.TestCase):
                         continue
                     changed.add(name)
                     self.assertEqual(page, "inventory")
-                    # Every changed pin lies inside an item entry's frame (not on it, not on a tab).
-                    entries = [o for o in objects if o.get("type") == "resource"]
+                    # Every changed pin lies inside an item entry's frame or a tab's box (never on them).
+                    boxes = [o for o in objects if o.get("type") in ("resource", "inventory_tab")]
                     for y, row in enumerate(dots):
                         for x, value in enumerate(row):
                             if value != other_dots[y][x]:
-                                self.assertTrue(any(abs(x - o["x"]) < o["width"] // 2 and abs(y - o["y"]) < o["height"] // 2
-                                                    for o in entries), (x, y))
-            # A page changes exactly when one of its items has a symbol whose pins the set changes
-            # (NARROW's mineral is BIG's without its two empty side columns: the same pins).
+                                self.assertTrue(any(inside(o, x, y) for o in boxes), (x, y))
+                    # Each tab now shows its symbol in the set's drawing.
+                    for tab in (o for o in objects if o.get("type") == "inventory_tab"):
+                        self.assertEqual(interior(other_dots, tab), pins(symbol_rows(tab["symbol"], symbol_set)),
+                                         tab["id"])
+            # A page changes exactly when one of its items or tabs has a symbol whose pins the set
+            # changes (NARROW's mineral is BIG's without its two empty side columns: the same pins).
             redrawn = {symbol for symbol in SYMBOLS if pins(symbol_rows(symbol, symbol_set)) != pins(SYMBOLS[symbol])}
             expected = {name for name, (_, _, objects) in big.items()
-                        if any(o.get("type") == "resource" and o["id"].startswith("inventory_")
-                               and style_of(items.get(o["id"].removeprefix("inventory_")))[1] in redrawn
+                        if any((o.get("type") == "resource" and o["id"].startswith("inventory_")
+                                and style_of(items.get(o["id"].removeprefix("inventory_")))[1] in redrawn)
+                               or (o.get("type") == "inventory_tab" and o["symbol"] in redrawn)
                                for o in objects)}
             self.assertEqual(changed, expected)
             owned = {name for name in big if name.startswith("inventory, every item owned")}

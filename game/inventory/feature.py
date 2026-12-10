@@ -11,8 +11,8 @@ Pages are numbered across all tabs (inventory_page), so Left/Right and the page 
 pad still run through every page in order; selecting a tab jumps to its first page.
 
 Item entries draw their category's symbol from the symbol set chosen by engine/config/game.json
-interaction.inventory.symbol_set (big, narrow or small; engine/display/icons.py SYMBOL_SETS). The tabs,
-the flower seed choice and every other page keep the big drawings.
+interaction.inventory.symbol_set (big, narrow or small; engine/display/icons.py SYMBOL_SETS), and so do
+the tab symbols. The flower seed choice and every other page keep the big drawings.
 
 Engine attributes (save format): inventory_page, inventory_page_count.
 """
@@ -182,7 +182,8 @@ class Inventory(Feature):
     def draw_tab(self, obj):
         """A box with the tab symbol; the selected tab's bottom line is open onto the items below
         (the icon lab's tabs). Tabs keep the grid's two lowered pins between them, so the bottom
-        lines do not join across the gaps (tactile separation rule)."""
+        lines do not join across the gaps (tactile separation rule). The symbol is drawn in the
+        inventory's symbol set, like the items below it."""
         e = self.engine
         pad = e.dotpad
         left, right = obj["x"] - obj["width"] // 2, obj["x"] + obj["width"] // 2
@@ -195,7 +196,7 @@ class Inventory(Feature):
         for x in range(left, right + 1):
             if not (obj["selected"] and left < x < right):
                 pad.set_dot(x, bottom)
-        e.draw_icon_pattern(obj["x"], obj["y"], e.icons.PATTERNS[obj["symbol"]])
+        e.draw_icon_pattern(obj["x"], obj["y"], symbol_rows(obj["symbol"], e.inventory_symbol_set))
 
     def announce(self):
         _, tab, page, count = self.current()
