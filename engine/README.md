@@ -42,7 +42,7 @@ Edit `engine/config/game.json` and restart the server. Time is in game ticks, `_
 | `harvest_minigame` | `target_count`, `target_positions` (all targets required; the hit tolerance is fixed at 3.5 in code) |
 | `interaction.feedback` | `disappear_delay_ms` (200), `visual_refresh_interval_ms` (100, minimum 50) |
 | `interaction.cooking` | `resume_marker_delay_ms` (400), `stir_scale` (1.6) |
-| `interaction.inventory` | `items_per_page` (12, range 1–12), `hide_zero_items` (true), `symbol_set` (`big`, `narrow` or `small`, default `big`: the drawings of the inventory's item symbols, `game/inventory/README.md` "Symbol sets"; any other value stops the game at load) |
+| `interaction.inventory` | `items_per_page` (12, range 1–12), `hide_zero_items` (true), `symbol_set` (`big`, `narrow` or `small`, default `big`: the drawings of the inventory's item symbols, `game/inventory/README.md` "Symbol sets"; any other value stops the game at load), `grid` (`2x4` or `2x3`, default `2x4`: where the inventory's items go, eight or six per page, `game/inventory/README.md` "Grid layouts"; any other value stops the game at load). `items_per_page` can only lower the grid's page size |
 | `interaction.sleep.blackout_ms` | Sleep blackout and input pause (2000) |
 | `interaction.audio` | Volumes and gains (see Audio); `fishing` holds the lake sound settings |
 | `mine` | `daily_rock_limit` (7, also capped in code), rock size and gap (10, 10, 5), `hits_to_break` (3), `pickaxe_price_multiplier` (5× fertilizer), `pickaxe_safe_hits` (9), `pickaxe_break_increment` (0.05), `loot_weights` (diamond 1, iron 15, copper 34, stone 50), `mineral_sell_multipliers`, `mineral_sell_price_bonus` (3), `mineral_buy_multiplier` (2) |

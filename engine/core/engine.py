@@ -45,6 +45,9 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
         self.inventory_hide_zero_items = bool(inventory.get("hide_zero_items", True))
         # Which drawings the inventory's items use (engine/display/icons.py SYMBOL_SETS); not saved.
         self.inventory_symbol_set = self.symbol_set_setting(inventory.get("symbol_set", SymbolSet.BIG))
+        # Where the inventory's items go (game/inventory/feature.py GRIDS; the inventory refuses an unknown
+        # name at load); not saved.
+        self.inventory_grid = inventory.get("grid", "2x4")
         self.client_settings = {
             "visual_refresh_interval_ms": max(50, int(feedback.get("visual_refresh_interval_ms", 100))),
             "audio": interaction.get("audio", {})

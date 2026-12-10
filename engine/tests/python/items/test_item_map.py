@@ -161,28 +161,43 @@ class InventoryPageTests(unittest.TestCase):
                            if o["type"] == "resource"])
         return result
 
+    def use_grid(self, grid):
+        """A fresh engine on the inventory with interaction.inventory.grid set (game/inventory GRIDS)."""
+        config = load_config("game")
+        config["interaction"]["inventory"]["grid"] = grid
+        self.engine = GameEngine(config, save_dir=self.temp.name)
+        self.engine.set_page("inventory")
+        return self.engine
+
     def test_full_inventory_page_order(self):
-        e = self.engine
-        for item in e.registry.items.all():
-            item.store.add(e, 1)
-        by = lambda c: [i.id for i in e.registry.items.by_category(c)]
-        # Four tabs, eight items a page: food (gold first), seeds and crops, fish and minerals, tools.
-        tabs = [by(GOLD) + by(FOOD), by(SEED) + by(CROP), by(FISH) + by(MINERAL),
-                by(USABLE) + by(SUPPLY) + by(TOOL) + by(PRODUCT)]
-        self.assertEqual(self.pages(), [tab[i:i + 8] for tab in tabs for i in range(0, len(tab), 8)])
+        # Four tabs: food (gold first), seeds and crops, fish and minerals, tools; eight items a page
+        # in the 2x4 grid (default), six in 2x3.
+        for grid, size in (("2x4", 8), ("2x3", 6)):
+            with self.subTest(grid=grid):
+                e = self.use_grid(grid)
+                for item in e.registry.items.all():
+                    item.store.add(e, 1)
+                by = lambda c: [i.id for i in e.registry.items.by_category(c)]
+                tabs = [by(GOLD) + by(FOOD), by(SEED) + by(CROP), by(FISH) + by(MINERAL),
+                        by(USABLE) + by(SUPPLY) + by(TOOL) + by(PRODUCT)]
+                self.assertEqual(self.pages(), [tab[i:i + size] for tab in tabs for i in range(0, len(tab), size)])
 
     def test_pages_hold_eight_in_two_rows_of_four_under_the_tabs(self):
-        e = self.engine
-        for item in e.registry.items.all():
-            item.store.add(e, 1)
-        for page in range(len(self.pages())):
-            e.inventory_page = page
-            objects = e.get_objects()                                   # placed on the grid
-            slots = [(o["x"], o["y"]) for o in objects if o["type"] == "resource"]
-            self.assertLessEqual(len(slots), 8)
-            self.assertLessEqual({y for _, y in slots}, {20, 34})        # the grid's second and third rows
-            self.assertEqual([(o["x"], o["y"]) for o in objects if o["type"] == "inventory_tab"],
-                             [(7, 6), (22, 6), (37, 6), (52, 6)])          # the top row
+        # 2x4: on the shared grid's second and third rows; 2x3: six in their own frames, rows y 19 and 33.
+        for grid, size, rows, columns in (("2x4", 8, {20, 34}, 4), ("2x3", 6, {19, 33}, 3)):
+            with self.subTest(grid=grid):
+                e = self.use_grid(grid)
+                for item in e.registry.items.all():
+                    item.store.add(e, 1)
+                for page in range(len(self.pages())):
+                    e.inventory_page = page
+                    objects = e.get_objects()                           # placed on the grid
+                    slots = [(o["x"], o["y"]) for o in objects if o["type"] == "resource"]
+                    self.assertLessEqual(len(slots), size)
+                    self.assertLessEqual({y for _, y in slots}, rows)
+                    self.assertLessEqual(len({x for x, _ in slots}), columns)
+                    self.assertEqual([(o["x"], o["y"]) for o in objects if o["type"] == "inventory_tab"],
+                                     [(7, 6), (22, 6), (37, 6), (52, 6)])  # the top row, in both
 
     def test_empty_items_and_empty_groups_are_hidden(self):
         e = self.engine
