@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .cameras import list_cameras, selected_id
 from .protocol import TrackingFrame
 from .settings import Settings
 from .service import TrackingService
@@ -20,6 +21,10 @@ class RegionRequest(BaseModel):
 
 class SwipeToggleRequest(BaseModel):
     enabled: bool
+
+
+class CameraSelectRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
 
 
 class ZoomRequest(BaseModel):
@@ -79,6 +84,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def stop():
         await asyncio.to_thread(service.stop)
         return service.snapshot()
+
+    def camera_list(cameras):
+        state = service.snapshot()
+        return {
+            "devices": cameras,
+            "selected": selected_id(settings.camera),
+            "configured": {
+                "index": settings.camera.index,
+                "backend": settings.camera.backend,
+                "device": settings.camera.device,
+            },
+            "camera": state["camera"],
+            "error": state["error"],
+        }
+
+    @app.get("/camera/devices")
+    async def devices():
+        # Listed fresh on every request; listing never opens a camera.
+        return camera_list(await asyncio.to_thread(list_cameras))
+
+    @app.post("/camera/select")
+    async def select(request: CameraSelectRequest):
+        cameras = await asyncio.to_thread(list_cameras)
+        chosen = next((c for c in cameras if c["id"] == request.id), None)
+        if chosen is None:
+            raise HTTPException(
+                status_code=404,
+                detail="That camera is no longer connected. Refresh the list.",
+            )
+        await asyncio.to_thread(
+            service.select_camera, chosen["index"], chosen["backend"], chosen["device"]
+        )
+        return camera_list(cameras)
 
     @app.get("/camera/zoom")
     async def get_zoom():

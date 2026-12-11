@@ -295,6 +295,20 @@ class TrackingService:
                 self.jpeg = None
                 self.capture = None
 
+    def select_camera(self, index, backend, device):
+        """Open another camera from now on; a running camera restarts on it."""
+        with self.lifecycle_lock:
+            running = bool(self.thread and self.thread.is_alive())
+        if running:
+            self.stop()
+        camera = self.settings.camera
+        camera.index, camera.backend, camera.device = index, backend, device
+        with self.lock:
+            # Another camera sees the pad from elsewhere: find the markers again.
+            self.marker_lock = None
+        if running:
+            self.start()
+
     def recalibrate(self):
         self.reset_event.set()
         with self.lock:

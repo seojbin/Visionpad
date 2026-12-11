@@ -6,7 +6,15 @@ Visionpad's expected address (ws://127.0.0.1:8765), rewriting each frame:
 ``tracking`` -> ``tracking_quality``. Pose and gestures are passed along under
 ``hand_input``; Visionpad uses ``hand_input.hand_pose == "pointing"`` as the
 detail-description mode (the same as holding Shift).
-``camera`` is passed through so Visionpad can connect once the camera runs.
+``camera`` (and ``camera_error``) are passed through so Visionpad can connect once
+the camera runs and show whether it is on.
+
+Visionpad also controls the camera through this socket. It sends
+``{"type": "camera", "action": "list" | "start" | "stop" | "select", "id": ...}``
+and gets back ``{"type": "camera", "action": ..., "ok": ..., "devices": [...],
+"selected": ..., "camera": ..., "error": ...}``; the bridge forwards each command
+to the backend's HTTP API (/camera/devices, /camera/start, /camera/stop,
+/camera/select) on the upstream's host and port.
 
     .venv/bin/python tools/visionpad_bridge.py
 """
@@ -14,8 +22,13 @@ detail-description mode (the same as holding Shift).
 import argparse
 import asyncio
 import json
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 import websockets
+
+CAMERA_ACTIONS = ("list", "start", "stop", "select")
 
 
 def convert(data):
@@ -24,6 +37,7 @@ def convert(data):
     return {
         "type": "tracking",
         "camera": data.get("camera"),
+        "camera_error": data.get("error"),
         "hand_detected": bool(data.get("hand_detected")),
         "pad_detected": bool(data.get("calibrated")),
         "tracking_quality": "good" if valid else "lost",
@@ -47,10 +61,65 @@ def convert(data):
     }
 
 
+def http_base(upstream):
+    """http://host:port of the backend whose WebSocket is upstream."""
+    parts = urlsplit(upstream)
+    scheme = "https" if parts.scheme == "wss" else "http"
+    return f"{scheme}://{parts.netloc}"
+
+
+def backend_call(base, method, path, body=None, timeout=10):
+    """One JSON request to the backend; returns (ok, data or error text)."""
+    data = None if body is None else json.dumps(body).encode()
+    request = Request(base + path, data=data, method=method)
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return True, json.loads(response.read() or b"null")
+    except HTTPError as error:
+        try:
+            detail = json.loads(error.read()).get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        return False, detail if isinstance(detail, str) else f"HTTP {error.code}"
+    except (URLError, OSError, ValueError) as error:
+        return False, f"Camera server unavailable: {error}"
+
+
+def camera_command(base, message):
+    """Run one camera command from Visionpad and report the camera list and state."""
+    action = message.get("action")
+    reply = {"type": "camera", "action": action, "ok": False, "error": None}
+    if action not in CAMERA_ACTIONS:
+        reply["error"] = "unsupported_camera_action"
+        return reply
+    if action == "select":
+        ok, result = backend_call(base, "POST", "/camera/select", {"id": str(message.get("id", ""))})
+    elif action in ("start", "stop"):
+        ok, result = backend_call(base, "POST", f"/camera/{action}")
+    else:
+        ok, result = True, None
+    listed, devices = backend_call(base, "GET", "/camera/devices")
+    if listed:
+        # devices["error"] is the camera's own error (a failed open, for example).
+        reply.update(devices)
+    # A failed command reports its own error first.
+    reply["ok"] = ok and listed
+    if not ok:
+        reply["error"] = result
+    elif not listed:
+        reply["error"] = devices
+    return reply
+
+
 class Bridge:
     def __init__(self, upstream):
         self.upstream = upstream
+        self.base = http_base(upstream)
         self.clients = set()
+        # The last frame, for clients that connect while nothing changes (camera off).
+        self.latest = None
 
     async def pump(self):
         # Keep one upstream connection and reconnect if the backend restarts.
@@ -62,7 +131,8 @@ class Bridge:
                         data = json.loads(message)
                         if data.get("type") != "tracking":
                             continue
-                        websockets.broadcast(self.clients, json.dumps(convert(data)))
+                        self.latest = json.dumps(convert(data))
+                        websockets.broadcast(self.clients, self.latest)
             except (OSError, websockets.ConnectionClosed) as error:
                 print(f"Upstream unavailable ({error}); retrying in 1s", flush=True)
             await asyncio.sleep(1)
@@ -71,12 +141,21 @@ class Bridge:
         self.clients.add(socket)
         print(f"Visionpad connected ({len(self.clients)})", flush=True)
         try:
+            if self.latest is not None:
+                await socket.send(self.latest)
             async for message in socket:
                 try:
-                    if json.loads(message).get("type") == "ping":
-                        await socket.send(json.dumps({"type": "pong"}))
+                    data = json.loads(message)
+                    kind = data.get("type")
                 except (json.JSONDecodeError, AttributeError):
-                    pass
+                    continue
+                if kind == "ping":
+                    await socket.send(json.dumps({"type": "pong"}))
+                elif kind == "camera":
+                    reply = await asyncio.to_thread(camera_command, self.base, data)
+                    if "request_id" in data:
+                        reply["request_id"] = data["request_id"]
+                    await socket.send(json.dumps(reply))
         except websockets.ConnectionClosed:
             pass
         finally:

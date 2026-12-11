@@ -180,6 +180,59 @@ if(typeof document!=='undefined'){
     window.addEventListener('dotdew-state',event=>bluetoothPad?.update(event.detail));
     let socket=null,held=false,valid=false,lastFrame=0,detail=false,pointingSince=0,releaseSince=0;
     const button=document.getElementById('tracking-button'),hold=document.getElementById('tracking-hold'),trackingStatus=document.getElementById('tracking-status');
+    // Camera on/off and which camera tracking uses. Commands go to the tracking address (the bridge
+    // forwards them to the camera server); pages without these controls (user tests) skip them.
+    const cameraSelect=document.getElementById('camera-select'),cameraRefresh=document.getElementById('camera-refresh'),
+        cameraPower=document.getElementById('camera-power'),cameraStatus=document.getElementById('camera-status');
+    const cameraControls=!!(cameraSelect&&cameraRefresh&&cameraPower&&cameraStatus);
+    const CAMERA_STATES={running:'Camera on',starting:'Camera starting…',stopping:'Camera stopping…',stopped:'Camera off',not_started:'Camera off'};
+    let cameraOn=false,cameraBusy=false;
+    const escapeHtml=text=>String(text).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+    function showCamera(state,error){
+        if(!cameraControls||!state)return;
+        cameraOn=state==='running'||state==='starting';
+        cameraPower.textContent=cameraOn?'Turn camera off':'Turn camera on';
+        cameraPower.setAttribute('aria-pressed',String(cameraOn));
+        if(!cameraBusy)cameraStatus.textContent=state==='error'?`Camera error${error?': '+error:''}`:CAMERA_STATES[state]||`Camera: ${state}`;
+    }
+    function showCameraList(list){
+        const devices=Array.isArray(list.devices)?list.devices:[],listed=devices.some(d=>d.id===list.selected),c=list.configured||{};
+        // A camera set by the config or launcher that is not in the list (auto backend, or unplugged).
+        const first=!devices.length?'<option value="" disabled>No cameras found</option>'
+            :listed?'':`<option value="" disabled>${escapeHtml(c.device||`Configured camera ${c.index} (${c.backend})`)}</option>`;
+        cameraSelect.innerHTML=first+devices.map(d=>`<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+        cameraSelect.value=listed?list.selected:'';
+    }
+    // One short-lived socket per command, so the controls work while hand tracking is disconnected.
+    function cameraRequest(action,extra={}){
+        return new Promise(resolve=>{
+            let socket=null,timer=null,done=false;
+            const finish=reply=>{if(done)return;done=true;clearTimeout(timer);try{socket?.close();}catch{}resolve(reply);};
+            try{socket=new WebSocket(new URL(document.getElementById('tracking-url').value).href);}
+            catch{finish({ok:false,error:'Enter a ws:// or wss:// hand-tracking address.'});return;}
+            timer=setTimeout(()=>finish({ok:false,error:'The hand-tracking server did not answer.'}),15000);
+            socket.onopen=()=>socket.send(JSON.stringify({type:'camera',action,...extra}));
+            socket.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.type==='camera')finish(data);}catch{}};
+            socket.onerror=socket.onclose=()=>finish({ok:false,error:'Hand-tracking server not reachable. Start it, then press Refresh.'});
+        });
+    }
+    async function runCamera(action,extra,pending){
+        if(!cameraControls||cameraBusy)return;
+        cameraBusy=true;for(const control of [cameraSelect,cameraRefresh,cameraPower])control.disabled=true;
+        if(pending)cameraStatus.textContent=pending;
+        let reply;
+        try{reply=await cameraRequest(action,extra);}
+        finally{cameraBusy=false;for(const control of [cameraSelect,cameraRefresh,cameraPower])control.disabled=false;}
+        if(reply.devices)showCameraList(reply);
+        if(reply.camera)showCamera(reply.camera,reply.error);
+        if(!reply.ok)cameraStatus.textContent=reply.error||'The camera command failed.';
+    }
+    if(cameraControls){
+        cameraPower.addEventListener('click',()=>runCamera(cameraOn?'stop':'start',{},cameraOn?'Turning the camera off…':'Turning the camera on…'));
+        cameraRefresh.addEventListener('click',()=>runCamera('list',{},'Looking for cameras…'));
+        cameraSelect.addEventListener('change',()=>{if(cameraSelect.value)runCamera('select',{id:cameraSelect.value},'Switching camera…');});
+        runCamera('list',{},'Looking for cameras…');
+    }
 
     function stopHold(){if(held)window.DotdewInput.command('release');held=false;hold.textContent='Press';hold.setAttribute('aria-pressed','false');}
     function setDetail(on){pointingSince=releaseSince=0;if(detail===on)return;detail=on;window.DotdewInput.setDetailMode(on);}
@@ -207,11 +260,12 @@ if(typeof document!=='undefined'){
                 try{
                     const data=JSON.parse(event.data);
                     if(!['tracking','frame'].includes(data.type))return;
+                    if(data.type==='tracking')showCamera(data.camera,data.camera_error);
                     const pt=data.type==='tracking' ? (data.pad ? [data.pad.x,data.pad.y] : null) : data.scaled_tip;
                     valid=!!data.hand_detected && data.pad_detected!==false && data.tracking_quality!=='lost'
                         && Array.isArray(pt)&&pt.length===2&&pt.every(Number.isFinite)&&pt[0]>=0&&pt[0]<60&&pt[1]>=0&&pt[1]<40;
                     hold.disabled=!valid;lastFrame=Date.now();
-                    if(!valid){stopHold();setDetail(false);trackingStatus.textContent='No valid hand coordinates';return;}
+                    if(!valid){stopHold();setDetail(false);trackingStatus.textContent=data.camera&&data.camera!=='running'?'Camera off · No hand coordinates':'No valid hand coordinates';return;}
                     trackPointing(data.hand_input?.hand_pose==='pointing');
                     // This evaluation uses coordinates only. Thumb/pinch gestures
                     // never generate clicks; physical F4/manual press remain active.
@@ -230,7 +284,10 @@ if(typeof document!=='undefined'){
         try{probe=new WebSocket(new URL(document.getElementById('tracking-url').value).href);}
         catch{setTimeout(probeTracking,2000);return;}
         probe.onmessage=event=>{
-            try{const data=JSON.parse(event.data);ready=data.type==='tracking'&&data.camera==='running'&&data.reason!=='frame_timeout';}catch{}
+            try{
+                const data=JSON.parse(event.data);ready=data.type==='tracking'&&data.camera==='running'&&data.reason!=='frame_timeout';
+                if(data.type==='tracking')showCamera(data.camera,data.camera_error);
+            }catch{}
             if(ready||!autoConnect)probe.close();
         };
         probe.onclose=()=>{

@@ -103,6 +103,8 @@ python -m venv .venv
 | `GET /health` | 서버 응답 확인. 추적 준비와 별개 |
 | `POST /camera/start` | 카메라 작업 시작 |
 | `POST /camera/stop` | 카메라 중지·좌표 비우기 |
+| `GET /camera/devices` | 연결된 카메라 목록(요청마다 새로 읽음)과 현재 선택·상태 |
+| `POST /camera/select` | `{"id":"dshow:1"}`처럼 목록의 카메라로 전환. 실행 중이면 새 카메라로 재시작. 실행 중에만 유지 |
 | `POST /calibration/reset` | 보정 초기화 |
 | `POST /calibration/capture` | 보정용 정지 영상과 토큰 생성 |
 | `POST /calibration/region` | 정지 영상의 네 점을 상대 좌표로 저장 |
