@@ -2551,7 +2551,10 @@
       "hide_zero_items": true,
       "symbol_set": "big",
       "grid": "2x4",
-      "frame_style": "single"
+      "frame_style": "lattice"
+    },
+    "icons": {
+      "frame_style": "lattice"
     },
     "audio": {
       "task_spatial": {

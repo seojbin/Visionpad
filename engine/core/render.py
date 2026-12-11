@@ -8,8 +8,11 @@ class Rendering:
         if self.sleep_until is not None:
             self.timepad.clear()
             return
-        for obj in self.get_objects():
-            if self.icons.draw(obj):
+        objects = self.get_objects()
+        # The page's icon grid in interaction.icons.frame_style (None: every icon keeps its frame).
+        icon_area = self.icons.page_area(objects)
+        for obj in objects:
+            if self.icons.draw(obj, icon_area):
                 continue
             obj_type = obj.get("type")
             renderer = self.registry.renderers.get(obj_type)
@@ -26,6 +29,7 @@ class Rendering:
         scene = self.registry.page_hook(self.current_page, "scene")
         if scene:
             scene()
+        self.icons.draw_area(icon_area)
         overlay = self.registry.page_hook(self.current_page, "overlay")
         if overlay:
             overlay()

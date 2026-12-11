@@ -30,13 +30,14 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
                              f"{value!r}; use one of {choices}") from None
 
     @staticmethod
-    def frame_style_setting(value):
-        """interaction.inventory.frame_style as a FrameStyle; an unknown name stops the game at load."""
+    def frame_style_setting(value, path="interaction.inventory.frame_style"):
+        """A frame style setting (interaction.inventory.frame_style, interaction.icons.frame_style) as a
+        FrameStyle; an unknown name stops the game at load."""
         try:
             return FrameStyle(value)
         except ValueError:
             choices = ", ".join(repr(str(s)) for s in FrameStyle)
-            raise ValueError(f"engine/config/game.json interaction.inventory.frame_style: unknown frame style "
+            raise ValueError(f"engine/config/game.json {path}: unknown frame style "
                              f"{value!r}; use one of {choices}") from None
 
     def __init__(self, config, save_dir=None):
@@ -59,7 +60,11 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
         # name at load); not saved.
         self.inventory_grid = inventory.get("grid", "2x4")
         # How the inventory's item area is framed (engine/display/icons.py FRAME_STYLES); not saved.
-        self.inventory_frame_style = self.frame_style_setting(inventory.get("frame_style", FrameStyle.SINGLE))
+        self.inventory_frame_style = self.frame_style_setting(inventory.get("frame_style", FrameStyle.LATTICE))
+        # How every other page's icon grid (menus, shop, guide, the menu row under a scene) is framed
+        # (engine/display/icons.py IconRenderer.page_area); not saved.
+        self.icon_frame_style = self.frame_style_setting(
+            interaction.get("icons", {}).get("frame_style", FrameStyle.LATTICE), "interaction.icons.frame_style")
         self.client_settings = {
             "visual_refresh_interval_ms": max(50, int(feedback.get("visual_refresh_interval_ms", 100))),
             "audio": interaction.get("audio", {})

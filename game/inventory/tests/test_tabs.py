@@ -11,8 +11,10 @@ from game.inventory.feature import GRIDS, TABS
 
 
 def engine_with_grid(grid, save_dir):
+    """The single frame style, whose frames these tests measure (the styles: test_frame_styles.py)."""
     config = load_config('game')
     config['interaction']['inventory']['grid'] = grid
+    config['interaction']['inventory']['frame_style'] = 'single'
     return GameEngine(config, save_dir=save_dir)
 
 

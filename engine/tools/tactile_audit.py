@@ -6,10 +6,12 @@
     python engine/tools/tactile_audit.py --symbol-set small --only inventory   # inventory pages, small symbols
     python engine/tools/tactile_audit.py --grid 2x3 --only inventory           # inventory pages, 2x3 grid
     python engine/tools/tactile_audit.py --frame-style lattice --only inventory # inventory pages, lattice
+    python engine/tools/tactile_audit.py --icon-frame-style single              # every other page's icons, single frames
 
 --symbol-set overrides engine/config/game.json interaction.inventory.symbol_set (big, narrow, small),
 --grid interaction.inventory.grid (2x4, 2x3) and --frame-style interaction.inventory.frame_style (single,
-double_side, double_side_out, none, lattice, cross, cross_mid) for the run; --only keeps the scenarios
+double_side, double_side_out, none, lattice, cross, cross_mid) for the run, and --icon-frame-style
+interaction.icons.frame_style (the same names) for every other page's icon grid; --only keeps the scenarios
 whose name contains the text. Uses a temporary save folder; never touches real saves. The shared test
 engine/tests/python/display/test_tactile_rules.py runs the same scenarios, and the inventory ones once
 per grid, symbol set and frame style.
@@ -368,10 +370,12 @@ def write_png(path, matrix, cell=12, boxes=()):
                            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def game_config(symbol_set=None, grid=None, frame_style=None):
-    """The game configuration, with interaction.inventory.symbol_set, .grid and .frame_style replaced
-    when given."""
+def game_config(symbol_set=None, grid=None, frame_style=None, icon_frame_style=None):
+    """The game configuration, with interaction.inventory.symbol_set, .grid and .frame_style, and
+    interaction.icons.frame_style, replaced when given."""
     config = load_config("game")
+    if icon_frame_style is not None:
+        config.setdefault("interaction", {}).setdefault("icons", {})["frame_style"] = str(FrameStyle(icon_frame_style))
     inventory = config.setdefault("interaction", {}).setdefault("inventory", {})
     if symbol_set is not None:
         inventory["symbol_set"] = str(SymbolSet(symbol_set))
@@ -382,9 +386,11 @@ def game_config(symbol_set=None, grid=None, frame_style=None):
     return config
 
 
-def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=None, frame_style=None):
+def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=None, frame_style=None,
+        icon_frame_style=None):
     """Check every scenario (only: those whose name contains this text) and return the problem count.
-    symbol_set, grid and frame_style override the inventory's symbol set, grid and frame style for the run."""
+    symbol_set, grid and frame_style override the inventory's symbol set, grid and frame style for the run;
+    icon_frame_style the frame style of every other page's icon grid."""
     total = 0
     if png_dir:
         Path(png_dir).mkdir(parents=True, exist_ok=True)
@@ -392,7 +398,7 @@ def run(show=False, out=print, png_dir=None, symbol_set=None, only=None, grid=No
         for number, (name, setup) in enumerate(all_scenarios(grid), 1):
             if only and only not in name:
                 continue
-            e = GameEngine(game_config(symbol_set, grid, frame_style), save_dir=tmp)
+            e = GameEngine(game_config(symbol_set, grid, frame_style, icon_frame_style), save_dir=tmp)
             try:
                 setup(e)
             except PageMissing:
@@ -424,11 +430,14 @@ def main():
                         help="inventory grid for this run (default: the one in engine/config/game.json)")
     parser.add_argument("--frame-style", choices=[str(s) for s in FrameStyle],
                         help="inventory frame style for this run (default: the one in engine/config/game.json)")
+    parser.add_argument("--icon-frame-style", choices=[str(s) for s in FrameStyle],
+                        help="frame style of every other page's icon grid (default: the one in engine/config/game.json)")
     parser.add_argument("--only", metavar="TEXT", help="check only the scenarios whose name contains TEXT")
     args = parser.parse_args()
     try:
         total = run(args.show, png_dir=args.png, symbol_set=args.symbol_set, only=args.only,
-                    grid=args.grid, frame_style=args.frame_style)
+                    grid=args.grid, frame_style=args.frame_style,
+                    icon_frame_style=args.icon_frame_style)
     except ValueError as error:                # a setting the game refuses at load
         print(error)
         return 2

@@ -83,9 +83,9 @@ class SymbolSet(StrEnum):
 
 
 class FrameStyle(StrEnum):
-    """How the inventory's item area is framed; engine/display/icons.py FRAME_STYLES maps each to its
-    drawing. Chosen by engine/config/game.json interaction.inventory.frame_style; only the inventory's
-    item entries and the gaps between them change (the tabs keep their boxes). Double-framed items keep
+    """How an icon grid is framed; engine/display/icons.py FRAME_STYLES maps each to its drawing.
+    Chosen by engine/config/game.json interaction.inventory.frame_style for the inventory's item area (the
+    tabs keep their boxes) and interaction.icons.frame_style for every other page's icon grid. Double-framed items keep
     their inner box in every style.
         SINGLE           the item frames as they always were (Frame.SINGLE / Frame.DOUBLE)
         DOUBLE_SIDE      the vertical sides drawn twice, growing inward (x0, x0+1, x1-1, x1)
