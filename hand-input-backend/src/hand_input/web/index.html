@@ -488,11 +488,17 @@
         };
       // Camera choice: the list is read when the page opens and on 목록 새로고침.
       const cameraSelect = document.querySelector("#camera-select");
+      // The choice is saved by name for the next start (START_WINDOWS.bat);
+      // 자동 선택으로 되돌리기 forgets it (automatic: OBS / iVCam / webcam).
       function showCameras(list) {
+        const saved = list.saved;
         const options = list.devices.map((d) => {
           const option = document.createElement("option");
           option.value = d.id;
-          option.textContent = d.name;
+          option.textContent =
+            saved && d.backend === saved.backend && d.device_name === saved.name
+              ? `${d.name} · 다음 실행에도 사용`
+              : d.name;
           return option;
         });
         if (!list.devices.some((d) => d.id === list.selected)) {
@@ -504,6 +510,13 @@
           option.textContent = c.device || `설정값: 카메라 ${c.index} (${c.backend})`;
           options.unshift(option);
         }
+        const automatic = document.createElement("option");
+        automatic.value = "auto";
+        automatic.disabled = !saved;
+        automatic.textContent = saved
+          ? "자동 선택으로 되돌리기"
+          : "다음 실행: 자동 선택 (저장된 카메라 없음)";
+        options.push(automatic);
         cameraSelect.replaceChildren(...options);
         cameraSelect.value = list.devices.some((d) => d.id === list.selected)
           ? list.selected
@@ -529,8 +542,10 @@
         }
       }
       cameraSelect.onchange = () =>
-        cameraSelect.value &&
-        cameraRequest("/camera/select", { id: cameraSelect.value });
+        cameraSelect.value === "auto"
+          ? cameraRequest("/camera/reset", {})
+          : cameraSelect.value &&
+            cameraRequest("/camera/select", { id: cameraSelect.value });
       document.querySelector("#camera-refresh").onclick = () =>
         cameraRequest("/camera/devices");
       cameraRequest("/camera/devices");

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from . import __version__
+from . import cameras as camera_choice
 from .cameras import list_cameras, selected_id
 from .protocol import TrackingFrame
 from .settings import Settings
@@ -33,7 +34,7 @@ class ZoomRequest(BaseModel):
     center_y: float = Field(default=0.5, ge=0, le=1)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, choice_file=None) -> FastAPI:
     settings = settings or Settings()
     service = TrackingService(settings)
 
@@ -85,6 +86,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await asyncio.to_thread(service.stop)
         return service.snapshot()
 
+    # Where the page's camera choice is saved for launcher/start.py (tests pass their own).
+    choice_file = Path(choice_file) if choice_file else camera_choice.CHOICE_FILE
+
     def camera_list(cameras):
         state = service.snapshot()
         return {
@@ -95,6 +99,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "backend": settings.camera.backend,
                 "device": settings.camera.device,
             },
+            # Opened by the launcher at the next start, when connected; None: automatic.
+            "saved": camera_choice.load_choice(choice_file),
             "camera": state["camera"],
             "error": state["error"],
         }
@@ -116,7 +122,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await asyncio.to_thread(
             service.select_camera, chosen["index"], chosen["backend"], chosen["device"]
         )
+        # Remembered by name for the next start; a camera without a name is not saved.
+        camera_choice.save_choice(chosen, choice_file)
         return camera_list(cameras)
+
+    @app.post("/camera/reset")
+    async def reset_choice():
+        # The launcher picks the camera automatically again at the next start;
+        # the camera in use now stays until then.
+        camera_choice.clear_choice(choice_file)
+        return camera_list(await asyncio.to_thread(list_cameras))
 
     @app.get("/camera/zoom")
     async def get_zoom():

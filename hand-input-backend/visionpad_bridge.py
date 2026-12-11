@@ -10,11 +10,11 @@ detail-description mode (the same as holding Shift).
 the camera runs and show whether it is on.
 
 Visionpad also controls the camera through this socket. It sends
-``{"type": "camera", "action": "list" | "start" | "stop" | "select", "id": ...}``
+``{"type": "camera", "action": "list" | "start" | "stop" | "select" | "reset", "id": ...}``
 and gets back ``{"type": "camera", "action": ..., "ok": ..., "devices": [...],
-"selected": ..., "camera": ..., "error": ...}``; the bridge forwards each command
-to the backend's HTTP API (/camera/devices, /camera/start, /camera/stop,
-/camera/select) on the upstream's host and port.
+"selected": ..., "saved": ..., "camera": ..., "error": ...}``; the bridge forwards
+each command to the backend's HTTP API (/camera/devices, /camera/start,
+/camera/stop, /camera/select, /camera/reset) on the upstream's host and port.
 
     .venv/bin/python tools/visionpad_bridge.py
 """
@@ -28,7 +28,7 @@ from urllib.request import Request, urlopen
 
 import websockets
 
-CAMERA_ACTIONS = ("list", "start", "stop", "select")
+CAMERA_ACTIONS = ("list", "start", "stop", "select", "reset")
 
 
 def convert(data):
@@ -96,7 +96,7 @@ def camera_command(base, message):
         return reply
     if action == "select":
         ok, result = backend_call(base, "POST", "/camera/select", {"id": str(message.get("id", ""))})
-    elif action in ("start", "stop"):
+    elif action in ("start", "stop", "reset"):
         ok, result = backend_call(base, "POST", f"/camera/{action}")
     else:
         ok, result = True, None

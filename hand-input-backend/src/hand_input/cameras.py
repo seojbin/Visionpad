@@ -8,13 +8,22 @@ of a device; metadata nodes are skipped). Opened by node, not by count.
 Elsewhere: indexes 0-3 without names, opened by OpenCV's default backend.
 
 Listing never opens a camera, so it is safe while one is running.
+
+The camera chosen in the web page is saved by name and backend (not by index,
+which changes when cameras are plugged in) in CHOICE_FILE, a local file that is
+not committed. launcher/start.py opens the saved camera when it is connected.
 """
 
 import ctypes
+import json
 from pathlib import Path
 import sys
 
 FALLBACK_COUNT = 4
+# hand-input-backend/camera_choice.json; listed in .gitignore.
+CHOICE_FILE = Path(__file__).resolve().parents[2] / "camera_choice.json"
+# Backends whose cameras have stable names; auto/msmf numbers are not saved.
+SAVED_BACKENDS = ("dshow", "v4l2")
 
 CLSID_SYSTEM_DEVICE_ENUM = "{62BE5D10-60EB-11D0-BD3B-00A0C911CE86}"
 IID_ICREATE_DEV_ENUM = "{29840822-5B84-11D0-BD3B-00A0C911CE86}"
@@ -145,12 +154,17 @@ def v4l2_devices(root=Path("/sys/class/video4linux")):
 
 
 def list_cameras(platform=sys.platform):
-    """Every camera, as {id, name, index, backend, device}; ids are stable per machine."""
+    """Every camera, as {id, name, device_name, index, backend, device}.
+
+    name is what the page shows; device_name is the bare device name the choice is
+    saved by ("" when the system gives none).
+    """
     if platform == "win32":
         return [
             {
                 "id": f"dshow:{index}",
                 "name": name or f"Camera {index}",
+                "device_name": name,
                 "index": index,
                 "backend": "dshow",
                 "device": "",
@@ -162,6 +176,7 @@ def list_cameras(platform=sys.platform):
             {
                 "id": node,
                 "name": f"{name} ({node})" if name else node,
+                "device_name": name,
                 "index": 0,
                 "backend": "v4l2",
                 "device": node,
@@ -169,7 +184,14 @@ def list_cameras(platform=sys.platform):
             for node, name in v4l2_devices()
         ]
     return [
-        {"id": f"auto:{index}", "name": f"Camera {index}", "index": index, "backend": "auto", "device": ""}
+        {
+            "id": f"auto:{index}",
+            "name": f"Camera {index}",
+            "device_name": "",
+            "index": index,
+            "backend": "auto",
+            "device": "",
+        }
         for index in range(FALLBACK_COUNT)
     ]
 
@@ -182,6 +204,50 @@ def selected_id(camera):
         # auto and msmf may number cameras differently; dshow matches the list.
         return f"dshow:{camera.index}" if camera.backend == "dshow" else None
     return f"auto:{camera.index}" if camera.backend == "auto" else None
+
+
+def load_choice(path=CHOICE_FILE):
+    """The saved camera as {name, backend}, or None (no file, unreadable or incomplete)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if (
+        isinstance(data, dict)
+        and isinstance(data.get("name"), str)
+        and data["name"]
+        and data.get("backend") in SAVED_BACKENDS
+    ):
+        return {"name": data["name"], "backend": data["backend"]}
+    return None
+
+
+def save_choice(camera, path=CHOICE_FILE):
+    """Save camera (a list_cameras entry) by name; None if it has no name to save it by."""
+    if not camera.get("device_name") or camera.get("backend") not in SAVED_BACKENDS:
+        return None
+    choice = {"name": camera["device_name"], "backend": camera["backend"]}
+    Path(path).write_text(json.dumps(choice, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return choice
+
+
+def clear_choice(path=CHOICE_FILE):
+    """Forget the saved camera: the launcher picks one automatically again."""
+    Path(path).unlink(missing_ok=True)
+
+
+def find_choice(cameras, choice):
+    """The first listed camera with the saved name and backend, or None."""
+    if not choice:
+        return None
+    return next(
+        (
+            c
+            for c in cameras
+            if c["backend"] == choice["backend"] and c.get("device_name") == choice["name"]
+        ),
+        None,
+    )
 
 
 if __name__ == "__main__":

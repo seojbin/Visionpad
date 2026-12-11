@@ -55,7 +55,8 @@ test('legacy frames work and a timeout ends manual selection',()=>{
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const reply=(socket,data)=>socket.onmessage({data:JSON.stringify({type:'camera',ok:true,error:null,...data})});
-const devices=[{id:'dshow:0',name:'USB <Web> Cam'},{id:'dshow:1',name:'OBS Virtual Camera'}];
+const devices=[{id:'dshow:0',name:'USB <Web> Cam',device_name:'USB <Web> Cam',backend:'dshow'},
+ {id:'dshow:1',name:'OBS Virtual Camera',device_name:'OBS Virtual Camera',backend:'dshow'}];
 
 test('the camera list is read on load and shows the camera in use',async()=>{
  const f=fixture();f.camera.onopen();
@@ -90,6 +91,32 @@ test('choosing a camera and refreshing send their commands',async()=>{
  reply(refresh,{action:'list',devices:[devices[0]],selected:'dshow:1',configured:{index:1,backend:'dshow',device:''},camera:'running'});await tick();
  assert.match(select.innerHTML,/^<option value="" disabled>Configured camera 1 \(dshow\)/);
  assert.equal(select.value,'');
+});
+
+test('a chosen camera is saved for the next start and shown in the list',async()=>{
+ const f=fixture();f.camera.onopen();reply(f.camera,{action:'list',devices,selected:'dshow:0',saved:null,camera:'running'});await tick();
+ const select=f.elements.get('camera-select');
+ // Nothing saved: the automatic entry is there but cannot be chosen.
+ assert.match(select.innerHTML,/<option value="auto" disabled>Automatic at start \(no saved camera\)<\/option>$/);
+ select.value='dshow:1';select.handlers.change();const chosen=f.sockets.at(-1);chosen.onopen();
+ reply(chosen,{action:'select',devices,selected:'dshow:1',saved:{name:'OBS Virtual Camera',backend:'dshow'},camera:'running'});await tick();
+ assert.equal(f.elements.get('camera-status').textContent,'Camera on · Saved for the next start');
+ assert.match(select.innerHTML,/OBS Virtual Camera · used at next start<\/option>/);
+ assert.doesNotMatch(select.innerHTML,/Cam · used at next start/);
+ assert.match(select.innerHTML,/<option value="auto">Reset to automatic<\/option>$/);
+});
+
+test('reset to automatic forgets the saved camera and keeps the camera in use',async()=>{
+ const f=fixture();f.camera.onopen();
+ reply(f.camera,{action:'list',devices,selected:'dshow:1',saved:{name:'OBS Virtual Camera',backend:'dshow'},camera:'running'});await tick();
+ const select=f.elements.get('camera-select');select.value='auto';select.handlers.change();
+ const reset=f.sockets.at(-1);reset.onopen();assert.deepEqual(reset.sent,[{type:'camera',action:'reset'}]);
+ assert.equal(f.elements.get('camera-status').textContent,'Resetting to automatic…');
+ reply(reset,{action:'reset',devices,selected:'dshow:1',saved:null,camera:'running'});await tick();
+ assert.equal(select.value,'dshow:1');
+ assert.doesNotMatch(select.innerHTML,/used at next start/);
+ assert.match(select.innerHTML,/<option value="auto" disabled>/);
+ assert.equal(f.elements.get('camera-status').textContent,'Camera on · Automatic choice from the next start');
 });
 
 test('an unreachable server or a failed command is reported and the controls come back',async()=>{

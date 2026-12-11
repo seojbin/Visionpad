@@ -200,7 +200,11 @@ if(typeof document!=='undefined'){
         // A camera set by the config or launcher that is not in the list (auto backend, or unplugged).
         const first=!devices.length?'<option value="" disabled>No cameras found</option>'
             :listed?'':`<option value="" disabled>${escapeHtml(c.device||`Configured camera ${c.index} (${c.backend})`)}</option>`;
-        cameraSelect.innerHTML=first+devices.map(d=>`<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+        // The choice is saved by name for the next start; this option forgets it (automatic: OBS / iVCam / webcam).
+        const automatic=list.saved?'<option value="auto">Reset to automatic</option>'
+            :'<option value="auto" disabled>Automatic at start (no saved camera)</option>';
+        const saved=d=>list.saved&&d.backend===list.saved.backend&&d.device_name===list.saved.name;
+        cameraSelect.innerHTML=first+devices.map(d=>`<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}${saved(d)?' · used at next start':''}</option>`).join('')+automatic;
         cameraSelect.value=listed?list.selected:'';
     }
     // One short-lived socket per command, so the controls work while hand tracking is disconnected.
@@ -225,12 +229,17 @@ if(typeof document!=='undefined'){
         finally{cameraBusy=false;for(const control of [cameraSelect,cameraRefresh,cameraPower])control.disabled=false;}
         if(reply.devices)showCameraList(reply);
         if(reply.camera)showCamera(reply.camera,reply.error);
-        if(!reply.ok)cameraStatus.textContent=reply.error||'The camera command failed.';
+        if(!reply.ok){cameraStatus.textContent=reply.error||'The camera command failed.';return;}
+        if(action==='select')cameraStatus.textContent+=reply.saved?' · Saved for the next start':' · Not saved (this camera has no name)';
+        if(action==='reset')cameraStatus.textContent+=' · Automatic choice from the next start';
     }
     if(cameraControls){
         cameraPower.addEventListener('click',()=>runCamera(cameraOn?'stop':'start',{},cameraOn?'Turning the camera off…':'Turning the camera on…'));
         cameraRefresh.addEventListener('click',()=>runCamera('list',{},'Looking for cameras…'));
-        cameraSelect.addEventListener('change',()=>{if(cameraSelect.value)runCamera('select',{id:cameraSelect.value},'Switching camera…');});
+        cameraSelect.addEventListener('change',()=>{
+            if(cameraSelect.value==='auto')runCamera('reset',{},'Resetting to automatic…');
+            else if(cameraSelect.value)runCamera('select',{id:cameraSelect.value},'Switching camera…');
+        });
         runCamera('list',{},'Looking for cameras…');
     }
 

@@ -15,8 +15,15 @@ bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
 
 LISTED = [
-    {"id": "dshow:0", "name": "Webcam", "index": 0, "backend": "dshow", "device": ""},
-    {"id": "dshow:1", "name": "OBS Virtual Camera", "index": 1, "backend": "dshow", "device": ""},
+    {"id": "dshow:0", "name": "Webcam", "device_name": "Webcam", "index": 0, "backend": "dshow", "device": ""},
+    {
+        "id": "dshow:1",
+        "name": "OBS Virtual Camera",
+        "device_name": "OBS Virtual Camera",
+        "index": 1,
+        "backend": "dshow",
+        "device": "",
+    },
 ]
 
 
@@ -67,10 +74,10 @@ def test_select_while_running_restarts_on_the_new_camera():
     assert calls == [("stop", 0), ("start", 1)]
 
 
-def test_api_lists_and_selects_listed_cameras_only(monkeypatch):
+def test_api_lists_and_selects_listed_cameras_only(monkeypatch, tmp_path):
     monkeypatch.setattr(app_module, "list_cameras", lambda: LISTED)
     monkeypatch.setattr(app_module, "selected_id", lambda c: f"dshow:{c.index}")
-    app = app_module.create_app(Settings())
+    app = app_module.create_app(Settings(), choice_file=tmp_path / "camera_choice.json")
     with TestClient(app) as client:
         listed = client.get("/camera/devices").json()
         assert listed["devices"] == LISTED

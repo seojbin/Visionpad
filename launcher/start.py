@@ -113,8 +113,42 @@ def iphone_connected():
     return count.isdigit() and int(count) > 0
 
 
-def camera_arguments(source):
-    """windows_runner.py arguments that open the camera for source: android, iphone or webcam."""
+def saved_camera_arguments(choice_file=None):
+    """windows_runner.py arguments for the camera saved in the web page's camera list.
+
+    None when nothing is saved, or when the saved camera is not connected (said in
+    the log): the caller then picks one automatically.
+    """
+    choice = dshow_cameras.load_choice(choice_file or dshow_cameras.CHOICE_FILE)
+    if not choice:
+        return None
+    try:
+        cameras = dshow_cameras.list_cameras()
+    except OSError as error:
+        print(f"Could not list cameras ({error}).", flush=True)
+        cameras = []
+    camera = dshow_cameras.find_choice(cameras, choice)
+    if camera is None:
+        print(
+            f'Saved camera "{choice["name"]}" ({choice["backend"]}) is not connected: '
+            "choosing automatically.",
+            flush=True,
+        )
+        return None
+    print(f"Hand tracking uses the saved camera: {camera['name']}", flush=True)
+    if camera["backend"] == "v4l2":
+        return ["--camera-backend", "v4l2", "--camera-device", camera["device"]]
+    return ["--camera-index", camera["index"], "--camera-backend", camera["backend"]]
+
+
+def camera_arguments(source, choice_file=None):
+    """windows_runner.py arguments that open the camera for source: android, iphone or webcam.
+
+    The camera saved in the web page comes first, if it is connected.
+    """
+    saved = saved_camera_arguments(choice_file)
+    if saved is not None:
+        return saved
     if not WINDOWS:
         # scrcpy writes to the loopback node; otherwise the config's index 0 is the webcam.
         return ["--camera-device", phone_usb.V4L2_DEVICE] if source == "android" else []
