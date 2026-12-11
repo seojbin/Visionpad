@@ -90,15 +90,15 @@ class FrameStyleSettingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
 
-    def test_the_default_is_single_and_every_style_has_a_drawing(self):
-        self.assertEqual(load_config("game")["interaction"]["inventory"]["frame_style"], "single")
+    def test_the_default_is_lattice_and_every_style_has_a_drawing(self):
+        self.assertEqual(load_config("game")["interaction"]["inventory"]["frame_style"], "lattice")
         self.assertEqual(set(FRAME_STYLES), set(FrameStyle))
         self.assertEqual([str(s) for s in FrameStyle], ["single", "double_side", "double_side_out", "none",
                                                         "lattice", "cross", "cross_mid"])
         config = load_config("game")
         del config["interaction"]["inventory"]["frame_style"]
         e = GameEngine(config, save_dir=self.temp.name)               # missing: the default
-        self.assertEqual(e.inventory_frame_style, FrameStyle.SINGLE)
+        self.assertEqual(e.inventory_frame_style, FrameStyle.LATTICE)
 
     def test_an_unknown_style_name_stops_the_game_at_load(self):
         for name in ("double", "Single", "", None):
