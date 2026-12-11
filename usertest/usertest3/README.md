@@ -12,7 +12,7 @@ Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see t
 
 | kind | source | pins |
 |---|---|---|
-| `capture` | `{branch, commit, page, prepare?}` | `page` (a `tactile_audit` scenario name, or a list for several pages) rendered by **that commit's own engine**: `git archive` of its `engine/` and `game/` in a temporary folder, run in its own process (as `usertest2/tools/build_inventory.py` does). `prepare` steps run first (`common/build/runner.py` `PREPARE`: `adopt_cat`, `houseplant_flower`). `random` is seeded with 1 before the engine is built and again before the steps, so what the engine places at start-up (the day's mine rocks) is the same in every build. |
+| `capture` | `{branch, commit, page, prepare?, settings?}` | `page` (a `tactile_audit` scenario name, or a list for several pages) rendered by **that commit's own engine**: `git archive` of its `engine/` and `game/` in a temporary folder, run in its own process (as `usertest2/tools/build_inventory.py` does). `prepare` steps run first (`common/build/runner.py` `PREPARE`: `adopt_cat`, `houseplant_flower`). `settings` (`--setting PATH=VALUE`, repeatable) replace values in that commit's `engine/config/game.json` before its engine starts, for what the game chooses by setting rather than by branch: `{"interaction.inventory.frame_style": "lattice"}`. The value is read as JSON when it parses, otherwise kept as text; a path that is not in that commit's `game.json` stops the build. A capture without settings loads the config as it is. `random` is seeded with 1 before the engine is built and again before the steps, so what the engine places at start-up (the day's mine rocks) is the same in every build. |
 | `transform` | `{from: "<group>/<id>", transforms: [...]}` | Another page version with pin transforms applied in order (`common/build/transforms.py`, copied from `usertest2/tools/build_test2.py`): `outline_furniture`, `menu_top`. |
 | `iconset` | `{commit, symbols: [{name, label?, rows?}], frame}` | The symbols in the game's 3 × 4 slots (that commit's `IconGrid`), frame `single`, `double_side` or `none`; `rows` replaces a symbol's drawing. Used by the kinds test. |
 | `live` | reserved | A pinned, playable engine. In the schema only; the build refuses it. |
@@ -39,6 +39,10 @@ The game change behind a new version lives on its own branch, `ut3/<group>/<id>`
        --commit ut3/map/big-arrows --branch ut3/map/big-arrows `
        --page pasture --page farm --page home --page village --page mine --page "fishing lake" `
        --prepare adopt_cat --name "큰 화살표" --description "출구 화살표 확대"
+   # capture with a game setting instead of a branch (repeat --setting for several)
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group frames --id lattice --kind capture `
+       --commit main --branch main --setting interaction.inventory.frame_style=lattice `
+       --page "inventory, every item owned: Food page 1" --name "격자"
    # transform of an existing page version
    .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group map --id big-arrows-top --kind transform `
        --from map/big-arrows --transform menu_top --name "큰 화살표 · 메뉴 상단"

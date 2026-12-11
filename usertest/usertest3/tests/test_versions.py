@@ -86,6 +86,69 @@ class FixtureLibraryTests(unittest.TestCase):
                 self.assertEqual(len(frames["slots"]), 12)
 
 
+class SettingsTests(unittest.TestCase):
+    """capture --setting PATH=VALUE: stored as source.settings and applied to that commit's game.json."""
+    PAGE = "inventory, every item owned: Food page 1"
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory(prefix="ut3-test-")
+        self.lib = library.Library(self.folder.name)
+        self.commit = library.Library(FIXTURES).load("fixture-display", "base")["commit"]
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_values_are_json_when_they_parse_and_text_otherwise(self):
+        build = tool("build")
+        self.assertEqual(build.settings_of(["a.b=2", "a.c=true", "a.d=lattice", 'a.e="7"', "a.f=[1, 2]", "a.g=x=y"]),
+                         {"a.b": 2, "a.c": True, "a.d": "lattice", "a.e": "7", "a.f": [1, 2], "a.g": "x=y"})
+        for bad in ("lattice", "=lattice"):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                build.settings_of([bad])
+
+    def test_only_captures_take_settings_and_the_paths_are_checked(self):
+        build = tool("build")
+        with self.assertRaisesRegex(SystemExit, "captures only"):
+            build.main(["--versions", self.folder.name, "--group", "g", "--id", "t", "--kind", "transform",
+                        "--from", "g/x", "--transform", "menu_top", "--setting", "a.b=1"])
+        version = {"id": "v", "group": "g", "name": "v", "description": "", "kind": "capture", "build_options": {},
+                   "created": "", "status": "candidate", "commit": "0" * 40, "frames_sha256": "",
+                   "source": {"branch": "", "commit": "0" * 40, "page": "home", "settings": {"a b": 1}}}
+        with self.assertRaisesRegex(schema.VersionError, "settings"):
+            schema.check(version)
+
+    def test_the_request_carries_settings_only_when_there_are_some(self):
+        from unittest import mock
+        page = {"name": "p", "dots": ["0" * 60] * 40, "objects": []}
+        with mock.patch.object(library.snapshot, "render", return_value={"pages": [page]}) as render:
+            self.lib.build("g", "plain", "capture", {"branch": "", "commit": "HEAD", "page": "home"})
+            self.lib.build("g", "set", "capture", {"branch": "", "commit": "HEAD", "page": "home",
+                                                   "settings": {"interaction.inventory.frame_style": "none"}})
+        self.assertEqual(render.call_args_list[0].args[1], {"kind": "capture", "page": ["home"], "prepare": []})
+        self.assertEqual(render.call_args_list[1].args[1]["settings"], {"interaction.inventory.frame_style": "none"})
+        self.assertNotIn("settings", self.lib.load("g", "plain")["source"])
+
+    def test_a_setting_changes_the_captured_pins(self):
+        build = tool("build")
+        for vid, style in (("single", "single"), ("lattice", "lattice")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                build.main(["--versions", self.folder.name, "--group", "frames", "--id", vid, "--kind", "capture",
+                            "--commit", self.commit, "--page", self.PAGE,
+                            "--setting", f"interaction.inventory.frame_style={style}"])
+        single, single_frames = self.lib.load("frames", "single", frames=True)
+        lattice, lattice_frames = self.lib.load("frames", "lattice", frames=True)
+        self.assertEqual(lattice["source"]["settings"], {"interaction.inventory.frame_style": "lattice"})
+        self.assertNotEqual(single_frames["pages"][0]["dots"], lattice_frames["pages"][0]["dots"])
+        self.assertEqual([o.get("label") for o in single_frames["pages"][0]["objects"]],
+                         [o.get("label") for o in lattice_frames["pages"][0]["objects"]])
+
+    def test_an_unknown_setting_stops_the_build(self):
+        with self.assertRaisesRegex(ValueError, "unknown setting 'interaction.inventory.no_such'"):
+            self.lib.build("frames", "x", "capture", {"branch": "", "commit": self.commit, "page": self.PAGE,
+                                                      "settings": {"interaction.inventory.no_such": 1}})
+        self.assertFalse(self.lib.exists("frames", "x"))
+
+
 class TransformTests(unittest.TestCase):
     """The pin transforms on a small drawn page."""
     def page(self):
