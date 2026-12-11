@@ -19,3 +19,6 @@ calibration.local.json
 calibration.local.json.tmp
 .test-tmp*/
 *.download
+
+# Camera chosen in the web page (saved by name for launcher/start.py); per machine.
+camera_choice.json

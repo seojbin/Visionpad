@@ -5,7 +5,7 @@ scrcpy_path = ''
 # Empty = the one connected USB phone. Set adb serial if multiple devices exist.
 serial = ''
 # Empty = first back camera. The original Linux script used camera_id = '2'.
-# IDs are phone-specific: use LIST_PHONE_CAMERAS.bat before changing this.
+# IDs are phone-specific: run python launcher/phone_usb.py --list-cameras before changing this.
 camera_id = ''
 size = '1280x720'
 fps = 30

@@ -103,6 +103,9 @@ python -m venv .venv
 | `GET /health` | 서버 응답 확인. 추적 준비와 별개 |
 | `POST /camera/start` | 카메라 작업 시작 |
 | `POST /camera/stop` | 카메라 중지·좌표 비우기 |
+| `GET /camera/devices` | 연결된 카메라 목록(요청마다 새로 읽음)과 현재 선택·상태 |
+| `POST /camera/select` | `{"id":"dshow:1"}`처럼 목록의 카메라로 전환. 실행 중이면 새 카메라로 재시작. 카메라 이름과 백엔드를 `camera_choice.json`에 저장하여 다음 실행(`START_WINDOWS.bat`, 또는 런처 없이 `windows_runner.py`·`python -m hand_input`)에도 사용. 연결되어 있지 않으면 설정 파일의 카메라 |
+| `POST /camera/reset` | 저장한 카메라를 지우고 다음 실행부터 자동 선택(OBS / iVCam / 웹캠). 지금 쓰는 카메라는 그대로 |
 | `POST /calibration/reset` | 보정 초기화 |
 | `POST /calibration/capture` | 보정용 정지 영상과 토큰 생성 |
 | `POST /calibration/region` | 정지 영상의 네 점을 상대 좌표로 저장 |

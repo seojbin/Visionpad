@@ -8,6 +8,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from . import __version__
+from . import cameras as camera_choice
+from .cameras import list_cameras, selected_id
 from .protocol import TrackingFrame
 from .settings import Settings
 from .service import TrackingService
@@ -22,13 +24,17 @@ class SwipeToggleRequest(BaseModel):
     enabled: bool
 
 
+class CameraSelectRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
+
+
 class ZoomRequest(BaseModel):
     zoom: float = Field(ge=1, le=4, allow_inf_nan=False)
     center_x: float = Field(default=0.5, ge=0, le=1)
     center_y: float = Field(default=0.5, ge=0, le=1)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, choice_file=None) -> FastAPI:
     settings = settings or Settings()
     service = TrackingService(settings)
 
@@ -79,6 +85,53 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def stop():
         await asyncio.to_thread(service.stop)
         return service.snapshot()
+
+    # Where the page's camera choice is saved for launcher/start.py (tests pass their own).
+    choice_file = Path(choice_file) if choice_file else camera_choice.CHOICE_FILE
+
+    def camera_list(cameras):
+        state = service.snapshot()
+        return {
+            "devices": cameras,
+            "selected": selected_id(settings.camera),
+            "configured": {
+                "index": settings.camera.index,
+                "backend": settings.camera.backend,
+                "device": settings.camera.device,
+            },
+            # Opened by the launcher at the next start, when connected; None: automatic.
+            "saved": camera_choice.load_choice(choice_file),
+            "camera": state["camera"],
+            "error": state["error"],
+        }
+
+    @app.get("/camera/devices")
+    async def devices():
+        # Listed fresh on every request; listing never opens a camera.
+        return camera_list(await asyncio.to_thread(list_cameras))
+
+    @app.post("/camera/select")
+    async def select(request: CameraSelectRequest):
+        cameras = await asyncio.to_thread(list_cameras)
+        chosen = next((c for c in cameras if c["id"] == request.id), None)
+        if chosen is None:
+            raise HTTPException(
+                status_code=404,
+                detail="That camera is no longer connected. Refresh the list.",
+            )
+        await asyncio.to_thread(
+            service.select_camera, chosen["index"], chosen["backend"], chosen["device"]
+        )
+        # Remembered by name for the next start; a camera without a name is not saved.
+        camera_choice.save_choice(chosen, choice_file)
+        return camera_list(cameras)
+
+    @app.post("/camera/reset")
+    async def reset_choice():
+        # The launcher picks the camera automatically again at the next start;
+        # the camera in use now stays until then.
+        camera_choice.clear_choice(choice_file)
+        return camera_list(await asyncio.to_thread(list_cameras))
 
     @app.get("/camera/zoom")
     async def get_zoom():
