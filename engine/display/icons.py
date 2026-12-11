@@ -608,9 +608,9 @@ def symbols_too_wide(style, area, drawings):
     return result
 
 
-# Inventory frame style -> drawing (engine/items FrameStyle; engine/config/game.json
-# interaction.inventory.frame_style). Only the inventory's item entries and the gaps between them use a
-# style other than SINGLE; the symbols inside come from SYMBOL_SETS as before.
+# Frame style -> drawing (engine/items FrameStyle). The inventory's item area follows
+# engine/config/game.json interaction.inventory.frame_style; every other page's icon grid follows
+# interaction.icons.frame_style (IconRenderer.page_area). The symbols inside come from SYMBOL_SETS as before.
 FRAME_STYLES = {
     FrameStyle.SINGLE: FrameStyleDrawing(item_single),
     FrameStyle.DOUBLE_SIDE: FrameStyleDrawing(item_double_side, side_lines=double_side_lines),
@@ -645,6 +645,21 @@ class IconRenderer:
     def __init__(self, engine):
         self.engine = engine
         self.dotpad = engine.dotpad
+        self.check_frame_fit(getattr(engine, 'icon_frame_style', FrameStyle.SINGLE))
+
+    @staticmethod
+    def check_frame_fit(style):
+        """Refuse (at load) an interaction.icons.frame_style whose doubled sides leave too little room in
+        the 13 x 11 grid slots for the shared symbols (one lowered pin each side): double_side."""
+        grid = IconGrid()
+        rx, ry = (grid.width - 1) // 2, (grid.height - 1) // 2
+        cells = tuple((x - rx, y - ry, x + rx, y + ry)
+                      for x, y in (grid.slot(r, c) for r in range(grid.rows) for c in range(grid.columns)))
+        too_wide = symbols_too_wide(style, ItemArea(cells), dict(SYMBOLS))
+        if too_wide:
+            names = ", ".join(f"{name} ({width} pins)" for name, width in sorted(too_wide.items()))
+            raise ValueError(f"engine/config/game.json interaction.icons.frame_style: {str(style)!r} leaves too "
+                             f"little room in the 13 x 11 icon frames for {names}; choose another style")
 
     @property
     def types(self):
@@ -701,21 +716,80 @@ class IconRenderer:
         if symbol:
             self.pattern(obj['x'], obj['y'], self.PATTERNS.get(symbol, ()))
 
-    def draw(self, obj):
-        if obj.get('type') not in self.types: return False
+    def _shown(self, obj):
+        """The object is drawn as an icon (its type is one, and its feature does not skip it)."""
+        if obj.get('type') not in self.types:
+            return False
         skip = self.engine.registry.icon_skips.get(obj.get('type'))
-        if skip and skip(obj):
+        return not (skip and skip(obj))
+
+    def _own_frame(self, obj):
+        """The feature's frame drawing for this object (the inventory's item entries), or None."""
+        framer = self.engine.registry.icon_frames.get(obj.get('type'))
+        return framer(obj) if framer else None
+
+    def page_area(self, objects):
+        """The icon grid area of a page for interaction.icons.frame_style: a PageArea over the shared
+        grid's rows that hold an icon, across all of its columns (so empty slots in those rows are
+        framed as empty cells, as the inventory frames every cell), or None when the style is SINGLE or
+        no icon sits on a grid slot. Icons that draw their own frame (the inventory's entries) and
+        icons off the grid (the map's guide button) are left out and keep their frames. On a page with
+        a scene the divider band above the menu row is kept clear."""
+        style = getattr(self.engine, 'icon_frame_style', FrameStyle.SINGLE)
+        if FrameStyle(style) == FrameStyle.SINGLE:
+            return None
+        grid = IconGrid()
+        width, height = self.dotpad.width, self.dotpad.height
+        slots = {grid.slot(r, c, width, height): (r, c) for r in range(grid.rows) for c in range(grid.columns)}
+        members, rows = set(), set()
+        for obj in objects:
+            if obj.get('x') is None or not self._shown(obj) or self._own_frame(obj):
+                continue
+            slot = slots.get((obj['x'], obj['y']))
+            if slot is None or (obj.get('width'), obj.get('height')) != (grid.width, grid.height):
+                continue
+            members.add(obj['id'])
+            rows.add(slot[0])
+        if not members:
+            return None
+        rx, ry = (grid.width - 1) // 2, (grid.height - 1) // 2
+        cells = tuple((x - rx, y - ry, x + rx, y + ry)
+                      for (x, y), (r, _) in sorted(slots.items(), key=lambda s: s[1]) if r in rows)
+        keep_clear = ()
+        if self.engine.registry.page_hook(self.engine.current_page, 'scene') is not None:
+            keep_clear = ((0, 0, width - 1, DIVIDER_ROWS[-1]),)
+        return PageArea(FrameStyle(style), ItemArea(cells, keep_clear=keep_clear, width=width), frozenset(members))
+
+    def draw_area(self, page_area):
+        """The style's lines between the cells (lattice, crosses), once per page; nothing for the rest."""
+        if page_area is not None and FRAME_STYLES[page_area.style].area:
+            FRAME_STYLES[page_area.style].area(self.dotpad, page_area.area)
+
+    def draw(self, obj, page_area=None):
+        """Draw one icon: the feature's own frame if it has one, the page's frame style if the icon is in
+        page_area (IconRenderer.page_area), else the shared frame (FRAMES); then its symbol."""
+        if not self._shown(obj):
             return False
         spec = self.spec(obj)
         rows = spec.pattern or self.PATTERNS.get(spec.symbol, ())
-        framer = self.engine.registry.icon_frames.get(obj.get('type'))
-        draw_frame = framer(obj) if framer else None
+        draw_frame = self._own_frame(obj)
         if draw_frame:
             draw_frame(self.dotpad, obj, spec.frame, rows)
+        elif page_area is not None and obj.get('id') in page_area.members:
+            FRAME_STYLES[page_area.style].item(self.dotpad, obj, spec.frame, rows, page_area.area)
         else:
             self.frame(obj, spec.frame)
         self.pattern(obj['x'], obj['y'], rows)
         return True
+
+
+@dataclass(frozen=True)
+class PageArea:
+    """One page's icon grid under a frame style (IconRenderer.page_area): the style, its ItemArea and
+    the ids of the icons drawn in that style."""
+    style: FrameStyle
+    area: ItemArea
+    members: frozenset
 
 
 class IconLayout:
