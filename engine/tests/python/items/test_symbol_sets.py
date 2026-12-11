@@ -44,7 +44,10 @@ def pins(rows):
 
 
 def inside(obj, x, y):
-    """(x, y) is inside the object's box, not on its edge."""
+    """(x, y) is inside the object's box, not on its edge. An inventory tab's box (13 x 7) is its symbol's
+    rows, with no top or bottom edge (browser-style tabs, game/inventory draw_tab): every row counts."""
+    if obj.get("type") == "inventory_tab":
+        return abs(x - obj["x"]) < obj["width"] // 2 and abs(y - obj["y"]) <= obj["height"] // 2
     return abs(x - obj["x"]) < obj["width"] // 2 and abs(y - obj["y"]) < obj["height"] // 2
 
 

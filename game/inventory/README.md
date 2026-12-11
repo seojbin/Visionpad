@@ -1,6 +1,6 @@
 # Inventory
 
-The F2 item pages, built from the item registry (`engine/items`): four tabs on the grid's top row, the items below them in the chosen grid layout: eight per page in `2x4` (default) or six in `2x3` (see [Grid layouts](#grid-layouts); tabs follow the `CATEGORY_STYLE` page groups). Food and usable items can be used from here.
+The F2 item pages, built from the item registry (`engine/items`): four browser-style tabs in a strip across the top of the pad, the items below them in the chosen grid layout: eight per page in `2x4` (default) or six in `2x3` (see [Grid layouts](#grid-layouts); tabs follow the `CATEGORY_STYLE` page groups). Food and usable items can be used from here.
 
 | Item | Value |
 |---|---|
@@ -23,7 +23,7 @@ The F2 item pages, built from the item registry (`engine/items`): four tabs on t
 
 ## Gameplay
 
-Tabs, left to right (user test 2; the icon lab's tab design): (1) food, gold always first; (2) seeds and crops; (3) fish and minerals; (4) tools: usable items (vouchers, gold tool kits), special supplies (fertilizer, animal feed, special feed, plant nutrient, pet medicine), tools and products (wood, egg, wool). The tabs take the grid's top row (13x11 boxes with the tab symbol: pot, seed, mineral, tool); the selected tab's bottom line is open onto the items, the others are closed boxes, two lowered pins apart. The rows below hold up to eight items (`2x4`) or six (`2x3`); a tab with more continues on its next page; nothing is dropped. Pages are numbered across all tabs (the page bar under the pad shows the page out of all pages). Selecting a tab opens its first page and says "<tab>. Page 1 of N." (or just the tab name); a page turn into another tab names that tab. Empty items are hidden and a tab with nothing to show has no page: its tab says "empty" and selecting it says "<tab>. No items." Left and right turn pages when a page exists in that direction. Left at the first page and Right at the last page return to the current region; with one page, both arrows return. F2 also closes the inventory and F1 switches to the map.
+Tabs, left to right (user test 2; the icon lab's tab design): (1) food, gold always first; (2) seeds and crops; (3) fish and minerals; (4) tools: usable items (vouchers, gold tool kits), special supplies (fertilizer, animal feed, special feed, plant nutrient, pet medicine), tools and products (wood, egg, wool). The tabs are browser-style, in a strip across the top of the pad (rows 0–8): the tab symbols (pot, seed, mineral, tool) centred at x 7, 22, 37, 52, y 3 (rows 0–6), and one line across the whole pad on row 8, open under the selected tab. The selected tab draws its two sides (x = centre ± 6, rows 0–8, no top line) and the line; the other tabs are their symbols alone, above the line. Each tab object is 13x7 with a 13x9 hit box, off the shared grid (`skip_grid`), with `grid_row` 0 and its column for the companion window. The rows below hold up to eight items (`2x4`) or six (`2x3`); a tab with more continues on its next page; nothing is dropped. Pages are numbered across all tabs (the page bar under the pad shows the page out of all pages). Selecting a tab opens its first page and says "<tab>. Page 1 of N." (or just the tab name); a page turn into another tab names that tab. Empty items are hidden and a tab with nothing to show has no page: its tab says "empty" and selecting it says "<tab>. No items." Left and right turn pages when a page exists in that direction. Left at the first page and Right at the last page return to the current region; with one page, both arrows return. F2 also closes the inventory and F1 switches to the map.
 
 ## Grid layouts
 
@@ -31,8 +31,8 @@ Tabs, left to right (user test 2; the icon lab's tab design): (1) food, gold alw
 
 | Grid | Items |
 |---|---|
-| `2x4` (default) | eight per page, two rows of four in the shared 13x11 grid's second and third rows; every page is pin for pin what it was before the setting existed |
-| `2x3` | six per page, two rows of three in their own 19x13 frames (columns x 0–18, 20–38, 40–58; rows y 13–25, 27–39), one lowered pin between frames and under the tabs; off the shared grid (`skip_grid`), each entry carries `grid_row`/`grid_column`/`grid_slot` for the companion window's card grid. User test 3 version `inventory/grid-2x3` (commit `402d430`, tag `usertest3-inventory-grid-2x3`) |
+| `2x4` (default) | eight per page, two rows of four in their own 13x13 frames (columns x 1–13, 16–28, 31–43, 46–58; rows y 11–23, 26–38; double-framed items the same size), two lowered rows under the tab line; off the shared grid (`skip_grid`), each entry carries `grid_row`/`grid_column`/`grid_slot` for the companion window's card grid |
+| `2x3` | six per page, two rows of three in their own 19x13 frames (columns x 0–18, 20–38, 40–58; rows y 13–25, 27–39), one lowered pin between frames and four lowered rows under the tab line; off the shared grid (`skip_grid`), each entry carries `grid_row`/`grid_column`/`grid_slot` for the companion window's card grid. User test 3 version `inventory/grid-2x3` (commit `402d430`, tag `usertest3-inventory-grid-2x3`) |
 
 To check a layout: `python engine/tools/tactile_audit.py --grid 2x3 --only inventory` (combine with `--symbol-set`).
 
@@ -46,7 +46,7 @@ To check a layout: `python engine/tools/tactile_audit.py --grid 2x3 --only inven
 | `narrow` | user test 2's narrow-frame drawings: crop, mineral, pot and bag redrawn 7x7, fish and bed as in `small`; symbols already at most 7 wide stay as in `big` |
 | `small` | the first drawings, from before the frames grew (commit `d1cb834`, at most 7x5) |
 
-Scope: the item entries (objects of type `resource` whose id starts with `inventory_`) while the inventory page is open, and the tab symbols above them (pot, seed, mineral, tool), so a tab and its items show the same drawing. The tab boxes stay as they are. The flower seed choice (also `resource` objects), the shop and every other page always use `big`; with `big`, every page is pin for pin what it was before the setting existed. To check a set: `python engine/tools/tactile_audit.py --symbol-set small --only inventory` (add `--png DIR` for pictures).
+Scope: the item entries (objects of type `resource` whose id starts with `inventory_`) while the inventory page is open, and the tab symbols above them (pot, seed, mineral, tool), so a tab and its items show the same drawing. The tab strip's sides and line stay as they are. The flower seed choice (also `resource` objects), the shop and every other page always use `big`; with `big`, every page is pin for pin what it was before the setting existed. To check a set: `python engine/tools/tactile_audit.py --symbol-set small --only inventory` (add `--png DIR` for pictures).
 
 ## Frame styles
 
@@ -60,11 +60,11 @@ Scope: the item entries (objects of type `resource` whose id starts with `invent
 | `none` | no frames |
 | `lattice` | no frames; one line in every gap between cells, a `#` over the item area with no outer border |
 | `cross` | no frames; a + with arm 2 where four cells meet (2x4: three, 2x3: two) |
-| `cross_mid` | like `cross`, with the longest arm (at most 5) that keeps one lowered pin from every symbol of any set, every inner box and the tabs, and from the other crosses (`ItemArea.cross_arm`): 5 in both grids |
+| `cross_mid` | like `cross`, with the longest arm (at most 5) that keeps one lowered pin from every symbol of any set, every inner box and the tab strip, and from the other crosses (`ItemArea.cross_arm`): 5 in both grids |
 
 Rules for every style:
 
-- Only the item area changes: item entries' frames and the lines between cells. The tabs keep their boxes; non-inventory pages and the flower seed choice never use a style.
+- Only the item area changes: item entries' frames and the lines between cells. The tab strip (the selected tab's sides and the line) is the same in every style; non-inventory pages and the flower seed choice never use a style.
 - Double-framed items (food, usable items) keep their inner box. In `double_side` it moves one pin further in across (inset 3), so a lowered pin stays between it and the doubled side; in `double_side_out` it does the same in `2x3`, where the outer columns double inward, so inner boxes look alike on a page. In the frameless styles (`none`, `lattice`, `cross`, `cross_mid`) the inner box stands alone, where it always was.
 - Items without a symbol (food, vouchers, gold tool kits, wood, egg, wool) show that same inner box in the frameless styles, so every slot has something to feel.
 - Lattice lines and crosses are drawn over every cell of the grid, whether the page fills it or not, so the grid stays the same from page to page. They are drawn by the page's `overlay` hook, which, unlike a scene, leaves the icon grid in place.
