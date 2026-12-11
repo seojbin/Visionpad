@@ -113,11 +113,23 @@ def iphone_connected():
     return count.isdigit() and int(count) > 0
 
 
-def saved_camera_arguments(choice_file=None):
+# The camera each phone source arrives as (by Windows name; Android on Linux by node).
+PHONE_CAMERAS = {"android": "obs virtual camera", "iphone": "ivcam"}
+
+
+def is_phone_camera(source, name, device=""):
+    """True if the camera named name (at v4l2 node device) is source's phone camera."""
+    if source == "android" and device and device == phone_usb.V4L2_DEVICE:
+        return True
+    return source in PHONE_CAMERAS and PHONE_CAMERAS[source] in name.lower()
+
+
+def saved_camera_arguments(choice_file=None, source="webcam"):
     """windows_runner.py arguments for the camera saved in the web page's camera list.
 
-    None when nothing is saved, or when the saved camera is not connected (said in
-    the log): the caller then picks one automatically.
+    None when nothing is saved, when a connected phone (source android or iphone)
+    is not the saved camera, or when the saved camera is not connected (the last
+    two said in the log): the caller then picks one automatically.
     """
     choice = dshow_cameras.load_choice(choice_file or dshow_cameras.CHOICE_FILE)
     if not choice:
@@ -128,6 +140,11 @@ def saved_camera_arguments(choice_file=None):
         print(f"Could not list cameras ({error}).", flush=True)
         cameras = []
     camera = dshow_cameras.find_choice(cameras, choice)
+    if source in PHONE_CAMERAS and not is_phone_camera(
+        source, choice["name"], camera["device"] if camera else ""
+    ):
+        print(f'Phone connected: ignoring saved camera "{choice["name"]}".', flush=True)
+        return None
     if camera is None:
         print(
             f'Saved camera "{choice["name"]}" ({choice["backend"]}) is not connected: '
@@ -144,9 +161,10 @@ def saved_camera_arguments(choice_file=None):
 def camera_arguments(source, choice_file=None):
     """windows_runner.py arguments that open the camera for source: android, iphone or webcam.
 
-    The camera saved in the web page comes first, if it is connected.
+    The camera saved in the web page comes first, if it is connected, unless a
+    connected phone is another camera: the phone wins.
     """
-    saved = saved_camera_arguments(choice_file)
+    saved = saved_camera_arguments(choice_file, source)
     if saved is not None:
         return saved
     if not WINDOWS:
@@ -352,7 +370,8 @@ def main():
         config = "config.windows.toml" if WINDOWS else "config.linux.toml"
         tracking = start_child(
             "tracking",
-            [venv_python(BACKEND), "windows_runner.py", "--config", config]
+            # camera_arguments already weighed the saved camera against the phone.
+            [venv_python(BACKEND), "windows_runner.py", "--config", config, "--ignore-saved-camera"]
             + camera_arguments(source),
             BACKEND,
             children,

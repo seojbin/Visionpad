@@ -14,9 +14,9 @@ scrcpy의 `--v4l2-sink`는 Linux 전용이라 Windows에서 그대로 사용할 
 
 1. 압축을 완전히 풀어 둡니다. 예: `C:\HCI_PBL`. ZIP 안에서 배치를 직접 실행하지 마세요. 기존 Ubuntu `.venv`는 옮겨 사용하지 않습니다.
 2. **Python 3.12 또는 3.11, 64비트**를 설치합니다. 설치 시 Python launcher와 PATH 옵션을 활성화합니다. 이 패키지의 설치 배치는 두 버전 중 3.12를 우선 선택합니다.
-3. **Windows용 scrcpy**를 공식 배포 페이지에서 받습니다. ZIP의 모든 내용(ADB, DLL, server 포함)을 `HCI PBL\tools\scrcpy\`에 풀어 `tools\scrcpy\scrcpy.exe`가 존재하게 합니다. 이미 PATH에 설치한 scrcpy도 사용 가능합니다. 다른 위치라면 `windows\phone.toml`의 `scrcpy_path`를 수정합니다.
+3. **Windows용 scrcpy**를 공식 배포 페이지에서 받습니다. ZIP의 모든 내용(ADB, DLL, server 포함)을 `HCI PBL\tools\scrcpy\`에 풀어 `tools\scrcpy\scrcpy.exe`가 존재하게 합니다. 이미 PATH에 설치한 scrcpy도 사용 가능합니다. 다른 위치라면 `launcher\phone.toml`의 `scrcpy_path`를 수정합니다. 어디에도 없으면 `START_WINDOWS.bat`가 공식 배포본을 `tools\`에 내려받습니다(SHA-256 확인).
 4. **OBS Studio**를 Windows에 설치합니다. 가상 카메라 구성 요소를 포함한 일반 설치를 사용합니다. 도구 실행 파일 자체는 이 패키지에 재배포하지 않았습니다.
-5. 루트의 **`0_INSTALL_WINDOWS.bat`**를 실행합니다. 손 추적과 게임의 가상환경을 각각 만들고 라이브러리·음성 모델을 준비합니다. 인터넷 연결이 필요합니다. 손 모델은 첨부본에 포함되어 있고, 없을 때 공식 모델을 내려받습니다. 게임 설치 완료까지 기다립니다.
+5. 루트의 **`START_WINDOWS.bat`**를 실행합니다. 처음 실행이면 손 추적과 게임의 가상환경을 각각 만들고 라이브러리·음성 모델을 준비합니다. 인터넷 연결이 필요합니다. 손 모델은 첨부본에 포함되어 있고, 없을 때 공식 모델을 내려받습니다. 게임 설치 완료까지 기다립니다. 설치가 끝나면 이어서 손 추적과 게임을 실행합니다.
 
 다운로드:
 
@@ -26,16 +26,16 @@ scrcpy의 `--v4l2-sink`는 Linux 전용이라 Windows에서 그대로 사용할 
 
 scrcpy는 터미널에서 `winget install --exact Genymobile.scrcpy`로 설치해도 됩니다. 이 경우 설치가 끝나면 터미널을 닫고 실행 배치를 다시 여세요. PATH가 갱신되지 않으면 위의 `tools\scrcpy` 방식으로 사용하세요.
 
-게임은 이미 설치되어 있고 카메라만 준비하려면 명령 프롬프트에서 `0_INSTALL_WINDOWS.bat --camera-only`를 실행할 수 있습니다.
+게임은 이미 설치되어 있고 카메라만 준비하려면 명령 프롬프트에서 `python launcher\setup.py --camera-only`를 실행할 수 있습니다.
 
 ## 3. 휴대폰 USB 연결
 
 1. **Android 12 이상** 휴대폰에서 개발자 옵션 → USB 디버깅을 켭니다. scrcpy 카메라 캡처 요구 조건입니다.
 2. 데이터 전송 가능한 USB 케이블로 연결합니다. 휴대폰 잠금을 풀고 PC의 USB 디버깅 허용 대화상자를 승인합니다. 연결되지 않으면 USB 모드를 파일 전송으로 바꾸고 제조사 USB 드라이버를 확인합니다.
-3. **`1_PHONE_USB.bat`**를 실행합니다. 기본 후면 카메라가 `HCI-PhoneCam`이라는 창에 표시됩니다. 일반 설치 경로에서 OBS를 찾으면 OBS도 엽니다. 안 열리면 직접 OBS를 실행합니다.
+3. **`START_WINDOWS.bat`**를 실행합니다. 안드로이드 휴대폰이 인식되면 scrcpy를 실행하고, 기본 후면 카메라가 `HCI-PhoneCam`이라는 창에 표시됩니다. 일반 설치 경로에서 OBS를 찾으면 OBS도 엽니다. 안 열리면 직접 OBS를 실행합니다.
 4. 휴대폰을 패드 위에 고정하고, 네 마커와 손이 모두 보이는지 확인합니다. `HCI-PhoneCam` 창은 최소화하지 마세요.
 
-기존 Ubuntu 스크립트는 휴대폰의 `camera-id=2`를 사용했습니다. 번호는 휴대폰마다 달라 이 버전은 기본 후면 카메라를 선택합니다. 기존 렌즈를 사용하려면 **`LIST_PHONE_CAMERAS.bat`**로 목록을 확인하고 `windows\phone.toml`에서 `camera_id = '2'`로 지정합니다.
+기존 Ubuntu 스크립트는 휴대폰의 `camera-id=2`를 사용했습니다. 번호는 휴대폰마다 달라 이 버전은 기본 후면 카메라를 선택합니다. 기존 렌즈를 사용하려면 명령 프롬프트에서 `python launcher\phone_usb.py --list-cameras`로 목록을 확인하고 `launcher\phone.toml`에서 `camera_id = '2'`로 지정합니다.
 
 `phone.toml`의 설정:
 
@@ -72,7 +72,7 @@ OBS 설정은 OBS가 보관하므로 다음에는 scrcpy 창을 띄우고 가상
 3. 손 추적 화면에서 **휴대폰 영상이 맞는지, 손 움직임이 반영되는지, 네 마커가 보이는지** 확인합니다. 다른 카메라·OBS 기본 로고라면 목록에서 다른 항목을 고릅니다.
 4. 고른 카메라의 이름과 연결 방식(DirectShow)은 `hand-input-backend\camera_choice.json`에 저장되어 다음 실행에도 사용합니다. 이 파일은 PC마다 따로 두며 저장소에 올리지 않습니다. `config.windows.toml`과 `config.linux.toml`은 바뀌지 않습니다.
 
-번호가 아니라 이름으로 저장하므로 USB 포트를 바꾸거나 장치 구성이 바뀌어도 다시 고를 필요가 없습니다. 저장한 카메라가 연결되어 있지 않으면 자동 선택(안드로이드: OBS Virtual Camera, 아이폰: iVCam, 그 외: 웹캠)으로 실행하고 그 사실을 창에 출력합니다. 자동 선택으로 돌아가려면 목록에서 **Reset to automatic** / **자동 선택으로 되돌리기**를 고릅니다. 지금 쓰는 카메라는 다음 실행까지 그대로입니다.
+번호가 아니라 이름으로 저장하므로 USB 포트를 바꾸거나 장치 구성이 바뀌어도 다시 고를 필요가 없습니다. 휴대폰이 연결되어 있는데 저장한 카메라가 그 휴대폰의 카메라(안드로이드: OBS Virtual Camera)가 아니면 휴대폰을 열고 `Phone connected: ignoring saved camera "…"`를 출력합니다. 저장한 카메라가 연결되어 있지 않으면 자동 선택(안드로이드: OBS Virtual Camera, 아이폰: iVCam, 그 외: 웹캠)으로 실행하고 그 사실을 창에 출력합니다. 자동 선택으로 돌아가려면 목록에서 **Reset to automatic** / **자동 선택으로 되돌리기**를 고릅니다. 지금 쓰는 카메라는 다음 실행까지 그대로입니다.
 
 ## 6. 게임과 손 추적 실행
 
@@ -94,9 +94,9 @@ OBS 설정은 OBS가 보관하므로 다음에는 scrcpy 창을 띄우고 가상
 
 ## 7. 매번 사용할 때의 순서
 
-1. 휴대폰 USB 연결 → `1_PHONE_USB.bat`.
+1. 휴대폰 USB 연결 → `START_WINDOWS.bat`(scrcpy `HCI-PhoneCam` 창이 열림).
 2. OBS의 PhoneVideo 영상 확인 → **가상 카메라 시작**.
-3. `START_WINDOWS.bat` → 마커 보정 확인 → 게임에서 손 추적 연결.
+3. 마커 보정 확인 → 게임에서 손 추적 연결.
 4. 끝나면 `START_WINDOWS.bat` 창에서 Ctrl+C(손 추적·게임·scrcpy가 함께 종료) → OBS 가상 카메라 중지.
 
 카메라 목록에서 고른 카메라는 이름으로 저장되므로 매번 다시 고를 필요가 없습니다.
@@ -115,7 +115,7 @@ OBS 설정은 OBS가 보관하므로 다음에는 scrcpy 창을 띄우고 가상
 | USB를 뺐는데 마지막 영상이 남음 | OBS가 마지막 프레임을 계속 출력할 수 있음. 손 추적 화면에서 **중지** 후 USB·scrcpy 복구, 실제 움직임 확인 후 **카메라 시작**. 자동 재시도는 정지 영상 판별을 보장하지 않음 |
 | 카메라 영상은 정상인데 좌표가 없음 | 네 마커 ID 0·1·2·3, 배치·방향, 오른손 선택, 배열 영역 보정 확인 |
 | `.venv` 관련 오류 | Ubuntu 가상환경을 옮겼다면 이름을 바꾸어 보관하고 Windows 설치 재실행 |
-| 모델 / 게임 음성 다운로드 실패 | 설치 창의 네트워크 오류 확인 후 `0_INSTALL_WINDOWS.bat` 재실행. 완료된 다운로드는 재사용 |
+| 모델 / 게임 음성 다운로드 실패 | 설치 창의 네트워크 오류 확인 후 `START_WINDOWS.bat` 재실행. 완료된 다운로드는 재사용 |
 
 카메라 작업이 오류로 종료되면 서버가 재시도합니다. 사용자가 누른 **중지**는 유지합니다. 카메라 서버·중계·재시도 작업은 하나의 프로세스에 들어 있어 서버를 닫을 때 함께 종료됩니다. USB 연결 복구는 scrcpy·OBS 영상이 실제로 돌아오는지 확인해야 합니다.
 

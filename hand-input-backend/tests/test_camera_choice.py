@@ -89,14 +89,14 @@ def test_start_opens_a_saved_v4l2_camera_by_its_node(start, tmp_path):
 
 def test_start_falls_back_to_the_automatic_pick_when_the_saved_camera_is_missing(start, tmp_path, capsys):
     path = tmp_path / "camera_choice.json"
-    cameras.save_choice(camera(3, "iVCam"), path)
-    start.connected += [WEBCAM, OBS]
-    assert start.camera_arguments("android", path) == ["--camera-index", 1, "--camera-backend", "dshow"]
+    cameras.save_choice(camera(3, "Logitech C920"), path)
+    start.connected += [OBS, WEBCAM]
+    assert start.camera_arguments("webcam", path) == ["--camera-index", 1, "--camera-backend", "dshow"]
     out = capsys.readouterr().out
-    assert 'Saved camera "iVCam" (dshow) is not connected: choosing automatically.' in out
-    assert "Hand tracking uses camera 1: OBS Virtual Camera" in out
+    assert 'Saved camera "Logitech C920" (dshow) is not connected: choosing automatically.' in out
+    assert "Hand tracking uses camera 1: USB2.0 FHD UVC WebCam" in out
     # The choice stays saved for when the camera is plugged in again.
-    assert cameras.load_choice(path) == {"name": "iVCam", "backend": "dshow"}
+    assert cameras.load_choice(path) == {"name": "Logitech C920", "backend": "dshow"}
 
 
 def test_start_picks_automatically_without_a_saved_camera(start, tmp_path, capsys):
@@ -138,3 +138,97 @@ def test_bridge_forwards_reset(monkeypatch):
     reply = bridge.camera_command("http://x", {"action": "reset"})
     assert reply["ok"] and reply["saved"] is None
     assert calls == [("POST", "/camera/reset"), ("GET", "/camera/devices")]
+
+
+@pytest.mark.parametrize("source, phone", [("android", OBS), ("iphone", camera(1, "e2eSoft iVCam"))])
+def test_a_connected_phone_wins_over_a_saved_camera_that_is_not_the_phone(start, tmp_path, capsys, source, phone):
+    path = tmp_path / "camera_choice.json"
+    cameras.save_choice(WEBCAM, path)
+    start.connected += [WEBCAM, phone]
+    assert start.camera_arguments(source, path) == ["--camera-index", phone["index"], "--camera-backend", "dshow"]
+    out = capsys.readouterr().out
+    assert 'Phone connected: ignoring saved camera "USB2.0 FHD UVC WebCam".' in out
+    assert f"Hand tracking uses camera {phone['index']}: {phone['name']}" in out
+    # Ignored for this start only: the choice stays for starts without the phone.
+    assert cameras.load_choice(path)["name"] == "USB2.0 FHD UVC WebCam"
+
+
+def test_a_saved_camera_that_is_the_phone_is_still_used(start, tmp_path, capsys):
+    path = tmp_path / "camera_choice.json"
+    second_obs = camera(1, "OBS Virtual Camera")
+    cameras.save_choice(second_obs, path)
+    start.connected += [WEBCAM, second_obs]
+    assert start.camera_arguments("android", path) == ["--camera-index", 1, "--camera-backend", "dshow"]
+    out = capsys.readouterr().out
+    assert "uses the saved camera: OBS Virtual Camera" in out and "ignoring" not in out
+
+
+def test_android_on_linux_keeps_a_saved_loopback_node(start, tmp_path, monkeypatch):
+    path = tmp_path / "camera_choice.json"
+    loopback = camera(0, "Dummy video device", "v4l2", start.phone_usb.V4L2_DEVICE)
+    cameras.save_choice(loopback, path)
+    start.connected.append(loopback)
+    monkeypatch.setattr(start, "WINDOWS", False)
+    assert start.camera_arguments("android", path) == [
+        "--camera-backend", "v4l2", "--camera-device", start.phone_usb.V4L2_DEVICE,
+    ]
+
+
+def test_the_standalone_server_opens_the_saved_camera(monkeypatch, tmp_path):
+    path = tmp_path / "camera_choice.json"
+    cameras.save_choice(OBS, path)
+    monkeypatch.setattr(cameras, "list_cameras", lambda: [camera(0, "OBS Virtual Camera"), WEBCAM])
+    settings, said = Settings(), []
+    assert cameras.apply_choice(settings.camera, path, log=said.append)
+    assert (settings.camera.index, settings.camera.backend) == (0, "dshow")
+    assert said == ["Hand tracking uses the saved camera: OBS Virtual Camera"]
+
+
+def test_the_standalone_server_keeps_the_config_camera_when_the_saved_one_is_missing(monkeypatch, tmp_path):
+    path = tmp_path / "camera_choice.json"
+    cameras.save_choice(camera(4, "iVCam"), path)
+    monkeypatch.setattr(cameras, "list_cameras", lambda: [WEBCAM])
+    settings, said = Settings(), []
+    before = (settings.camera.index, settings.camera.backend, settings.camera.device)
+    assert not cameras.apply_choice(settings.camera, path, log=said.append)
+    assert (settings.camera.index, settings.camera.backend, settings.camera.device) == before
+    assert said == ['Saved camera "iVCam" (dshow) is not connected: using the camera in the config file.']
+    # Nothing saved: nothing to say.
+    said.clear()
+    assert not cameras.apply_choice(settings.camera, tmp_path / "none.json", log=said.append)
+    assert said == []
+
+
+@pytest.fixture
+def runner(monkeypatch):
+    backend = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(backend))
+    spec = importlib.util.spec_from_file_location("windows_runner", backend / "windows_runner.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def runner_args(**given):
+    import argparse
+
+    values = {"camera_index": None, "camera_backend": None, "camera_device": None, "ignore_saved_camera": False}
+    return argparse.Namespace(**{**values, **given})
+
+
+def test_the_runner_uses_the_saved_camera_only_without_launcher_arguments(runner, monkeypatch, tmp_path):
+    path = tmp_path / "camera_choice.json"
+    cameras.save_choice(OBS, path)
+    monkeypatch.setattr(cameras, "list_cameras", lambda: [WEBCAM, OBS])
+    # On its own: the saved camera.
+    settings = Settings()
+    runner.choose_camera(settings, runner_args(), path)
+    assert (settings.camera.index, settings.camera.backend) == (1, "dshow")
+    # From the launcher: its arguments, never the saved camera.
+    settings = Settings()
+    runner.choose_camera(settings, runner_args(camera_index=0, camera_backend="dshow", ignore_saved_camera=True), path)
+    assert settings.camera.index == 0
+    settings = Settings()
+    before = settings.camera.index, settings.camera.backend
+    runner.choose_camera(settings, runner_args(ignore_saved_camera=True), path)
+    assert (settings.camera.index, settings.camera.backend) == before

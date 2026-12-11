@@ -64,8 +64,8 @@ def main(argv=None):
         print(
             f"\niVCam PC 클라이언트를 찾지 못했습니다. 공식 설치 안내: {DOWNLOAD_URL}"
         )
-        print("설치 후 이 파일을 다시 실행하세요. 다른 위치에 이미 설치했다면:")
-        print('1_PHONE_USB.bat --client-path "D:\\Apps\\iVCam\\iVCam.exe"')
+        print("설치 후 START_WINDOWS.bat를 다시 실행하세요. 다른 위치에 이미 설치했다면:")
+        print('python launcher\\phone_iphone.py --client-path "D:\\Apps\\iVCam\\iVCam.exe"')
         if not args.no_browser:
             webbrowser.open(DOWNLOAD_URL)
         return 2
@@ -74,8 +74,9 @@ def main(argv=None):
     print(
         "\n클라이언트 실행만 요청했습니다. 아이폰 연결이나 영상 수신 성공을 뜻하지 않습니다."
     )
-    print("PC iVCam 창에서 실제 영상이 보이면 2_SELECT_CAMERA.bat를 실행하세요.")
-    print("미리보기에서 아이폰 영상을 선택하고 S로 저장 → 3_START_WINDOWS.bat 실행.")
+    print("PC iVCam 창에서 실제 영상이 보이면 START_WINDOWS.bat를 실행하세요.")
+    print("아이폰이 연결되어 있으면 iVCam 카메라를 자동으로 고릅니다. 다른 영상이 나오면")
+    print("게임(Tracking camera)이나 손 추적 화면 http://127.0.0.1:8766 (카메라) 목록에서 iVCam을 고르세요.")
     print("이번 연결에는 OBS 가상 카메라를 켜지 않아도 됩니다.")
     return 0
 

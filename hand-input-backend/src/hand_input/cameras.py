@@ -11,7 +11,8 @@ Listing never opens a camera, so it is safe while one is running.
 
 The camera chosen in the web page is saved by name and backend (not by index,
 which changes when cameras are plugged in) in CHOICE_FILE, a local file that is
-not committed. launcher/start.py opens the saved camera when it is connected.
+not committed. launcher/start.py opens the saved camera when it is connected, and
+so does the hand-input server started on its own (apply_choice).
 """
 
 import ctypes
@@ -248,6 +249,33 @@ def find_choice(cameras, choice):
         ),
         None,
     )
+
+
+def apply_choice(camera, path=CHOICE_FILE, log=print):
+    """Point CameraSettings camera at the saved camera if it is connected.
+
+    For the server started without the launcher (which decides itself and passes
+    --ignore-saved-camera). Returns True when the saved camera is used; otherwise
+    camera keeps the config file's settings, and a missing saved camera is logged.
+    """
+    choice = load_choice(path)
+    if not choice:
+        return False
+    try:
+        listed = list_cameras()
+    except OSError as error:
+        log(f"Could not list cameras ({error}).")
+        listed = []
+    found = find_choice(listed, choice)
+    if found is None:
+        log(
+            f'Saved camera "{choice["name"]}" ({choice["backend"]}) is not connected: '
+            "using the camera in the config file."
+        )
+        return False
+    camera.index, camera.backend, camera.device = found["index"], found["backend"], found["device"]
+    log(f"Hand tracking uses the saved camera: {found['name']}")
+    return True
 
 
 if __name__ == "__main__":

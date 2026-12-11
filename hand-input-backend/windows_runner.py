@@ -10,6 +10,7 @@ import uvicorn
 import websockets
 
 from hand_input.app import create_app
+from hand_input.cameras import CHOICE_FILE, apply_choice
 from hand_input.settings import load_settings
 from visionpad_bridge import Bridge
 
@@ -81,6 +82,23 @@ def build_app(settings, *, bridge_port=8765, auto_start=True, open_browser=True)
     return app
 
 
+def choose_camera(settings, args, choice_file=CHOICE_FILE):
+    """Camera from the --camera-* arguments, else the saved web-page choice, else the config.
+
+    launcher/start.py has already weighed the saved camera against a connected
+    phone, so it passes --ignore-saved-camera.
+    """
+    if args.camera_index is not None:
+        settings.camera.index = args.camera_index
+    if args.camera_backend:
+        settings.camera.backend = args.camera_backend
+    if args.camera_device:
+        settings.camera.device = args.camera_device
+    explicit = args.camera_index is not None or args.camera_backend or args.camera_device
+    if not explicit and not args.ignore_saved_camera:
+        apply_choice(settings.camera, choice_file, log=lambda message: print(message, flush=True))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.windows.toml")
@@ -90,14 +108,14 @@ def main():
     parser.add_argument("--camera-index", type=int)
     parser.add_argument("--camera-backend", choices=["auto", "dshow", "msmf", "v4l2"])
     parser.add_argument("--camera-device", help="v4l2 node such as /dev/video10")
+    parser.add_argument(
+        "--ignore-saved-camera",
+        action="store_true",
+        help="do not open the camera saved in the web page (camera_choice.json)",
+    )
     args = parser.parse_args()
     settings = load_settings(args.config)
-    if args.camera_index is not None:
-        settings.camera.index = args.camera_index
-    if args.camera_backend:
-        settings.camera.backend = args.camera_backend
-    if args.camera_device:
-        settings.camera.device = args.camera_device
+    choose_camera(settings, args)
     print(
         f"Camera: http://127.0.0.1:{settings.server.port}; Visionpad input: ws://127.0.0.1:8765",
         flush=True,
