@@ -2267,19 +2267,6 @@
   "town": {
     "objects": [
       {
-        "id": "town_shop",
-        "type": "shop_npc",
-        "x": 8,
-        "y": 6,
-        "label": "상점",
-        "action": "open_shop",
-        "tts": "상점",
-        "width": 12,
-        "height": 10,
-        "hit_width": 10,
-        "hit_height": 8
-      },
-      {
         "id": "town_home",
         "type": "arrow",
         "x": 6,

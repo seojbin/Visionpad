@@ -41,12 +41,13 @@ class Rendering:
         for y in DIVIDER_ROWS:
             pad.draw_line(0, y, pad.width - 1, y)
 
-    # Doorway arrows at the scene's side edges, below the home furniture (rows 10-14): where they were
-    # before the menu moved to the bottom, 14 rows higher.
-    DOOR_ARROW_Y = 12
+    # Doorway arrows at the scene's side edges, below the home furniture (rows 11-15). Row 13 is also the
+    # centre of the east-west road that runs through Pasture, Farm, Home and Village (lines on rows 12
+    # and 14), so a road leaving one scene carries on at the same rows in the next.
+    DOOR_ARROW_Y = 13
 
     def draw_room(self, doors=('left', 'right')):
-        """Room above the menu row (home and shop): the divider and the doorway arrows.
+        """Room above the menu row (home and shop): the divider and the doorway arrows (rows 11-15).
 
         No walls or floor: the outermost outline around the whole display was felt as one more object
         (user test 1). The arrows are small solid triangles at the side edges; furniture keeps two

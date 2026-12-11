@@ -143,10 +143,13 @@ ICON_PATTERNS['sheep'] = textured_sheep(ICON_PATTERNS['sheep'], 4, tile_size=1)
 SCENE_PATTERNS['sheep'] = textured_sheep(SCENE_PATTERNS['sheep'], 7, tile_size=1)
 DETAIL_PATTERNS['sheep'] = textured_sheep(DETAIL_PATTERNS['sheep'], 14)
 
-# Pasture scene (rows 0-SCENE_BOTTOM, above the divider and the bottom icon row). Each animal walks
-# around its home spot through STEPS; with breathing (one pin up) the sheep stays on rows 6-20 and
-# x 32-53, the chicken on rows 8-18 and x 9-22, so the exit arrow (x 57-59) keeps three lowered pins.
-HOME = {'chicken': (16, 12), 'sheep': (43, 12)}
+# Pasture scene on the whole pad (no divider, no menu row: the animals are selected in the scene).
+# The road from the Farm exit (rows 12 and 14, x ROAD_WEST-54, Rendering.DOOR_ARROW_Y) ends in the
+# field. Each animal walks around its home spot through STEPS, only below the road: with breathing
+# (one pin up) the sheep stays on rows 21-35 and x 32-53, the chicken on rows 23-33 and x 9-22, at
+# least two lowered pins from the road (rows 17-39) and from the exit arrow (x 57-59).
+HOME = {'chicken': (16, 27), 'sheep': (43, 27)}
+ROAD_WEST, ROAD_EAST = 30, 54
 STEPS = ((0, 0), (3, 0), (3, 3), (0, 4), (-3, 2), (-3, 0))
 EXIT_ARROW = ('100', '110', '111', '110', '100')
 # While the hand rests on an animal (or within CALM_MARGIN pins of it) its steps and turns come
@@ -402,13 +405,9 @@ class Pasture(Feature):
 
     def objects(self):
         e=self.engine; result=[]
-        for i,(k,a) in enumerate(e.pasture_animals.items()):
+        for k,a in e.pasture_animals.items():
             if not a['owned']:continue
             desc=self.short(k)+' Select to pet, feed or collect.'
-
-            # Animal icons in the bottom menu row (13x11 grid slots); the scene is above the divider.
-            result.append(dict(id='animal_'+k,type='animal_icon',animal=k,**self.slot(i),
-                label=k.title(),short=self.short(k),tts=desc,action='animal:open:'+k))
 
             # 씬 히트박스는 씬 패턴(SCENE_PATTERNS)의 커진 사이즈에 맞게 유지
             w = 16 if k == 'sheep' else 12
@@ -544,11 +543,13 @@ class Pasture(Feature):
         e.render();return e.response(sound_events=[{'kind':'correct','activity':'shearing','count':len(hit)-len(before)}] if hit!=before else [])
 
     def draw_scene(self):
-        # No fence around the display (user test 2: the outermost outline was felt as one more object);
-        # the scene keeps to rows 0-SCENE_BOTTOM above the divider and the bottom icon row.
+        # No fence around the display (user test 2: the outermost outline was felt as one more object)
+        # and no menu row: the scene uses the whole pad. The road from the Farm exit (two raised lines
+        # with one lowered pin between them) ends in the field: the pasture has only that one exit.
         e=self.engine
-        e.draw_divider()
         e.draw_icon_pattern(58,e.DOOR_ARROW_Y,EXIT_ARROW)
+        for x in range(ROAD_WEST,ROAD_EAST+1):
+            e.dotpad.set_dot(x,e.DOOR_ARROW_Y-1);e.dotpad.set_dot(x,e.DOOR_ARROW_Y+1)
         for k,a in e.pasture_animals.items():
             # 씬 안의 동물은 SCENE_PATTERNS 사용
             if a['owned']:

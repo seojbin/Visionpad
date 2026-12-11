@@ -48,9 +48,9 @@ class Home(Feature):
     # Scene layout: the arrangement from before user test 2 (furniture along the top, doorway arrows in
     # the middle, the flower pot and the pet below), moved up 14 rows so it sits above the divider
     # (rows 0-SCENE_BOTTOM) with the menu icons in the bottom row. Furniture centres (x, y): bed (13, 5),
-    # research chest (30, 5), kitchen stove (46, 5), rows 1-9. Doorway arrows x 0-2 / 57-59, rows 10-14
-    # (Rendering.DOOR_ARROW_Y). Flower pot at x 9-15 on rows up to 23 (game/flowers); pet around
-    # (42, 19) (game/pets).
+    # research chest (30, 5), kitchen stove (46, 5), rows 1-9. Doorway arrows x 0-2 / 57-59, rows 11-15
+    # (Rendering.DOOR_ARROW_Y), joined by the road (rows 12 and 14, x 5-54). Flower pot at x 9-15 on rows
+    # up to 23 (game/flowers); pet around (42, 19), rows 17-22, two lowered rows below the road (game/pets).
     BED_POS, CHEST_POS, STOVE_POS = (13, 5), (30, 5), (46, 5)
 
     @staticmethod
@@ -115,12 +115,51 @@ class Home(Feature):
              '11011100011',
              '11111111111')
 
+    # Road between the doorway arrows: the east-west road that carries on into the Farm (west) and the
+    # Village (east), two raised lines (rows 12 and 14) with one lowered pin between them, centred on
+    # the arrows' row (Rendering.DOOR_ARROW_Y). It ends two lowered pins short of each arrow.
+    ROAD_WEST, ROAD_EAST = 5, 54
+
+    def road_gaps(self):
+        """Columns where the road's lines stop: two lowered pins either side of any scene drawing that
+        reaches within two pins of the road (a tall houseplant; tactile rule: lines break at symbols)."""
+        e = self.engine
+        top_line, bottom_line = e.DOOR_ARROW_Y - 1, e.DOOR_ARROW_Y + 1
+        gaps = set()
+        for obj in e.registry.collect("home.scene_objects"):
+            width, height = int(obj.get("width", 0)), int(obj.get("height", 0))
+            left, top = int(obj["x"]) - width // 2, int(obj["y"]) - height // 2
+            if top - 2 <= bottom_line and top + height - 1 + 2 >= top_line:
+                gaps.update(range(left - 2, left + width + 2))
+        return gaps
+
+    MIN_ROAD_PIECE = 4      # a shorter piece left beside a gap would be felt as a stray mark
+
+    def draw_road(self, gaps=()):
+        e = self.engine
+        pieces, piece = [], []
+        for x in range(self.ROAD_WEST, self.ROAD_EAST + 1):
+            if x in gaps:
+                pieces.append(piece)
+                piece = []
+            else:
+                piece.append(x)
+        pieces.append(piece)
+        for piece in pieces:
+            if len(piece) < self.MIN_ROAD_PIECE:
+                continue
+            for x in piece:
+                e.dotpad.set_dot(x, e.DOOR_ARROW_Y - 1)
+                e.dotpad.set_dot(x, e.DOOR_ARROW_Y + 1)
+
     def draw_scene(self):
         e = self.engine
         e.draw_room(doors=('left', 'right'))
         e.draw_solid_pattern(*self.BED_POS, self.BED)
         if e.day_ended:
+            self.draw_road()
             return
+        self.draw_road(self.road_gaps())
         e.draw_solid_pattern(*self.CHEST_POS, self.CHEST)
         e.draw_solid_pattern(*self.STOVE_POS, self.STOVE)
         e.registry.draw_slot("home.scene")

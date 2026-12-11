@@ -1,12 +1,14 @@
-"""Pasture and animal care layout (user test 2): scene on top, menu icons in the bottom row, no fence
-around the display; and animals that calm down under the player's hand."""
+"""Pasture and animal care layout: the pasture scene on the whole pad (no menu row) with the road from
+the Farm exit, animal care with menu icons in the bottom row, no fence around the display; and animals
+that calm down under the player's hand."""
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from engine.config import load_config
 from engine.core.engine import GameEngine
-from engine.display.icons import DIVIDER_ROWS, SCENE_BOTTOM
+from engine.display.icons import DIVIDER_ROWS
+from game.pasture.feature import HOME, ROAD_EAST, ROAD_WEST, STEPS
 
 BOTTOM_ROW = range(29, 40)          # the icon grid's bottom slot boxes (y 29-39)
 
@@ -30,9 +32,10 @@ class SceneLayoutTests(unittest.TestCase):
             self.assertEqual(obj['y'] - obj['height'] // 2, BOTTOM_ROW[0])
             self.assertEqual(obj['y'] + obj['height'] // 2, BOTTOM_ROW[-1])
 
-    def test_pasture_scene_above_divider_icons_below_and_no_fence(self):
+    def test_pasture_scene_fills_the_pad_with_animals_below_the_road_and_no_fence(self):
         e = self.e
-        self.icons_in_bottom_row('animal_icon')
+        self.assertFalse([o for o in e.get_objects() if o['type'] == 'animal_icon'])   # no menu row
+        road = (e.DOOR_ARROW_Y - 1, e.DOOR_ARROW_Y + 1)
         for ready in (False, True):
             for step in range(6):
                 for breath in (0, -1):
@@ -44,19 +47,18 @@ class SceneLayoutTests(unittest.TestCase):
                             self.pasture._breath_offset = breath
                             e.render()
                             m = e.dotpad.matrix
-                            for y in DIVIDER_ROWS:                      # the double line, full width
-                                self.assertTrue(all(m[y]))
-                            for y in range(SCENE_BOTTOM + 1, BOTTOM_ROW[0]):
-                                if y not in DIVIDER_ROWS:               # lowered rows around the divider
-                                    self.assertFalse(any(m[y]))
-                            for y in range(SCENE_BOTTOM + 1):
-                                self.assertEqual(m[y][54:57], [0, 0, 0])   # three lowered pins before the exit
-        # No fence: nothing on the outer columns of the scene except the exit arrow on the right edge.
+                            for y in DIVIDER_ROWS:                      # no divider
+                                self.assertFalse(all(m[y]))
+                            for y in range(0, 17):                      # above the animals: the road only
+                                expected = [int(y in road and ROAD_WEST <= x <= ROAD_EAST) for x in range(55)]
+                                self.assertEqual(m[y][:55], expected, y)
+                                self.assertEqual(m[y][55:57], [0, 0])   # two lowered pins before the exit
+        # No fence: nothing on the outer columns except the exit arrow on the right edge.
         door = range(e.DOOR_ARROW_Y - 2, e.DOOR_ARROW_Y + 3)
-        for y in range(SCENE_BOTTOM + 1):
+        for y in range(e.dotpad.height):
             self.assertEqual(e.dotpad.matrix[y][0:3], [0, 0, 0])
             if y not in door:
-                self.assertEqual(e.dotpad.matrix[y][57:60], [0, 0, 0])
+                self.assertEqual(e.dotpad.matrix[y][55:60], [0] * 5)
 
     def test_animal_care_figure_above_bottom_icons(self):
         e = self.e
@@ -121,11 +123,11 @@ class SceneLayoutTests(unittest.TestCase):
         e = self.e
         snap = e.snapshot()
         for animal in snap['pasture_animals'].values():
-            animal.update(y=25, step=2)                     # the old scene's lower home row
+            animal.update(y=12, step=2)                     # the old scene's home row, where the road is now
         e.restore_snapshot(snap)
         for kind, animal in e.pasture_animals.items():
             with self.subTest(kind=kind):
-                self.assertLessEqual(animal['y'], SCENE_BOTTOM - 5)
+                self.assertEqual((animal['x'], animal['y']), (HOME[kind][0] + STEPS[2][0], HOME[kind][1] + STEPS[2][1]))
 
 
 if __name__ == '__main__':

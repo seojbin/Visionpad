@@ -84,18 +84,17 @@ class SeedHelpTests(unittest.TestCase):
         self.assertEqual(e.resources['seeds']['carrot'], 1)
         self.assertEqual(e.rowan_stage, 'done')
 
-    def test_both_rowan_targets_offer_help_but_hover_does_not_grant(self):
+    def test_rowan_offers_help_but_hover_does_not_grant(self):
         e = self.engine
         self.empty_seeds()
         e.rowan_stage = 'done'
         targets = [obj for obj in e.get_objects() if obj.get('action') == 'talk_rowan']
-        self.assertTrue(targets)
+        self.assertEqual(len(targets), 1)                   # the person sign on the map (no menu row)
         for obj in targets:
             self.assertIn('Seeds available', obj['tts'])
             e.pointer_move(obj['x'], obj['y'])
         self.assertFalse(any(e.resources['seeds'].values()))
-        icon = next(obj for obj in targets if obj['type'] == 'rowan')
-        self.assertTrue(icon['quest_available'])
+        self.assertTrue(targets[0]['quest_available'])
         e.talk_rowan()
         targets = [obj for obj in e.get_objects() if obj.get('action') == 'talk_rowan']
         self.assertTrue(all('Seeds available' not in obj['tts'] for obj in targets))

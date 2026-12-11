@@ -30,7 +30,7 @@ class Village(Feature):
 
     def register(self, reg):
         reg.owns("rowan_daily", "rowan_stage", "rowan_greeted", "rowan_dialogue", "rowan_submit_open")
-        reg.page("town", objects=self.town_objects, scene=self.draw_town_scene, icon_grid=True, arrival=self.arrival,
+        reg.page("town", objects=self.town_objects, scene=self.draw_town_scene, arrival=self.arrival,
                  detail=lambda: "Village. Shop and Rowan.")
         reg.page("shop_calendar", objects=self.calendar_objects, icon_grid=True)
         reg.page("rowan_dialogue", objects=self.rowan_objects, icon_grid=True)
@@ -88,9 +88,11 @@ class Village(Feature):
         return self.engine.response(tts=self.calendar_text(int(arg.split(':')[0])))
 
     def town_objects(self):
+        """The full-screen village map: every selectable thing is on the map (no menu row). The
+        config's town objects are only the Left-key binding to home (type "arrow", never drawn)."""
         e = self.engine
         base = [dict(obj) for obj in e.config.get("town", {}).get("objects", [])]
-        return base + [self.rowan_object()] + self.town_nav_objects() + self.town_spatial_objects()
+        return base + self.town_spatial_objects()
 
     def reset(self):
         e = self.engine
@@ -141,13 +143,6 @@ class Village(Feature):
         result.append(e.back_arrow('calendar_back','Back to shop','return_shop_choice'))
         return result
 
-    def rowan_object(self):
-        e = self.engine
-        seed_help = self.seed_help_seed() is not None
-        return dict(id='town_rowan',type='rowan',**grid_slot(e, 1, row=2),
-                    label='Rowan',tts=self.rowan_hover_text(),
-                    quest_available=seed_help or RowanQuests(self).available(),action='talk_rowan')
-
     def seed_help_seed(self):
         """Offer one plantable crop seed whenever the crop-seed bag is empty."""
         e = self.engine
@@ -162,26 +157,19 @@ class Village(Feature):
             return 'Rowan. Seeds available. Talk to me.'
         return 'Rowan. Quest available.' if RowanQuests(self).available() else 'Rowan.'
 
-    def town_nav_objects(self):
-        e = self.engine
-        return [
-            dict(id='town_nav_mine', type='nav_up', **grid_slot(e, 2, row=2), label='Mine', tts='Mine. Go north.',
-                 action='travel:mine'),
-            dict(id='town_nav_fishing', type='nav_down', **grid_slot(e, 3, row=2), label='Fishing lake',
-                 tts='Fishing lake. Go south.', action='travel:fishing'),
-        ]
-
-    # Town map, rows 0-22 above the divider (rows 26/27) and the menu row. Every shape keeps at least
-    # two lowered pins from every other shape, and the south arrow two lowered rows from the divider.
+    # Town map on the whole pad (no divider, no menu row). Every shape keeps at least two lowered pins
+    # from every other shape. The roads line up with the next scenes: the east-west road is the one
+    # through Pasture, Farm and Home (centre row 13 = Rendering.DOOR_ARROW_Y), the north-south road the
+    # one into the Mine (north) and down to the Fishing lake (south), centre column 18.
     ROAD_X = 18                 # north-south road: lines at x 17 and 19, one lowered pin between
-    ROAD_Y = 11                 # east-west road: lines at y 10 and 12 (the home page's doorway row)
-    ROAD_TOP, ROAD_BOTTOM = 5, 17
+    ROAD_Y = 13                 # east-west road: lines at y 12 and 14 (the home page's doorway row)
+    ROAD_TOP, ROAD_BOTTOM = 5, 34
     ROAD_WEST, ROAD_EAST = 5, 28
-    MINE_ARROW = (18, 1)        # rows 0-2, two lowered rows above the road's north end
-    FISHING_ARROW = (18, 21)    # rows 20-22, two lowered rows below the road's south end
-    HOME_ARROW = (1, 11)        # x 0-2, two lowered pins west of the road's west end
-    ROWAN = (10, 4)             # person sign, x 7-13, rows 1-7
-    SHOP_CENTRE = (41, 11)      # engraved building, x 31-51, rows 2-20
+    MINE_ARROW = (18, 1)        # rows 0-2 on the top edge, two lowered rows above the road's north end
+    FISHING_ARROW = (18, 38)    # rows 37-39 on the bottom edge, two lowered rows below the south end
+    HOME_ARROW = (1, 13)        # x 0-2 on the left edge, two lowered pins west of the road's west end
+    ROWAN = (10, 6)             # person sign, x 7-13, rows 3-9
+    SHOP_CENTRE = (41, 13)      # engraved building, x 31-51, rows 4-22
 
     def town_spatial_objects(self):
         e = self.engine
@@ -196,6 +184,7 @@ class Village(Feature):
             dict(id='town_scene_rowan', type='town_hitbox', skip_grid=True,
                  x=rowan_x, y=rowan_y, width=7, height=7, hit_width=9, hit_height=9,
                  label='Rowan', tts=self.rowan_hover_text(),
+                 quest_available=self.seed_help_seed() is not None or RowanQuests(self).available(),
                  action='talk_rowan'),
             dict(id='town_road_mine', type='town_hitbox', skip_grid=True,
                  x=self.MINE_ARROW[0], y=self.MINE_ARROW[1], width=5, height=3, hit_width=7, hit_height=5,
@@ -234,12 +223,12 @@ class Village(Feature):
         """Village map, drawn to the tactile design rules (README.md, "Tactile design rules").
 
         Roads are two raised lines with one lowered pin between them (three pins wide): a north-south
-        road and an east-west road from the home arrow, across the crossroads, to the shop. The lines
-        stop two lowered pins short of the road-end arrows and of the shop.
+        road from the mine arrow (top edge) to the fishing-lake arrow (bottom edge) and an east-west
+        road from the home arrow (left edge), across the crossroads, to the shop. The lines stop two
+        lowered pins short of the road-end arrows and of the shop. No divider: the map uses the whole pad.
         """
         e = self.engine
         pad = e.dotpad
-        e.draw_divider()
         rx, ry = self.ROAD_X, self.ROAD_Y
         # North-south road, open where the east-west road crosses it.
         for y in range(self.ROAD_TOP, self.ROAD_BOTTOM + 1):
@@ -270,7 +259,7 @@ class Village(Feature):
         e.rowan_submit_open = page=='rowan_submit'
         e.clear_hover()
         if e.current_page == 'town':
-            e.hover_object_id = 'town_rowan'
+            e.hover_object_id = 'town_scene_rowan'
         e.render()
         result = e.response(tts=f'Rowan. {text}',sound_events=events)
         result['speech_channel'] = 'quest'

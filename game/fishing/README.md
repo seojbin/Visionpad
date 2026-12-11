@@ -5,7 +5,7 @@ The lake: a hidden target that moves after every cast and each morning, distance
 | Item | Value |
 |---|---|
 | Code | `feature.py` (`Fishing`) |
-| Pages | `fishing` (lake outline and the exit arrow drawn as the page scene; a press on the exit leaves, any other press casts; single press per hold; arrival and location texts) |
+| Pages | `fishing` (lake outline, the exit arrow and its road drawn as the page scene; a press on the exit leaves, any other press casts; single press per hold; arrival and location texts) |
 | Actions | none; casting is the page's `press` hook (`Fishing.press`: the exit hitbox first, then `cast`) |
 | Object types | `fishing_hitbox` (`fishing_exit`, invisible hitbox over the exit arrow, `travel:town`); keyboard arrows `fishing_exit_left`/`fishing_exit_right` (`arrow`, `travel:town`) |
 | Owned engine attributes (save format) | `fishing_target`, `fishing_last_catch`, `fishing_attempts`, `rod_casts`, `rod_catches` |
@@ -22,7 +22,7 @@ The lake: a hidden target that moves after every cast and each morning, distance
 | Engine API used | `get_mineral_price` (mining), `boost_rare_weights`, `loot_amount` (seafood), `market_price` (village), `item_destroyed_event` (core) |
 | Config | `engine/config/game.json` → `fishing.*`, `resources.fishing_rod`, `resources.fish`, `time.action_costs.fish` |
 | Client (web) | `game/fishing/client.js` (lake task text with and without a rod, empty-list help); sound `game/fishing/audio/splash.mp3`; texture `engine/web/spectator/assets/items2.png` (fish and fish dishes). The lake sonar is still in `engine/web/core/game-audio.js` (follow-up F16). Sounds registered with `reg.sound` in `feature.py`: `splash`; the server puts them on the game page (`engine/server/features.py`). `client.js` is added to the game page automatically, load position `order.ClientScripts.FISHING`. |
-| Tests | `engine/tests/python/audio/test_gameplay_audio.py`, `engine/tests/python/audio/test_sound_events.py`, `game/fishing/tests/test_fishing_audio.cjs` (client sounds), `game/fishing/tests/test_exit.py` (exit arrow, its action, lake clear of the exit corner, targets inside the lake) |
+| Tests | `engine/tests/python/audio/test_gameplay_audio.py`, `engine/tests/python/audio/test_sound_events.py`, `game/fishing/tests/test_fishing_audio.cjs` (client sounds), `game/fishing/tests/test_exit.py` (exit arrow and road, its action, lake below the road and clear of the exit, targets inside the lake) |
 
 ## Gameplay
 
@@ -44,4 +44,4 @@ Rarity is never spoken. A catch plays splash; a high-grade catch plays splash an
 
 ## Exit arrow
 
-User test 2: the lake has a tactile exit in the bottom-left corner, the same small solid doorway triangle as the home and farm exits (`('001','011','111','011','001')` drawn at column 1, row 35: columns 0-2, rows 33-37). The `fishing_exit` hitbox (centre (2, 35), hit area 7x9: columns 0-5, rows 31-39) says "Village" on hover (navigation hover sound); a press there travels to the village (`travel:town`, the same action as the keyboard Left/Right exits) without casting, with or without a rod. The lake outline is symmetric (columns 2 and 57, centre x 29.5, `rx` 27.5; after feedback the two-pin shift made for the exit was undone) and still keeps out of `EXIT_ZONE` = columns 0-6, rows 30-39 (the hitbox plus one lowered pin): its nearest pin to the arrow is (8, 31), so the whole corner is outside the lake and hidden targets (within 0.7 of the radii) stay well away from it.
+Connected roads (user test 3, `map` group): the lake's exit is on the top edge, at the end of the road that comes down from the village (the village's north-south road, centre column 18). A solid up arrow (`('00100','01110','11111')` at (18, 1): x 16-20, rows 0-2), and below it the road, two raised lines at x 17 and 19 on rows 5-11, three rows above the lake outline under it (row 14), so two lowered rows separate them. The `fishing_exit` hitbox (centre (18, 1), hit area 7x5: x 15-21, rows 0-3) says "Village" on hover (navigation hover sound; long text "Village. Go north."); a press there travels to the village (`travel:town`, the same action as the keyboard Left/Right exits) without casting, with or without a rod. The lake outline moved down to make room for the road: an ellipse centred on (30, 25) with radii 27 x 12 (x 3-57, rows 13-37; `LAKE_CENTRE`, `LAKE_RADII`). Casting (`inside_lake`), the hidden target (within 0.7 of the radii) and the companion's lake (`lake` in the state) all follow `lake_geometry()`, so they moved with it. `EXIT_ZONE` = x 14-22, rows 0-4 (the hitbox plus one lowered pin) is outside the lake.

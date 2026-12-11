@@ -12,19 +12,22 @@ from engine.core.registry import Feature
 from engine.items import Action, Category, ItemDef, Store
 
 
-# Tactile exit to the village in the bottom-left corner (user test 2): the same small solid doorway
-# triangle as the home and farm exits (columns 0-2, rows 33-37), with a hitbox around it.
-EXIT_ARROW = ('001', '011', '111', '011', '001')
-EXIT_ARROW_X, EXIT_ARROW_Y = 1, 35
-EXIT_HITBOX = dict(id='fishing_exit', type='fishing_hitbox', skip_grid=True, x=2, y=35, width=5, height=7,
-                   hit_width=7, hit_height=9, label='Village', tts='Village. Leave the lake.',
+# Tactile exit to the village on the top edge: a small solid up arrow (x 16-20, rows 0-2) at the end
+# of the road that comes down from the village (the village's north-south road, lines at x 17 and 19).
+# The road runs from row ROAD_TOP (two lowered rows below the arrow) to ROAD_BOTTOM, three rows above
+# the lake outline under it (row 14), so two lowered rows separate them.
+EXIT_ARROW = ('00100', '01110', '11111')
+EXIT_ARROW_X, EXIT_ARROW_Y = 18, 1
+ROAD_X, ROAD_TOP, ROAD_BOTTOM = 18, 5, 11
+EXIT_HITBOX = dict(id='fishing_exit', type='fishing_hitbox', skip_grid=True, x=18, y=1, width=5, height=3,
+                   hit_width=7, hit_height=5, label='Village', tts='Village. Go north.',
                    hover_sfx='hover_navigation', action='travel:town')
-# Pins the lake outline never enters (left, top, right, bottom, inclusive): the hitbox (columns 0-5,
-# rows 31-39) plus one lowered pin above it and to its right.
-EXIT_ZONE = (0, 30, 6, 39)
-# Lake outline columns: symmetric again, two pins in from each side (user test 2: the round outline
-# already passes above and right of the corner exit, nearest pin (8, 31)).
-LAKE_LEFT, LAKE_RIGHT_MARGIN = 2, 3
+# Pins the lake never reaches (left, top, right, bottom, inclusive): the exit's hitbox (x 15-21,
+# rows 0-3) plus one lowered pin beside and below it.
+EXIT_ZONE = (14, 0, 22, 4)
+# Lake outline: an ellipse centred on (30, 25) with radii 27 x 12, so it spans x 3-57 and rows 13-37,
+# below the road from the exit.
+LAKE_CENTRE, LAKE_RADII = (30, 25), (27, 12)
 
 
 class Fishing(Feature):
@@ -114,10 +117,8 @@ class Fishing(Feature):
         return self.engine.get_mineral_price(cfg.get('fish_price_base_mineral','copper'))+int(cfg.get('fish_price_grade_bonus',{}).get(fish['grade'],0))
 
     def lake_geometry(self):
-        pad = self.engine.dotpad
-        left, right = LAKE_LEFT, pad.width-LAKE_RIGHT_MARGIN
-        return {'x': (left+right)/2, 'y': (pad.height-1)/2,
-                'rx': (right-left)/2, 'ry': (pad.height-5)/2}
+        (x, y), (rx, ry) = LAKE_CENTRE, LAKE_RADII
+        return {'x': x, 'y': y, 'rx': rx, 'ry': ry}
 
     def inside_lake(self, x, y):
         g = self.lake_geometry()
@@ -138,7 +139,7 @@ class Fishing(Feature):
         return [exit_left, exit_right, dict(EXIT_HITBOX)]
 
     def press(self, x, y):
-        """A press on the corner exit leaves the lake; any other press is a cast."""
+        """A press on the exit arrow leaves the lake; any other press is a cast."""
         e = self.engine
         if e.current_page == 'fishing' and not (e.paused or e.sleep_until is not None):
             exit_obj = next((o for o in e.get_objects() if o.get('id') == EXIT_HITBOX['id']), None)
@@ -152,7 +153,11 @@ class Fishing(Feature):
             angle = math.tau*i/720
             self.engine.dotpad.set_dot(round(g['x']+g['rx']*math.cos(angle)),
                                        round(g['y']+g['ry']*math.sin(angle)))
-        self.engine.draw_icon_pattern(EXIT_ARROW_X, EXIT_ARROW_Y, EXIT_ARROW)
+        e = self.engine
+        e.draw_icon_pattern(EXIT_ARROW_X, EXIT_ARROW_Y, EXIT_ARROW)
+        for y in range(ROAD_TOP, ROAD_BOTTOM + 1):
+            e.dotpad.set_dot(ROAD_X - 1, y)
+            e.dotpad.set_dot(ROAD_X + 1, y)
 
     def public_state(self):
         e = self.engine

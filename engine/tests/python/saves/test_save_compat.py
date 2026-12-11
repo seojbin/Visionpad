@@ -38,6 +38,11 @@ class SaveCompatibilityTests(unittest.TestCase):
         random.setstate(previous)
         for key, value in self.engine.snapshot().items():
             if key.startswith("pasture_"): self.saved[key] = value
+        # Loading drops a rock that lies in the mine road's lane (game/mining migrate); the old fixture
+        # has one there.
+        from game.mining.feature import overlaps_exit_zone
+        self.saved["mine_rocks"] = [r for r in self.saved["mine_rocks"] if not overlaps_exit_zone(
+            r["left"], r["top"], r["width"], r["height"])]
 
     def load(self, slot):
         self.engine.open_load_game()

@@ -47,7 +47,9 @@ class InteractionFixes(unittest.TestCase):
             for dy in range(-4,5):
                 for dx in (-5,5):self.assertEqual(e.dotpad.matrix[cy+dy][cx+dx],0)
             return [[e.dotpad.matrix[cy+dy][cx+dx] for dx in range(-3,4)] for dy in range(-2,3)]
-        icons={o['animal']:check(o) for o in e.get_objects() if o['type']=='animal_icon'}
+        # The pasture has no menu row: draw each animal's icon in a bottom-row slot to compare with the shop's.
+        slot=e.registry.features['pasture'].slot(0)
+        icons={k:check(dict(id='probe_'+k,type='animal_icon',animal=k,**slot)) for k in ('chicken','sheep')}
         e.open_shop();e.perform_action('shop_mode:tools',{})
         for o in e.get_objects():
             if o.get('shop_kind')=='animal':self.assertEqual(check(o),icons[o['item_id']])

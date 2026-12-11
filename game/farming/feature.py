@@ -240,19 +240,22 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         e = self.engine
         farm = e.config.get("farm", {})
         objects = []
-        # Plots are 13 pins wide (width 14) so the side exits, at the same rows as the home page's
-        # doorway arrows, keep at least two lowered pins from the plots beside them.
-        grid_positions = [
-            (12, 10), (30, 10), (48, 10),
-            (12, 27), (30, 27), (48, 27),
-        ]
+        # Plots are 13 pins wide (width 14) and sit below the road (rows 12 and 14, between the side
+        # exits), two lowered rows under it: rows 17-29. Research can add a second row of plots; there
+        # is no room for two rows of 13-row plots below the road, so with more than three plots every
+        # plot is 11 rows tall (rows 17-27 and 29-39, one lowered row between the two rows).
+        unlocked = self.unlocked_plot_defs()
+        if len(unlocked) <= 3:
+            grid_positions, plot_height = [(12, 23), (30, 23), (48, 23)], 14
+        else:
+            grid_positions, plot_height = [(12, 22), (30, 22), (48, 22), (12, 34), (30, 34), (48, 34)], 12
 
-        for idx, plot in enumerate(self.unlocked_plot_defs()):
+        for idx, plot in enumerate(unlocked):
             obj = dict(plot)
             obj["type"] = "plot"
             if idx < len(grid_positions):
                 px, py = grid_positions[idx]
-                obj.update(x=px, y=py, width=14, height=14, hit_width=14, hit_height=14)
+                obj.update(x=px, y=py, width=14, height=plot_height, hit_width=14, hit_height=plot_height)
             state = e.farm_plots[plot["id"]]
             seed_id = state["seed_id"]
 
@@ -287,10 +290,18 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
             objects.append(dict(obj))
         return objects
 
+    # The east-west road from the Pasture exit to the Home exit: two raised lines (rows 12 and 14) with
+    # one lowered pin between them, centred on the exits' row, ending two lowered pins short of each
+    # arrow. It carries on at the same rows on the Pasture and Home pages.
+    ROAD_WEST, ROAD_EAST = 5, 54
+
     def draw_farm_exits(self):
         e = self.engine
         e.draw_icon_pattern(1, e.DOOR_ARROW_Y, ('001', '011', '111', '011', '001'))     # same as draw_room on the home page
         e.draw_icon_pattern(58, e.DOOR_ARROW_Y, ('100', '110', '111', '110', '100'))
+        for x in range(self.ROAD_WEST, self.ROAD_EAST + 1):
+            e.dotpad.set_dot(x, e.DOOR_ARROW_Y - 1)
+            e.dotpad.set_dot(x, e.DOOR_ARROW_Y + 1)
 
     def plot_detail_objects(self):
         e = self.engine

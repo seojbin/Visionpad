@@ -13,16 +13,18 @@ from engine.core.registry import Feature
 from engine.items import Action, Category, ItemDef, Store
 
 
-# Tactile exit to the village in the bottom-left corner (user test 2): the same small solid doorway
-# triangle as the home and farm exits (columns 0-2, rows 33-37), with a hitbox around it.
-EXIT_ARROW = ('001', '011', '111', '011', '001')
-EXIT_ARROW_X, EXIT_ARROW_Y = 1, 35
-EXIT_HITBOX = dict(id="mine_exit", type="mine_hitbox", skip_grid=True, x=2, y=35, width=5, height=7,
-                   hit_width=7, hit_height=9, label="Village", tts="Village. Leave the mine.",
+# Tactile exit to the village on the bottom edge: a small solid down arrow (x 16-20, rows 37-39) at
+# the end of the road that comes up from the village (the village's north-south road, lines at x 17
+# and 19). The road runs rows ROAD_TOP-ROAD_BOTTOM, two lowered rows above the arrow.
+EXIT_ARROW = ('11111', '01110', '00100')
+EXIT_ARROW_X, EXIT_ARROW_Y = 18, 38
+ROAD_X, ROAD_TOP, ROAD_BOTTOM = 18, 27, 34
+EXIT_HITBOX = dict(id="mine_exit", type="mine_hitbox", skip_grid=True, x=18, y=38, width=5, height=3,
+                   hit_width=7, hit_height=5, label="Village", tts="Village. Go south.",
                    hover_sfx="hover_navigation", action="travel:town")
-# Pins kept free of rocks (left, top, right, bottom, inclusive): the hitbox (columns 0-5, rows 31-39)
-# plus two lowered pins above it and to its right.
-EXIT_ZONE = (0, 29, 7, 39)
+# Pins kept free of rocks (left, top, right, bottom, inclusive): the lane of the road and the exit
+# arrow, with at least two lowered pins from the road's lines (x 17 and 19) and three above its end.
+EXIT_ZONE = (14, 24, 22, 39)
 
 
 def overlaps_exit_zone(left, top, width, height):
@@ -70,8 +72,8 @@ class Mining(Feature):
 
     @staticmethod
     def migrate(state, fresh):
-        # A save from before the exit arrow may hold a rock in the exit corner; it is left out for
-        # the rest of that day (the next morning places rocks clear of the corner).
+        # A save from before the exit moved may hold a rock in the road's lane; it is left out for
+        # the rest of that day (the next morning places rocks clear of the lane).
         rocks = state.get("mine_rocks")
         if isinstance(rocks, list):
             state["mine_rocks"] = [r for r in rocks if not (isinstance(r, dict) and overlaps_exit_zone(
@@ -139,7 +141,11 @@ class Mining(Feature):
         return objects
 
     def draw_exit(self):
-        self.engine.draw_icon_pattern(EXIT_ARROW_X, EXIT_ARROW_Y, EXIT_ARROW)
+        e = self.engine
+        e.draw_icon_pattern(EXIT_ARROW_X, EXIT_ARROW_Y, EXIT_ARROW)
+        for y in range(ROAD_TOP, ROAD_BOTTOM + 1):
+            e.dotpad.set_dot(ROAD_X - 1, y)
+            e.dotpad.set_dot(ROAD_X + 1, y)
 
     def mineral_price(self, mineral, buying=False):
         e = self.engine
@@ -171,7 +177,7 @@ class Mining(Feature):
                 left = origin_x + col * (rw + gap)
                 candidates.append((left, top))
         random.shuffle(candidates)
-        # The exit corner stays free; filtered after the shuffle so the random draws are unchanged.
+        # The road's lane stays free; filtered after the shuffle so the random draws are unchanged.
         candidates = [(x, y) for x, y in candidates if not overlaps_exit_zone(x, y, rw, rh)]
         limit = max(0, min(7, int(cfg.get("daily_rock_limit", 7))))
         e.mine_rocks = [

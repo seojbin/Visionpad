@@ -18,8 +18,6 @@ class TeamIntegrationTests(unittest.TestCase):
         self.engine = GameEngine(load_config('game'), save_dir=saved.name)
         self.engine.travel_to('town')
 
-    @unittest.expectedFailure  # F1: the town lists two talk_rowan objects
-
     def test_village_has_one_rowan_and_quest_replay_does_not_repeat_gifts(self):
         e = self.engine
         rowans = [obj for obj in e.get_objects() if obj.get('action') == 'talk_rowan']
