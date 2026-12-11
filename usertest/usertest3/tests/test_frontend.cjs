@@ -57,22 +57,36 @@ test('config names only library versions and known blocks; letters follow the co
     const {window} = environment();
     const {groups, problems} = window.UTSession.groups(window.UT3_CONFIG, window.UT3_VERSIONS);
     same(problems, []);
-    same(groups.map(g => g.key), ['inventory', 'display-village', 'display-home', 'icons']);
+    same(groups.map(g => g.key), ['map', 'inventory', 'display-village', 'display-home', 'icons']);
     for (const g of groups) {
         assert(g.versions.length > 1, g.key);
         for (const b of g.blocks) assert(window.UTBlocks.get(b.type), `${g.key}: block ${b.type}`);
     }
-    const home = groups[2];
+    const home = groups[3];
     same(home.versions.map(v => home.letters[v.id]), ['A', 'B', 'C', 'D']);
-    const inventory = groups[0];
+    const inventory = groups[1];
     same(inventory.versions.map(v => [inventory.letters[v.id], v.id]), [['A', 'grid-2x4'], ['B', 'grid-2x3']]);
     const defaults = window.UTSession.defaultPicks(groups);
     same(defaults.icons, ['narrow', 'big', 'frameless']);
     same(defaults.inventory, ['grid-2x4', 'grid-2x3']);
+    same(defaults.map, ['current', 'connected-roads']);
     // The inventory tasks' targets are on a page of both versions.
     for (const v of inventory.versions) {
         const labels = new Set(v.frames.pages.flatMap(page => page.objects.map(o => o.label)));
         for (const label of ['Salmon', 'Pickaxe']) assert(labels.has(label), `${v.id}: ${label}`);
+    }
+    // The map: the six locations in the order of the F1 map, and each task's target is on its start
+    // page in both versions (and only counts there).
+    const map = groups[0], task = window.UTBlocks.get('task');
+    same(map.versions.map(v => [map.letters[v.id], v.id]), [['A', 'current'], ['B', 'connected-roads']]);
+    for (const v of map.versions) {
+        const pages = v.frames.pages;
+        same(pages.map(p => p.name), ['pasture', 'farm', 'home', 'village', 'mine', 'fishing lake'], v.id);
+        for (const item of map.blocks.find(b => b.type === 'task').items) {
+            const start = pages[task.startPage(item, pages)];
+            assert.equal(start.name, item.page, `${v.id}: ${item.key}`);
+            assert(start.objects.some(o => task.hit(item, start, o)), `${v.id}: ${item.key}`);
+        }
     }
 });
 
@@ -94,7 +108,7 @@ test('CSV: usertest2 columns, then group, version, kind and commit on every row'
     const S = window.UTSession, {groups} = S.groups(window.UT3_CONFIG, window.UT3_VERSIONS);
     same(S.COLUMNS.slice(0, 20), USERTEST2_COLUMNS);
     same(S.COLUMNS.slice(20), ['group', 'version', 'kind', 'commit']);
-    const village = groups[1], icons = groups[3];
+    const village = groups[2], icons = groups[4];
     const key = (g, type) => S.blockKey(g, g.blocks.findIndex(b => b.type === type), {type});
     const participants = {
         P01: {blocks: {
@@ -160,6 +174,19 @@ test('task: a target matches on every given field', () => {
     assert(!matches({label: 'Shop'}, null));
 });
 
+test('task: an item with a page starts there and its target counts only on that page', () => {
+    const {window} = environment();
+    const {startPage, hit} = window.UTBlocks.get('task');
+    const pages = [{name: 'home', objects: []}, {name: 'village', objects: []}, {name: 'mine', objects: []}];
+    const item = {key: 'to_mine', page: 'village', target: {label: 'Mine'}};
+    assert.equal(startPage(item, pages), 1);
+    assert.equal(startPage({key: 'x', target: {label: 'Mine'}}, pages), 0);           // no page: the first
+    assert.equal(startPage({key: 'x', page: 'lake', target: {label: 'Mine'}}, pages), 0);
+    assert(hit(item, pages[1], {label: 'Mine'}));
+    assert(!hit(item, pages[2], {label: 'Mine'}));                                     // same label elsewhere
+    assert(hit({key: 'x', target: {label: 'Mine'}}, pages[2], {label: 'Mine'}));      // no page: anywhere
+});
+
 test('page: F1 next version, F2 next group, arrows page within a version; the pad gets each frame', () => {
     const env = environment(), {window, elements, events} = env;
     env.load(path.join(UT3, 'app.js'));
@@ -167,27 +194,32 @@ test('page: F1 next version, F2 next group, arrows page within a version; the pa
     const sent = () => events.filter(e => e.type === 'dotdew-state').at(-1).detail;
     const rows = d => d.map(r => r.join(''));
     const version = (g, v) => groups[g].versions[v];
-    // Group 0 (the inventory) has several pages: the arrows turn them.
+    // Group 0 (the map) has six pages: the arrows turn them.
     same(rows(sent().dots), version(0, 0).frames.pages[0].dots);
     onKey('ARROWRIGHT');
     same([nav.g, nav.v, nav.p], [0, 0, 1]);
     same(rows(sent().dots), version(0, 0).frames.pages[1].dots);
-    onKey('F2');                             // the village: user test 2's single-page captures
-    same([nav.g, nav.v], [1, 0]);
+    onKey('F2');                             // the inventory: several pages too
+    same([nav.g, nav.v, nav.p], [1, 0, 0]);
     same(rows(sent().dots), version(1, 0).frames.pages[0].dots);
+    onKey('ARROWRIGHT');
+    same(rows(sent().dots), version(1, 0).frames.pages[1].dots);
+    onKey('F2');                             // the village: user test 2's single-page captures
+    same([nav.g, nav.v], [2, 0]);
+    same(rows(sent().dots), version(2, 0).frames.pages[0].dots);
     onKey('F1');
-    same([nav.g, nav.v], [1, 1]);
-    same(rows(sent().dots), version(1, 1).frames.pages[0].dots);
+    same([nav.g, nav.v], [2, 1]);
+    same(rows(sent().dots), version(2, 1).frames.pages[0].dots);
     onKey('F2'); onKey('F2');
-    same([nav.g, nav.v], [3, 0]);
-    same(rows(sent().dots), version(3, 0).frames.pages[0].dots);
+    same([nav.g, nav.v], [4, 0]);
+    same(rows(sent().dots), version(4, 0).frames.pages[0].dots);
     onKey('ARROWRIGHT');                     // one page only: stays, says so
     assert.equal(nav.p, 0);
     assert.equal(elements.get('hover').textContent, '마지막 페이지입니다.');
     onKey('F2');
     same([nav.g, nav.v], [0, 0]);
-    onKey('F2');
-    same([nav.g, nav.v], [1, 0]);
+    onKey('F2'); onKey('F2');
+    same([nav.g, nav.v], [2, 0]);
     assert.equal(sent().time_dots.length, 4);
     assert.equal(sent().time_dots[0].length, 40);
     // The captures' own lower panel is empty, so the session's version / page indicator is shown.

@@ -1,0 +1,31 @@
+{
+ "id": "connected-roads",
+ "group": "map",
+ "name": "연결된 길",
+ "description": "장면 사이로 길이 이어지고 화살표가 패드 가장자리에 있음. 광산 바위는 빌드 시 random.seed(1)로 고정(엔진 생성 전후 모두)",
+ "kind": "capture",
+ "source": {
+  "branch": "ut3/map/connected-roads",
+  "commit": "aa79b845efc8cf766c99ea25fb2d1c913e75cae4",
+  "page": [
+   "pasture",
+   "farm",
+   "home",
+   "village",
+   "mine",
+   "fishing lake"
+  ],
+  "prepare": [
+   "adopt_cat"
+  ]
+ },
+ "build_options": {
+  "prepare": [
+   "adopt_cat"
+  ]
+ },
+ "created": "2026-12-11T03:03:37+00:00",
+ "status": "candidate",
+ "commit": "aa79b845efc8cf766c99ea25fb2d1c913e75cae4",
+ "frames_sha256": "5492d08460fd5eb46aac85c2ebde94558af68a7a4e36db83c14dc13a88402e74"
+}

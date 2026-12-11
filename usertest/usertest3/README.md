@@ -12,7 +12,7 @@ Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see t
 
 | kind | source | pins |
 |---|---|---|
-| `capture` | `{branch, commit, page, prepare?}` | `page` (a `tactile_audit` scenario name, or a list for several pages) rendered by **that commit's own engine**: `git archive` of its `engine/` and `game/` in a temporary folder, run in its own process (as `usertest2/tools/build_inventory.py` does). `prepare` steps run first (`common/build/runner.py` `PREPARE`: `adopt_cat`, `houseplant_flower`). |
+| `capture` | `{branch, commit, page, prepare?}` | `page` (a `tactile_audit` scenario name, or a list for several pages) rendered by **that commit's own engine**: `git archive` of its `engine/` and `game/` in a temporary folder, run in its own process (as `usertest2/tools/build_inventory.py` does). `prepare` steps run first (`common/build/runner.py` `PREPARE`: `adopt_cat`, `houseplant_flower`). `random` is seeded with 1 before the engine is built and again before the steps, so what the engine places at start-up (the day's mine rocks) is the same in every build. |
 | `transform` | `{from: "<group>/<id>", transforms: [...]}` | Another page version with pin transforms applied in order (`common/build/transforms.py`, copied from `usertest2/tools/build_test2.py`): `outline_furniture`, `menu_top`. |
 | `iconset` | `{commit, symbols: [{name, label?, rows?}], frame}` | The symbols in the game's 3 × 4 slots (that commit's `IconGrid`), frame `single`, `double_side` or `none`; `rows` replaces a symbol's drawing. Used by the kinds test. |
 | `live` | reserved | A pinned, playable engine. In the schema only; the build refuses it. |
@@ -79,11 +79,13 @@ The status is the only thing that changes in a built version (`frames.json` stay
 | `likert` | `items: [{key, text}]` | 1–5 per item per version |
 | `preference` | `question?`, `allowTie?` | The favourite version and a reason |
 | `kinds` | `questions`, `icons: [min, max]`, `kinds: [min, max]`, `order`, `feedback` | As in user tests 1 and 2: how many kinds of icon (iconset versions with the same symbol list) |
-| `task` | `items: [{key, prompt, target: {type?, id?, label?}}]` | Find X on a version: time, success, wrong presses |
+| `task` | `items: [{key, prompt, page?, target: {type?, id?, label?}}]` | Find X on a version: time, success, wrong presses. With `page` (a page name of the frames, e.g. `home`) the task starts on that page and the target counts only there |
 
 **결과 CSV 저장** writes all saved participants. Columns: user test 2's (`section, participant, session, item, choice_or_answer, detail, trial, question, icons_shown, kinds_actual, correct, error, ms, symbols, time, engine, notes, recognized, attempts, cleared`), then `group, version, kind, commit`. Every row has the group, the version id, its kind and its commit (`engine` repeats the commit). A preference of "차이 없음" has no single version: `version` is empty and `commit` lists `id:commit` for every version of the group. **CSV 포함** beside each group filters the export only; it never deletes answers.
 
 ## The versions in this folder
+
+`map` (first group): the six location pages (`pasture`, `farm`, `home`, `village`, `mine`, `fishing lake`, the order of the F1 map, `--prepare adopt_cat`). `current` is `main`; `connected-roads` is `ut3/map/connected-roads`: roads that carry on from one scene to the next, with exit arrows on the pad edge (see that branch's `game/*/README.md`). The tasks start on the page they name (`home`, `village`).
 
 `tools/usertest2_versions.py` rebuilt user test 2's display versions A–D (village and home: a capture plus three transforms) and its three icon frames (iconsets) at `42e3fa6`. `usertest2/data/test2.js` records `56acdce+` (built with uncommitted changes, committed next as `42e3fa6`). `tests/test_versions.py` checks that these versions match `test2.js` pin for pin, which shows the library can express an earlier test.
 

@@ -1,0 +1,31 @@
+{
+ "id": "current",
+ "group": "map",
+ "name": "현재 장면",
+ "description": "main: 메뉴 행이 있는 장면, 길 연결 없음. 광산 바위는 빌드 시 random.seed(1)로 고정(엔진 생성 전후 모두)",
+ "kind": "capture",
+ "source": {
+  "branch": "main",
+  "commit": "088348825ae8bc18b716dd61a3a70d0364c30c3d",
+  "page": [
+   "pasture",
+   "farm",
+   "home",
+   "village",
+   "mine",
+   "fishing lake"
+  ],
+  "prepare": [
+   "adopt_cat"
+  ]
+ },
+ "build_options": {
+  "prepare": [
+   "adopt_cat"
+  ]
+ },
+ "created": "2026-12-11T03:03:35+00:00",
+ "status": "candidate",
+ "commit": "088348825ae8bc18b716dd61a3a70d0364c30c3d",
+ "frames_sha256": "636873311a9aa266855343ef1df7af17c3391e93c64c852cd8f0fe65b3b829fe"
+}

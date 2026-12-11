@@ -9,9 +9,12 @@
  *             {type: "likert", items: [{key, text}]}
  *             {type: "preference", question?, allowTie?}
  *             {type: "kinds", questions, icons: [min, max], kinds: [min, max], order: "random"|"fixed", feedback}
- *             {type: "task", items: [{key, prompt, target: {type?, id?, label?}}]}
+ *             {type: "task", items: [{key, prompt, page?, target: {type?, id?, label?}}]}
+ *               (page: the frame page the task starts on; the target counts only there)
  *
- * The first group is the inventory grid A/B test (grid-2x4: main; grid-2x3: ut3/inventory/grid-2x3).
+ * The first group is the connected-roads map test (current: main; connected-roads:
+ * ut3/map/connected-roads), six location pages in the order of the F1 map. The second is the
+ * inventory grid A/B test (grid-2x4: main; grid-2x3: ut3/inventory/grid-2x3).
  * The others are user test 2's display and icon frame tests rebuilt as library versions
  * (tools/usertest2_versions.py).
  */
@@ -19,6 +22,23 @@ window.UT3_CONFIG = {
     title: "유저테스트 3차",
     store: "tactile-usertest3-v1",
     groups: [
+        {
+            key: "map", title: "장면 간 길 연결",
+            versions: ["current", "connected-roads"],
+            blocks: [
+                {type: "task", items: [
+                    {key: "to_village", prompt: "집에서 마을로 가는 길을 찾아 누르세요.", page: "home", target: {label: "Village"}},
+                    {key: "to_mine", prompt: "마을에서 광산으로 가는 길을 찾아 누르세요.", page: "village", target: {label: "Mine"}},
+                ]},
+                {type: "likert", items: [
+                    {key: "exits", text: "다른 장소로 나가는 출구를 찾기 쉬웠다."},
+                    {key: "connection", text: "장소들이 서로 어떻게 이어져 있는지 이해하기 쉬웠다."},
+                    {key: "clutter", text: "화면이 복잡하지 않았다."},
+                    {key: "satisfaction", text: "이 화면은 전반적으로 만족스러웠다."},
+                ]},
+                {type: "preference", question: "어느 쪽이 장소 사이를 이동하기 쉬웠나요?", allowTie: true},
+            ],
+        },
         {
             key: "inventory", title: "인벤토리 배치",
             versions: ["grid-2x4", "grid-2x3"],
