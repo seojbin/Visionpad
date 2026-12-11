@@ -70,25 +70,45 @@ function parseCsv(text) {
 test('config names only library versions and known blocks; letters follow the config order', () => {
     const {window} = environment();
     const {groups, problems} = window.UTSession.groups(window.UT3_CONFIG, window.UT3_VERSIONS);
+    const task = window.UTBlocks.get('task');
     same(problems, []);
-    same(groups.map(g => g.key), ['map', 'inventory']);
+    same(groups.map(g => g.key), ['map', 'frames', 'inventory']);
     for (const g of groups) {
         assert(g.versions.length > 1, g.key);
         for (const b of g.blocks) assert(window.UTBlocks.get(b.type), `${g.key}: block ${b.type}`);
     }
-    const inventory = groups[1];
+    const inventory = groups[2];
     same(inventory.versions.map(v => [inventory.letters[v.id], v.id]), [['A', 'grid-2x4'], ['B', 'grid-2x3']]);
     const defaults = window.UTSession.defaultPicks(groups);
     same(defaults.inventory, ['grid-2x4', 'grid-2x3']);
     same(defaults.map, ['current', 'connected-roads']);
+    same(defaults.frames, ['single', 'double-side-out', 'none', 'lattice', 'cross', 'cross-mid']);
     // The inventory tasks' targets are on a page of both versions.
     for (const v of inventory.versions) {
         const labels = new Set(v.frames.pages.flatMap(page => page.objects.map(o => o.label)));
         for (const label of ['Salmon', 'Pickaxe']) assert(labels.has(label), `${v.id}: ${label}`);
     }
+    // The frames: one commit and the same nine inventory pages with the same objects in every version
+    // (only the pins differ); each task's target is on its start page.
+    const frames = groups[1];
+    same(frames.versions.map(v => frames.letters[v.id]), ['A', 'B', 'C', 'D', 'E', 'F']);
+    const first = frames.versions[0], objects = v => v.frames.pages.map(p => p.objects.map(o => [o.label, o.x, o.y]));
+    for (const v of frames.versions) {
+        assert.equal(v.commit, first.commit, v.id);
+        same(v.frames.pages.map(p => p.name), inventory.versions[0].frames.pages.map(p => p.name), v.id);
+        same(objects(v), objects(first), v.id);
+        if (v !== first) assert.notDeepEqual(v.frames.pages[0].dots, first.frames.pages[0].dots, v.id);
+        for (const item of frames.blocks.find(b => b.type === 'task').items) {
+            const start = v.frames.pages[task.startPage(item, v.frames.pages)];
+            assert.equal(start.name, item.page, `${v.id}: ${item.key}`);
+            assert(start.objects.some(o => task.hit(item, start, o)), `${v.id}: ${item.key}`);
+        }
+    }
+    same(frames.versions.map(v => v.source.settings['interaction.inventory.frame_style']),
+        ['single', 'double_side_out', 'none', 'lattice', 'cross', 'cross_mid']);
     // The map: the six locations in the order of the F1 map, and each task's target is on its start
     // page in both versions (and only counts there).
-    const map = groups[0], task = window.UTBlocks.get('task');
+    const map = groups[0];
     same(map.versions.map(v => [map.letters[v.id], v.id]), [['A', 'current'], ['B', 'connected-roads']]);
     for (const v of map.versions) {
         const pages = v.frames.pages;
@@ -212,14 +232,28 @@ test('page: F1 next version, F2 next group, arrows page within a version; the pa
     onKey('ARROWRIGHT');
     same([nav.g, nav.v, nav.p], [0, 0, 1]);
     same(rows(sent().dots), version(0, 0).frames.pages[1].dots);
-    onKey('F2');                             // the inventory: several pages too
+    onKey('F2');                             // the frames: nine inventory pages per version
     same([nav.g, nav.v, nav.p], [1, 0, 0]);
     same(rows(sent().dots), version(1, 0).frames.pages[0].dots);
+    for (let v = 0; v < groups[1].versions.length; v++) {     // every version pages through all its pages
+        const pages = version(1, v).frames.pages;
+        for (let p = 0; p < pages.length; p++) {
+            same([nav.g, nav.v, nav.p], [1, v, p]);
+            same(rows(sent().dots), pages[p].dots, `${version(1, v).id} page ${p}`);
+            onKey('ARROWRIGHT');
+        }
+        assert.equal(elements.get('hover').textContent, '마지막 페이지입니다.');
+        onKey('F1');                         // the next version starts on its first page
+    }
+    same([nav.g, nav.v, nav.p], [1, 0, 0]);  // F1 past the last version: back to the first
+    onKey('F2');                             // the inventory: several pages too
+    same([nav.g, nav.v, nav.p], [2, 0, 0]);
+    same(rows(sent().dots), version(2, 0).frames.pages[0].dots);
     onKey('ARROWRIGHT');
-    same(rows(sent().dots), version(1, 0).frames.pages[1].dots);
-    onKey('F1');                             // the next version starts on its first page
-    same([nav.g, nav.v, nav.p], [1, 1, 0]);
-    same(rows(sent().dots), version(1, 1).frames.pages[0].dots);
+    same(rows(sent().dots), version(2, 0).frames.pages[1].dots);
+    onKey('F1');
+    same([nav.g, nav.v, nav.p], [2, 1, 0]);
+    same(rows(sent().dots), version(2, 1).frames.pages[0].dots);
     onKey('F2');                             // past the last group: back to the first
     same([nav.g, nav.v, nav.p], [0, 0, 0]);
     onKey('ARROWLEFT');                      // the first page: stays, says so

@@ -1,0 +1,30 @@
+{
+ "id": "cross-mid",
+ "group": "frames",
+ "name": "교차점 · 중간",
+ "description": "인벤토리 프레임: cross_mid (2x4, big 심볼)",
+ "kind": "capture",
+ "source": {
+  "branch": "main",
+  "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+  "page": [
+   "inventory, every item owned: Food page 1",
+   "inventory, every item owned: Food page 2",
+   "inventory, every item owned: Food page 3",
+   "inventory, every item owned: Seeds and crops page 1",
+   "inventory, every item owned: Seeds and crops page 2",
+   "inventory, every item owned: Fish and minerals page 1",
+   "inventory, every item owned: Fish and minerals page 2",
+   "inventory, every item owned: Tools page 1",
+   "inventory, every item owned: Tools page 2"
+  ],
+  "settings": {
+   "interaction.inventory.frame_style": "cross_mid"
+  }
+ },
+ "build_options": {},
+ "created": "2026-12-11T04:15:12+00:00",
+ "status": "candidate",
+ "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+ "frames_sha256": "638fb09bf5adde30790b67a274cc23074784162437392a0ee2f31f0cefc7a70b"
+}

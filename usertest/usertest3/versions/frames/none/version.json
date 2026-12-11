@@ -1,0 +1,30 @@
+{
+ "id": "none",
+ "group": "frames",
+ "name": "테두리 없음",
+ "description": "인벤토리 프레임: none (2x4, big 심볼)",
+ "kind": "capture",
+ "source": {
+  "branch": "main",
+  "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+  "page": [
+   "inventory, every item owned: Food page 1",
+   "inventory, every item owned: Food page 2",
+   "inventory, every item owned: Food page 3",
+   "inventory, every item owned: Seeds and crops page 1",
+   "inventory, every item owned: Seeds and crops page 2",
+   "inventory, every item owned: Fish and minerals page 1",
+   "inventory, every item owned: Fish and minerals page 2",
+   "inventory, every item owned: Tools page 1",
+   "inventory, every item owned: Tools page 2"
+  ],
+  "settings": {
+   "interaction.inventory.frame_style": "none"
+  }
+ },
+ "build_options": {},
+ "created": "2026-12-11T04:15:05+00:00",
+ "status": "candidate",
+ "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+ "frames_sha256": "740175c6d422cd213bc7c3f3d0cb1bbad9321828cd67a0bb788c084886752fad"
+}
