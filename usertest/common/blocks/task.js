@@ -2,8 +2,10 @@
  * shows that version (← → still turn its pages), the prompt is spoken and the timer runs. A press on
  * an object that matches the target is a success; a press elsewhere says "아닙니다" and counts as a
  * wrong press. The experimenter can end it as a failure (실패·포기).
- * Config: {type: "task", items: [{key, prompt, target: {type?, id?, label?, symbol?}}]} - an object
- * matches when every given target field equals the object's.
+ * Config: {type: "task", items: [{key, prompt, page?, target: {type?, id?, label?, symbol?}}]} - an object
+ * matches when every given target field equals the object's. `page` (a page name of the versions'
+ * frames, e.g. "home") is where the task starts; a match then counts only on that page, so the same
+ * label on another page (an exit with the same name elsewhere) is a wrong press.
  * Store: {attempts: [{version, item, success, ms, wrong, time, session}]}. CSV: one "task" row each. */
 (() => {
 "use strict";
@@ -15,9 +17,20 @@ function matches(target, o) {
     return keys.length > 0 && keys.every(k => o[k] === target[k]);
 }
 
+// Index of the item's start page in a version's pages (0 when the item names none or the version lacks it).
+function startPage(item, pages) {
+    const index = item.page ? pages.findIndex(p => p.name === item.page) : -1;
+    return index < 0 ? 0 : index;
+}
+
+// A press on `o` while `page` is shown completes the item.
+function hit(item, page, o) {
+    return matches(item.target, o) && (!item.page || page?.name === item.page);
+}
+
 window.UTBlocks.define("task", {
     title: "찾기 과제",
-    matches,
+    matches, startPage, hit,
     render(ctx, root) {
         const items = ctx.cfg.items || [], versions = ctx.group.versions;
         root.innerHTML = `<table class="block-table"><thead><tr><th>과제</th>${versions.map(v => `<th>${esc(ctx.letter(v.id))} <small>${esc(v.name)}</small></th>`).join("")}</tr></thead><tbody>` +
@@ -45,7 +58,7 @@ window.UTBlocks.define("task", {
         }
         const hook = () => ({
             frame: run.pages[run.page],
-            onClick: o => { if (matches(run.item.target, o)) end(true); else { run.wrong++; ctx.speak("아닙니다."); } },
+            onClick: o => { if (hit(run.item, run.pages[run.page], o)) end(true); else { run.wrong++; ctx.speak("아닙니다."); } },
             onKey: k => {
                 if (k === "F3") ctx.speak(run.item.prompt);
                 else if (k === "ARROWLEFT" || k === "ARROWRIGHT") {
@@ -60,7 +73,8 @@ window.UTBlocks.define("task", {
                 if (run) return ctx.speak("진행 중인 과제를 먼저 끝내세요.");
                 if (!ctx.participant()) return ctx.speak("참가자 ID를 먼저 입력하세요.");
                 const version = versions.find(v => v.id === start.dataset.version), item = items.find(i => i.key === start.dataset.start);
-                run = {version, item, pages: version.frames.pages, page: 0, wrong: 0, started: performance.now(), session: Date.now().toString(36)};
+                const pages = version.frames.pages;
+                run = {version, item, pages, page: startPage(item, pages), wrong: 0, started: performance.now(), session: Date.now().toString(36)};
                 ctx.pad.override(hook());
                 $("[data-fail]").disabled = false;
                 $("[data-status]").textContent = `${ctx.letter(version.id)} · ${item.prompt}`;

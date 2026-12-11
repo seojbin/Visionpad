@@ -9,8 +9,10 @@ Uses only APIs that every engine since user test 2 has (GameEngine, load_config,
 IconGrid.slot, the shared symbol table), so it runs unchanged on older commits. Saves go to a temporary
 folder; the game's own saves are never read or written.
 
-A capture seeds `random` with 1, runs the `prepare` steps (PREPARE), then the tactile_audit scenario,
-then renders, as usertest2/tools/build_test2.py does for its display versions. Objects keep the fields
+A capture seeds `random` with 1 before the engine is built (so what the engine places at start-up, such
+as the day's mine rocks, is the same on every build of every version), seeds it with 1 again, runs the
+`prepare` steps (PREPARE), then the tactile_audit scenario, then renders, as
+usertest2/tools/build_test2.py does for its display versions (the second seed keeps their results). Objects keep the fields
 the test page and the transforms use.
 
 An icon set draws each symbol in its own slot of the game's 3 x 4 grid (IconGrid), with the frame
@@ -69,6 +71,7 @@ def capture(request):
     pages = []
     with tempfile.TemporaryDirectory(prefix="ut3-capture-") as saves:
         for name in request["page"]:
+            random.seed(1)                     # start-up placements (mine rocks) are fixed too
             e = GameEngine(load_config("game"), save_dir=saves)
             random.seed(1)
             for step in steps:
