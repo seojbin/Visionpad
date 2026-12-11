@@ -1,0 +1,30 @@
+{
+ "id": "double-side",
+ "group": "fixture-icons",
+ "name": "세로 이중",
+ "description": "",
+ "kind": "iconset",
+ "source": {
+  "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+  "symbols": [
+   {
+    "name": "seed"
+   },
+   {
+    "name": "crop"
+   },
+   {
+    "name": "fish"
+   },
+   {
+    "name": "mineral"
+   }
+  ],
+  "frame": "double_side"
+ },
+ "build_options": {},
+ "created": "2026-12-11T04:02:54+00:00",
+ "status": "candidate",
+ "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+ "frames_sha256": "8bf723da2818ff8eafd343bd7bccc88f42d57fe869ba69b6be0f9c7fb0e931b7"
+}

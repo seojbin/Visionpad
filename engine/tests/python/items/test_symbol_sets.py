@@ -17,7 +17,21 @@ from engine.items import SymbolSet, style_of
 from engine.tools import tactile_audit
 
 ROOT = Path(__file__).resolve().parents[4]
-NARROW_VERSION = ROOT / "usertest" / "usertest3" / "versions" / "icons" / "narrow"
+TEST2 = ROOT / "usertest" / "usertest2" / "data" / "test2.js"
+
+
+def frozen_narrow():
+    """User test 2's narrow icon frame as it was run (usertest/usertest2/data/test2.js, read only; built
+    at 56acdce+, committed as 42e3fa6): {dots, cells, objects}, the 12 symbol names in slot order, and
+    whether every cell has the double_side frame (top and bottom rows, both vertical sides doubled)."""
+    text = TEST2.read_text(encoding="utf-8")
+    data = json.loads(text[text.index("=") + 1:text.rstrip().rindex(";")])
+    narrow = data["icons"]["narrow"]
+    names = [m["symbol"] for m in data["iconMeanings"]]
+    double_side = all(cell[0] == cell[-1] == "1" * len(cell[0])
+                      and all(row[0] == row[1] == row[-2] == row[-1] == "1" for row in cell)
+                      for cell in narrow["cells"])
+    return narrow, names, double_side
 
 
 def pins(rows):
@@ -192,22 +206,19 @@ class InventoryUsesTheSetTests(unittest.TestCase):
             self.assertTrue(owned & changed)
 
 
-# The game's person when icons/narrow was frozen (commit 42e3fa6): bottom open. The narrow rule keeps
+# The game's person when user test 2's narrow frame was frozen (commit 42e3fa6): bottom open. The narrow rule keeps
 # the game's drawing for a symbol at most 7 wide, and the game closed the person's bottom afterwards
 # (user test 2, SYMBOLS 'person'); NARROW follows the game, so only this drawing differs from the version.
 PERSON_AT_42E3FA6 = ('0011100', '0011100', '0011100', '0001000', '0111110', '1000001', '1000001')
 
 
-class NarrowMatchesUsertest3Tests(unittest.TestCase):
-    """The NARROW drawings are the ones user test 3 shows as icons/narrow: drawn in that version's frame
-    (vertical sides doubled, a frame style this change does not add), the 12-symbol page matches pin for
-    pin (as usertest/usertest3/tests/test_versions.py checks the version against user test 2), with the
-    person as the game drew it then (PERSON_AT_42E3FA6)."""
+class NarrowMatchesUsertest2Tests(unittest.TestCase):
+    """The NARROW drawings are the ones user test 2 showed in its narrow icon frame
+    (usertest/usertest2/data/test2.js): drawn in that frame (vertical sides doubled), the 12-symbol page
+    matches pin for pin, with the person as the game drew it then (PERSON_AT_42E3FA6)."""
     def test_narrow_drawings_match_the_frozen_version(self):
-        version = json.loads((NARROW_VERSION / "version.json").read_text(encoding="utf-8"))
-        frames = json.loads((NARROW_VERSION / "frames.json").read_text(encoding="utf-8"))
-        self.assertEqual(version["source"]["frame"], "double_side")
-        names = [s["name"] for s in frames["symbols"]]
+        frozen, names, double_side = frozen_narrow()
+        self.assertTrue(double_side)
         self.assertEqual(len(names), 12)
         grid = IconGrid()
         with tempfile.TemporaryDirectory() as tmp:
@@ -231,15 +242,15 @@ class NarrowMatchesUsertest3Tests(unittest.TestCase):
                     self.assertEqual([(a == b) for a, b in zip(rows, PERSON_AT_42E3FA6)], [True] * 6 + [False])
                     rows = PERSON_AT_42E3FA6
                 e.draw_icon_pattern(cx, cy, rows)
-                self.assertEqual(f"{max(map(len, rows))}x{len(rows)}", frames["symbols"][index]["size"], name)
+                self.assertEqual(f"{max(map(len, rows))}x{len(rows)}", frozen["objects"][index]["size"], name)
             dots = ["".join("1" if v else "0" for v in row) for row in e.dotpad.to_list()]
             for index in range(len(names)):
                 row, column = divmod(index, grid.columns)
                 cx, cy = grid.slot(row, column)
                 x0, y0 = cx - grid.width // 2, cy - grid.height // 2
                 cells.append([line[x0:x0 + grid.width] for line in dots[y0:y0 + grid.height]])
-        self.assertEqual(cells, frames["cells"])
-        self.assertEqual(dots, frames["pages"][0]["dots"])
+        self.assertEqual(cells, frozen["cells"])
+        self.assertEqual(dots, frozen["dots"])
 
 
 if __name__ == "__main__":

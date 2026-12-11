@@ -1,6 +1,6 @@
-"""The version library: schema, freezing, the tools, and the proof that it is general - user test 2's
-display versions A-D and icon frames, rebuilt as capture / transform / iconset versions, give exactly the
-pins in usertest2/data/test2.js.
+"""The version library: schema, freezing, the tools, and the kinds it builds. The transform and icon set
+kinds are checked on the small library in tests/fixtures/versions (a capture of "home", a transform of it
+and three icon sets), which a rebuild must reproduce pin for pin.
 
     .venv\\Scripts\\python.exe -m unittest discover -s usertest/usertest3/tests -t usertest/usertest3/tests
 """
@@ -8,6 +8,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 UT3 = HERE.parent
-TEST2 = UT3.parent / "usertest2" / "data" / "test2.js"
+FIXTURES = HERE / "fixtures" / "versions"
 sys.path.insert(0, str(UT3.parent / "common"))
 
 from build import library, schema, transforms   # noqa: E402
@@ -28,78 +29,93 @@ def tool(name):
     return module
 
 
-def test2_data():
-    text = TEST2.read_text(encoding="utf-8")
-    return json.loads(text[text.index("=") + 1:text.rstrip().rindex(";")])
+def grid_of(rows):
+    return [[1 if c == "1" else 0 for c in row] for row in rows]
 
 
-KEEP = ("id", "type", "label", "x", "y", "width", "height", "hit_width", "hit_height")
-
-
-def kept(objects):
-    return [{k: o[k] for k in KEEP if k in o} for o in objects]
-
-
-class Usertest2RebuildTests(unittest.TestCase):
-    """Built once for the class: 8 display and 3 icon set versions at usertest2's commit."""
+class FixtureLibraryTests(unittest.TestCase):
+    """The fixture library is intact, and rebuilding it gives the same pins (captures and icon sets are
+    rendered again by their commit's engine, so these run that engine: a few seconds)."""
     @classmethod
     def setUpClass(cls):
-        cls.folder = tempfile.TemporaryDirectory(prefix="ut3-test-")
-        cls.lib = library.Library(cls.folder.name)
-        cls.built = tool("usertest2_versions").build_all(cls.lib, out=lambda line: None)
-        cls.data = test2_data()
+        cls.lib = library.Library(FIXTURES)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.folder.cleanup()
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory(prefix="ut3-test-")
+        self.rebuilt = library.Library(self.folder.name)
 
-    def frames(self, group, vid):
-        return self.lib.load(group, vid, frames=True)
+    def tearDown(self):
+        self.folder.cleanup()
 
-    def test_builds_every_version_once_with_its_kind(self):
-        self.assertEqual(len(self.built), 11)
+    def rebuild(self, group, vid):
+        version, frames = self.lib.load(group, vid, frames=True)
+        built = self.rebuilt.build(group, vid, version["kind"], version["source"], name=version["name"])
+        self.assertEqual(built["commit"], version["commit"])
+        self.assertEqual(built["frames_sha256"], version["frames_sha256"], f"{group}/{vid} rebuilt differently")
+        return frames
+
+    def test_fixtures_are_intact_with_one_of_each_kind(self):
         kinds = {(v["group"], v["id"]): v["kind"] for v in self.lib.all()}
-        self.assertEqual(kinds[("display-home", "bottom-engraved")], "capture")
-        self.assertEqual(kinds[("display-home", "top-outline")], "transform")
-        self.assertEqual(kinds[("icons", "narrow")], "iconset")
-
-    def test_display_versions_a_to_d_match_test2_pin_for_pin(self):
-        scenes = {"display-village": "town", "display-home": "home"}
-        ids = {"bottom-engraved": "bottom_engraved", "bottom-outline": "bottom_outline",
-               "top-engraved": "top_engraved", "top-outline": "top_outline"}
-        for group, scene in scenes.items():
-            for vid, key in ids.items():
-                with self.subTest(group=group, version=vid):
-                    version, frames = self.frames(group, vid)
-                    expected = self.data["display"][scene][key]
-                    self.assertEqual(len(frames["pages"]), 1)
-                    self.assertEqual(frames["pages"][0]["dots"], expected["dots"])
-                    self.assertEqual(kept(frames["pages"][0]["objects"]), expected["objects"])
-
-    def test_icon_frames_match_test2_pin_for_pin(self):
-        for vid in ("narrow", "big", "frameless"):
-            with self.subTest(version=vid):
-                _, frames = self.frames("icons", vid)
-                expected = self.data["icons"][vid]
-                self.assertEqual(frames["pages"][0]["dots"], expected["dots"])
-                self.assertEqual(frames["cells"], expected["cells"])
-                self.assertEqual(frames["pages"][0]["objects"], expected["objects"])
-                self.assertEqual([s["name"] for s in frames["symbols"]], [m["symbol"] for m in self.data["iconMeanings"]])
-                self.assertEqual([(s["x"], s["y"]) for s in frames["slots"]], [(o["x"], o["y"]) for o in expected["objects"]])
-
-    def test_every_version_names_the_full_commit_its_pins_come_from(self):
+        self.assertEqual(kinds, {("fixture-display", "base"): "capture", ("fixture-display", "outline-top"): "transform",
+                                 ("fixture-icons", "single"): "iconset", ("fixture-icons", "double-side"): "iconset",
+                                 ("fixture-icons", "none"): "iconset"})
         for v in self.lib.all():
-            with self.subTest(version=f"{v['group']}/{v['id']}"):
-                self.assertRegex(v["commit"], r"^42e3fa6[0-9a-f]{33}$")
-                if v["kind"] != "transform":
-                    self.assertEqual(v["source"]["commit"], v["commit"])
+            self.lib.load(v["group"], v["id"], frames=True)
 
-    def test_index_lists_every_version_with_its_frames(self):
-        path = self.lib.write_index()
-        text = path.read_text(encoding="utf-8")
-        entries = json.loads(text[text.index("=") + 1:text.rstrip().rindex(";")])
-        self.assertEqual(len(entries), 11)
-        self.assertTrue(all(e["frames"]["pages"] for e in entries))
+    def test_a_capture_rebuilds_pin_for_pin(self):
+        self.rebuild("fixture-display", "base")
+
+    def test_a_transform_rebuilds_pin_for_pin_and_inherits_the_commit(self):
+        shutil.copytree(FIXTURES / "fixture-display" / "base", Path(self.folder.name) / "fixture-display" / "base")
+        frames = self.rebuild("fixture-display", "outline-top")
+        base = self.lib.load("fixture-display", "base", frames=True)[1]
+        page = frames["pages"][0]
+        # menu_top: the bottom icon row (29-39) is now rows 0-10, with a double line on rows 12 and 14.
+        self.assertEqual(page["dots"][0:11], [row for row in base["pages"][0]["dots"][29:40]])
+        self.assertEqual((page["dots"][12], page["dots"][14]), ("1" * 60, "1" * 60))
+
+    def test_icon_sets_rebuild_pin_for_pin_with_their_frames(self):
+        for vid, sides in (("single", (0, 12)), ("double-side", (0, 1, 11, 12)), ("none", ())):
+            with self.subTest(version=vid):
+                frames = self.rebuild("fixture-icons", vid)
+                self.assertEqual([s["name"] for s in frames["symbols"]], ["seed", "crop", "fish", "mineral"])
+                for cell in frames["cells"]:
+                    raised = {x for x in range(13) if all(row[x] == "1" for row in cell)}
+                    self.assertEqual(raised, set(sides))
+                    self.assertEqual(cell[0] == "1" * 13, bool(sides))
+                self.assertEqual(len(frames["slots"]), 12)
+
+
+class TransformTests(unittest.TestCase):
+    """The pin transforms on a small drawn page."""
+    def page(self):
+        rows = ["0" * 60 for _ in range(40)]
+        engraved = ["0000000", "0111110", "0101010", "0111110", "0000000"]     # a 5 x 3 block, one engraved pin
+        for dy, r in enumerate(engraved):
+            rows[2 + dy] = "0" * 10 + r + "0" * 43
+        rows[35] = "0" * 5 + "1" * 3 + "0" * 52                                # a mark in the menu row
+        objects = [{"id": "chest", "x": 13, "y": 4, "width": 5, "height": 3, "filled_by_design": True},
+                   {"id": "menu", "x": 6, "y": 35, "width": 3, "height": 1, "grid_slot": [2, 0]}]
+        return {"name": "p", "dots": rows, "objects": objects}
+
+    def test_outline_furniture_turns_an_engraved_block_inside_out(self):
+        page = transforms.apply(["outline_furniture"], self.page())
+        self.assertEqual([r[10:17] for r in page["dots"][2:7]],
+                         ["0000000", "0111110", "0110110", "0111110", "0000000"])   # raised inside lowered, engraved raised
+        self.assertEqual(page["dots"][35], self.page()["dots"][35])                 # an icon slot is left alone
+
+    def test_outline_furniture_needs_engraved_furniture(self):
+        page = self.page()
+        page["objects"] = [o for o in page["objects"] if not o.get("filled_by_design")]
+        with self.assertRaisesRegex(ValueError, "no engraved furniture"):
+            transforms.apply(["outline_furniture"], page)
+
+    def test_menu_top_moves_the_menu_up_and_the_scene_down(self):
+        page = transforms.apply(["menu_top"], self.page())
+        self.assertEqual(page["dots"][6], self.page()["dots"][35])                  # menu row 29 -> 0
+        self.assertEqual(page["dots"][19], self.page()["dots"][3])                  # scene shifted 16 down
+        self.assertEqual((page["dots"][12], page["dots"][14]), ("1" * 60, "1" * 60))
+        self.assertEqual([o["y"] for o in page["objects"]], [20, 6])
 
 
 class LibraryRuleTests(unittest.TestCase):

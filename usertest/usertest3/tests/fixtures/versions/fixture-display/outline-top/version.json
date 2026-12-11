@@ -1,0 +1,19 @@
+{
+ "id": "outline-top",
+ "group": "fixture-display",
+ "name": "집 (외곽선 · 메뉴 상단)",
+ "description": "",
+ "kind": "transform",
+ "source": {
+  "from": "fixture-display/base",
+  "transforms": [
+   "outline_furniture",
+   "menu_top"
+  ]
+ },
+ "build_options": {},
+ "created": "2026-12-11T04:02:52+00:00",
+ "status": "candidate",
+ "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+ "frames_sha256": "cbec8f4d340088766c08f4c909176ba06cea81739bf744c0d94adadb4eea4b85"
+}

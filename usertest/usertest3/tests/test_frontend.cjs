@@ -8,6 +8,19 @@ const UT3 = path.resolve(__dirname, '..');
 // Values from the vm context have that realm's prototypes: compare them as plain JSON.
 const same = (actual, expected, message) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(JSON.stringify(expected)), message);
 const COMMON = path.resolve(UT3, '..', 'common');
+// A small library with one version of each kind (tests/fixtures/versions) and a session over it, for the
+// blocks and kinds the committed library does not use (transform, iconset, kinds).
+const FIXTURES = path.join(__dirname, 'fixtures', 'versions');
+const FIXTURE_CONFIG = {title: 'fixture', store: 'fixture', groups: [
+    {key: 'fixture-display', title: '집', versions: ['base', 'outline-top'], blocks: [
+        {type: 'task', items: [{key: 'bed', prompt: '침대를 찾아 누르세요.', target: {label: 'Bed'}}]},
+        {type: 'likert', items: [{key: 'find', text: '찾기 쉬웠다.'}, {key: 'satisfaction', text: '만족스러웠다.'}]},
+        {type: 'preference', question: '어느 쪽?', allowTie: true},
+    ]},
+    {key: 'fixture-icons', title: '아이콘', versions: ['single', 'double-side', 'none'], blocks: [
+        {type: 'kinds', questions: 3, icons: [4, 8], kinds: [2, 4], order: 'random', feedback: false},
+    ]},
+]};
 const USERTEST2_COLUMNS = ['section', 'participant', 'session', 'item', 'choice_or_answer', 'detail', 'trial', 'question',
     'icons_shown', 'kinds_actual', 'correct', 'error', 'ms', 'symbols', 'time', 'engine', 'notes', 'recognized', 'attempts', 'cleared'];
 
@@ -19,7 +32,7 @@ function stubElement() {
         getBoundingClientRect() { return {left: 0, top: 0, width: 900, height: 600}; }, width: 900, height: 600};
     return el;
 }
-function environment() {
+function environment({fixtures = false} = {}) {
     const elements = new Map(), listeners = new Map(), events = [];
     const document = {getElementById(id) { if (!elements.has(id)) elements.set(id, stubElement()); return elements.get(id); },
         querySelector() { return stubElement(); }, querySelectorAll() { return []; }, createElement: stubElement,
@@ -33,8 +46,9 @@ function environment() {
         CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o.detail; } },
         URL: {createObjectURL(blob) { ctx.download = blob; return 'blob:test'; }, revokeObjectURL() {}}});
     const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, {filename: file});
-    load(path.join(UT3, 'versions', 'index.js'));
-    load(path.join(UT3, 'config.js'));
+    load(path.join(fixtures ? FIXTURES : path.join(UT3, 'versions'), 'index.js'));
+    if (fixtures) window.UT3_CONFIG = FIXTURE_CONFIG;
+    else load(path.join(UT3, 'config.js'));
     load(path.join(UT3, '..', 'export-options.js'));
     for (const f of ['pad.js', 'session.js', 'blocks/base.js', 'blocks/likert.js', 'blocks/preference.js', 'blocks/kinds.js', 'blocks/task.js'])
         load(path.join(COMMON, f));
@@ -57,17 +71,14 @@ test('config names only library versions and known blocks; letters follow the co
     const {window} = environment();
     const {groups, problems} = window.UTSession.groups(window.UT3_CONFIG, window.UT3_VERSIONS);
     same(problems, []);
-    same(groups.map(g => g.key), ['map', 'inventory', 'display-village', 'display-home', 'icons']);
+    same(groups.map(g => g.key), ['map', 'inventory']);
     for (const g of groups) {
         assert(g.versions.length > 1, g.key);
         for (const b of g.blocks) assert(window.UTBlocks.get(b.type), `${g.key}: block ${b.type}`);
     }
-    const home = groups[3];
-    same(home.versions.map(v => home.letters[v.id]), ['A', 'B', 'C', 'D']);
     const inventory = groups[1];
     same(inventory.versions.map(v => [inventory.letters[v.id], v.id]), [['A', 'grid-2x4'], ['B', 'grid-2x3']]);
     const defaults = window.UTSession.defaultPicks(groups);
-    same(defaults.icons, ['narrow', 'big', 'frameless']);
     same(defaults.inventory, ['grid-2x4', 'grid-2x3']);
     same(defaults.map, ['current', 'connected-roads']);
     // The inventory tasks' targets are on a page of both versions.
@@ -104,18 +115,19 @@ test('"candidates" (or no list) offers every candidate of the group, oldest firs
 });
 
 test('CSV: usertest2 columns, then group, version, kind and commit on every row', () => {
-    const {window} = environment();
+    const {window} = environment({fixtures: true});
     const S = window.UTSession, {groups} = S.groups(window.UT3_CONFIG, window.UT3_VERSIONS);
     same(S.COLUMNS.slice(0, 20), USERTEST2_COLUMNS);
     same(S.COLUMNS.slice(20), ['group', 'version', 'kind', 'commit']);
-    const village = groups[2], icons = groups[4];
+    same(S.groups(window.UT3_CONFIG, window.UT3_VERSIONS).problems, []);
+    const village = groups[0], icons = groups[1];
     const key = (g, type) => S.blockKey(g, g.blocks.findIndex(b => b.type === type), {type});
     const participants = {
         P01: {blocks: {
-            [key(village, 'likert')]: {ratings: {'top-outline': {find: 4, satisfaction: 5}}},
-            [key(village, 'preference')]: {choice: 'top-engraved', reason: '한글, "따옴표"\n둘째 줄'},
-            [key(village, 'task')]: {attempts: [{version: 'bottom-engraved', item: 'shop', success: true, ms: 2100, wrong: 1, time: 't', session: 's'}]},
-            [key(icons, 'kinds')]: {trials: [{session: 's', version: 'big', order: 1, trial: 1, question: 2, icons: 6, kinds: 3, answer: 3,
+            [key(village, 'likert')]: {ratings: {'outline-top': {find: 4, satisfaction: 5}}},
+            [key(village, 'preference')]: {choice: 'outline-top', reason: '한글, "따옴표"\n둘째 줄'},
+            [key(village, 'task')]: {attempts: [{version: 'base', item: 'bed', success: true, ms: 2100, wrong: 1, time: 't', session: 's'}]},
+            [key(icons, 'kinds')]: {trials: [{session: 's', version: 'single', order: 1, trial: 1, question: 2, icons: 6, kinds: 3, answer: 3,
                                               correct: true, error: 0, ms: 1500, symbols: 'seed crop seed', time: 't'}]},
         }},
         P02: {blocks: {[key(village, 'preference')]: {choice: 'tie'}}},
@@ -129,33 +141,34 @@ test('CSV: usertest2 columns, then group, version, kind and commit on every row'
     for (const r of rows) {
         assert(r[col('group')], 'group');
         assert.equal(r[col('engine')], r[col('commit')]);
-        if (r[col('participant')] === 'P02') { assert.equal(r[col('version')], ''); assert.match(r[col('commit')], /bottom-engraved:42e3fa6/); continue; }
+        if (r[col('participant')] === 'P02') { assert.equal(r[col('version')], ''); assert.match(r[col('commit')], /^base:[0-9a-f]{40};outline-top:[0-9a-f]{40}$/); continue; }
         assert(r[col('version')], 'version');
         assert.match(r[col('kind')], /^(capture|transform|iconset)$/);
         assert.match(r[col('commit')], /^[0-9a-f]{40}$/);
     }
     const kinds = rows.find(r => r[col('section')] === 'icon_kinds');
-    same([kinds[col('kind')], kinds[col('version')], kinds[col('kinds_actual')], kinds[col('correct')]], ['iconset', 'big', 3, 1]);
+    same([kinds[col('kind')], kinds[col('version')], kinds[col('kinds_actual')], kinds[col('correct')]], ['iconset', 'single', 3, 1]);
     const pref = rows.find(r => r[col('section')] === 'preference' && r[col('participant')] === 'P01');
-    same([pref[col('choice_or_answer')], pref[col('kind')]], ['C', 'transform']);
+    same([pref[col('choice_or_answer')], pref[col('kind')]], ['B', 'transform']);
     const text = window.TestExport.csv([header, ...rows]);
     const parsed = parseCsv(text);
     assert.equal(parsed.find(r => r[0] === 'preference' && r[1] === 'P01')[col('notes')], '한글, "따옴표"\n둘째 줄');
-    const only = S.csvRows(groups, participants, {include: k => k === 'icons'});
+    const only = S.csvRows(groups, participants, {include: k => k === 'fixture-icons'});
     assert.equal(only.length, 2);
 });
 
 test('kinds: a question placing every symbol in its own slot equals the icon set page, pin for pin', () => {
-    const {window} = environment();
+    const {window} = environment({fixtures: true});
     const kinds = window.UTBlocks.get('kinds');
     for (const v of window.UT3_VERSIONS.filter(v => v.kind === 'iconset')) {
         const n = v.frames.symbols.length;
         const frame = kinds.questionFrame(v.frames, {placed: Array.from({length: n}, (_, i) => ({item: i, slot: i}))});
         same(frame.dots, v.frames.pages[0].dots, v.id);
     }
-    const versions = window.UT3_VERSIONS.filter(v => v.group === 'icons');
+    const versions = window.UT3_VERSIONS.filter(v => v.group === 'fixture-icons');
+    assert.equal(versions.length, 3);
     assert(kinds.sameSymbols(versions));
-    assert(!kinds.sameSymbols(window.UT3_VERSIONS.filter(v => v.group === 'display-home')));
+    assert(!kinds.sameSymbols(window.UT3_VERSIONS.filter(v => v.group === 'fixture-display')));
     let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 200; i++) {
         const q = kinds.makeQuestion(12, [4, 8], [2, 4], 12, random);
@@ -204,27 +217,27 @@ test('page: F1 next version, F2 next group, arrows page within a version; the pa
     same(rows(sent().dots), version(1, 0).frames.pages[0].dots);
     onKey('ARROWRIGHT');
     same(rows(sent().dots), version(1, 0).frames.pages[1].dots);
-    onKey('F2');                             // the village: user test 2's single-page captures
-    same([nav.g, nav.v], [2, 0]);
-    same(rows(sent().dots), version(2, 0).frames.pages[0].dots);
-    onKey('F1');
-    same([nav.g, nav.v], [2, 1]);
-    same(rows(sent().dots), version(2, 1).frames.pages[0].dots);
-    onKey('F2'); onKey('F2');
-    same([nav.g, nav.v], [4, 0]);
-    same(rows(sent().dots), version(4, 0).frames.pages[0].dots);
-    onKey('ARROWRIGHT');                     // one page only: stays, says so
+    onKey('F1');                             // the next version starts on its first page
+    same([nav.g, nav.v, nav.p], [1, 1, 0]);
+    same(rows(sent().dots), version(1, 1).frames.pages[0].dots);
+    onKey('F2');                             // past the last group: back to the first
+    same([nav.g, nav.v, nav.p], [0, 0, 0]);
+    onKey('ARROWLEFT');                      // the first page: stays, says so
     assert.equal(nav.p, 0);
+    assert.equal(elements.get('hover').textContent, '첫 페이지입니다.');
+    const last = version(0, 0).frames.pages.length - 1;
+    for (let i = 0; i < last; i++) onKey('ARROWRIGHT');
+    assert.equal(nav.p, last);
+    onKey('ARROWRIGHT');                     // the last page: stays, says so
+    assert.equal(nav.p, last);
     assert.equal(elements.get('hover').textContent, '마지막 페이지입니다.');
-    onKey('F2');
-    same([nav.g, nav.v], [0, 0]);
-    onKey('F2'); onKey('F2');
-    same([nav.g, nav.v], [2, 0]);
+    same(rows(sent().dots), version(0, 0).frames.pages[last].dots);
     assert.equal(sent().time_dots.length, 4);
     assert.equal(sent().time_dots[0].length, 40);
-    // The captures' own lower panel is empty, so the session's version / page indicator is shown.
-    same(sent().time_dots[0].slice(0, 3), [0, 1, 1]);
-    same(sent().time_dots[2].slice(0, 2), [0, 1]);
+    // The map captures' own lower panel is empty, so the session's version / page indicator is shown.
+    same(sent().time_dots[0].slice(0, 3), [0, 1, 1]);                            // version A of the group
+    same(sent().time_dots[2].slice(0, last + 3), [0, ...Array(last).fill(0), 1, 0]); // the current (last) page
+    same(sent().time_dots[3].slice(0, last + 3), [0, ...Array(last + 1).fill(1), 0]); // one pin per page
     // Through the pad module's input object as a connected pad would send it.
     window.DotdewInput.command({key: 'F1', phase: 'down'}); window.DotdewInput.command({key: 'F1', phase: 'up'});
     assert.equal(nav.v, 1);

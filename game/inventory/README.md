@@ -55,7 +55,7 @@ Scope: the item entries (objects of type `resource` whose id starts with `invent
 | Style | Item area |
 |---|---|
 | `single` (default) | the frames as they were; every page is pin for pin what it was before the setting existed |
-| `double_side` | both vertical sides drawn twice, growing inward (x0, x0+1, x1−1, x1); top and bottom stay one line. The frame of user test 3 version `icons/narrow` |
+| `double_side` | both vertical sides drawn twice, growing inward (x0, x0+1, x1−1, x1); top and bottom stay one line. User test 2's narrow icon frame (`usertest/usertest2/data/test2.js`) |
 | `double_side_out` | both vertical sides doubled outward (x0−1, x1+1): neighbouring frames join through the gap into one solid bar (2x4: four pins wide, 2x3: three). In `2x3` the frames start at x 0, so the outer edge of the first and last column is doubled inward (x0+1, x1−1) instead |
 | `none` | no frames |
 | `lattice` | no frames; one line in every gap between cells, a `#` over the item area with no outer border |

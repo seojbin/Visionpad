@@ -1,8 +1,8 @@
 """Build one version into usertest3/versions/<group>/<id>/ (version.json + frames.json), then the index.
 
-    .venv\\Scripts\\python.exe usertest\\usertest3\\tools\\build.py --group display-home --id A --kind capture \\
-        --commit 42e3fa6 --page home --prepare adopt_cat --prepare houseplant_flower --name "메뉴 하단 · 가구 음각"
-    ... --kind transform --from display-home/A --transform outline_furniture --transform menu_top
+    .venv\\Scripts\\python.exe usertest\\usertest3\\tools\\build.py --group map --id current --kind capture \\
+        --commit main --branch main --page pasture --page farm --page home --prepare adopt_cat --name "현재"
+    ... --kind transform --from map/current --transform outline_furniture --transform menu_top
     ... --kind iconset --commit <rev> --symbols seed,crop,fish --frame single
     ... --kind iconset --commit <rev> --symbols-file my_symbols.json --frame double_side
 
