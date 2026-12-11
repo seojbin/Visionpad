@@ -31,4 +31,17 @@ The standalone companion uses pets-v3.png (three appearances and sleeping sprite
 
 Petting feedback: every two seconds of valid movement over the animal emits its main call and resets the feedback timer. Affection still increases only once per animal per day. Configure `pets.pet_seconds` or `pasture.pet_seconds`; default 2 seconds. Standing still does not count as petting.
 
+Health calls: healthy dogs/cats use the supplied `dog_healthy.mp3` / `cat_healthy.mp3`
+for interaction and routine calls. Sick pets retain the original `*_main` / `*_routine`
+recordings. Medicine immediately switches to the healthy call; obsolete playing or decoding
+sick calls are cancelled. Routine calls retain their quieter gain and each pet's saved pitch.
+The client state exposes `animals[].sick` so scheduled routines use the latest health state.
+The supplied healthy recordings peak near 0 dBFS, so `pets.audio.healthy_main_gain` is 0.75
+and healthy routine gain is capped at that level; the original quieter sick recordings keep
+their existing gains. MP3 source bytes are unchanged.
+
+Overall effects volume is controlled by `client.audio.sfx_gain` in `engine/config/game.json`
+(default 1.25, a 25% gain increase). Work, reward, pet/animal, UI, guidance and fishing effects
+pass through this gain. Background music and spoken narration retain their existing levels.
+
 Petting release update: two seconds arms a response but does not emit a call while stroking. Leaving the body or remaining motionless for 0.5 seconds completes one session and triggers one main call. Affection increases only on the first qualifying session per animal per day. Idle completion is polled through before_state; transient feedback IDs prevent repeated playback of the same state. Pausing or leaving the page cancels an unfinished session.

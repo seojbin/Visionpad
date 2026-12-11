@@ -56,6 +56,33 @@ class ActionSoundTests(unittest.TestCase):
         engine.selected_recipe_id = recipe_id
         self.assertEqual(engine.finish_cooking_success()['sfx'], 'cooking_success')
 
+    def test_planting_plays_soil_once_including_last_action_of_day(self):
+        e = self.engine
+        soil = [{'kind':'one_shot','sound':'soil'}]
+        for index, plot in enumerate(('plot_1', 'plot_2')):
+            if index: e.time_used_cells = e.time_total_cells - e.get_action_cost('plant')
+            e.resources['seeds']['carrot'] = 1
+            reply = e.perform_action('plant:'+plot+':carrot', {})
+            self.assertEqual(reply['sound_events'], soil)
+            self.assertEqual(e.farm_plots[plot]['seed_id'], 'carrot')
+        self.assertTrue(e.day_ended)
+
+    def test_flower_planting_and_removal_play_soil_only_on_success(self):
+        e = self.engine
+        flowers = e.registry.features['flowers']
+        soil = [{'kind':'one_shot','sound':'soil'}]
+        flowers.add_seed('orchid', 1)
+        e.perform_action('flower:open', {})
+        e.perform_action('flower:choose', {})
+        self.assertEqual(e.perform_action('flower:plant:orchid', {})['sound_events'], soil)
+        self.assertEqual(e.houseplant['stage'], 'sprout')
+        self.assertEqual(e.perform_action('flower:plant:orchid', {})['sound_events'], [])
+        self.assertEqual(e.perform_action('flower:empty', {})['sound_events'], soil)
+        self.assertEqual(e.houseplant['stage'], 'empty')
+        self.assertEqual(e.perform_action('flower:empty', {})['sound_events'], [])
+        e.perform_action('flower:choose', {})
+        self.assertEqual(e.perform_action('flower:plant:orchid', {})['sound_events'], [])
+
     def test_menus_save_and_load_have_feedback_without_spending_time(self):
         engine = self.engine
         self.assertEqual(engine.handle_command('minimap')['sfx'], 'open_page')

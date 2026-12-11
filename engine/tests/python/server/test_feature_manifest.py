@@ -25,6 +25,7 @@ OLD_TABLE = {
     'pickaxe': '/static/features/mining/audio/pickaxe.mp3', 'break': '/static/features/mining/audio/break.mp3',
     'splash': '/static/features/fishing/audio/splash.mp3',
     **{name: f'/static/features/pets/audio/{name}.mp3' for name in ('dog_main', 'dog_routine', 'cat_main', 'cat_routine')},
+    **{name: f'/static/features/pets/audio/{name}.mp3' for name in ('dog_healthy', 'cat_healthy')},
     'roulette': '/static/features/roulette/audio/roulette.mp3',
 }
 

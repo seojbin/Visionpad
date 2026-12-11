@@ -32,8 +32,10 @@ class DemoSaveTests(unittest.TestCase):
             with self.subTest(animal=kind):
                 self.assertTrue(a["owned"] and a["ready"] and a["quantity"] >= 1)
         self.assertEqual(sorted(p["species"] for p in e.pets), ["cat", "dog"])
+        self.assertEqual(e.roulette_goods["medicine"], 2)
         pet_cfg = e.config["pets"]["names"]
         for pet in e.pets:
+            self.assertTrue(pet["sick"], "Demo pets must start sick so medicine can be demonstrated")
             species, name = pet["name"].split(" ", 1)
             self.assertEqual(species.lower(), pet["species"])
             self.assertIn(name, pet_cfg[pet["species"]])          # a name from the naming page

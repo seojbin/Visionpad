@@ -997,7 +997,7 @@
        ],
        [
         "sick",
-        false
+        true
        ],
        [
         "gift",
@@ -1042,7 +1042,7 @@
        ],
        [
         "sick",
-        false
+        true
        ],
        [
         "gift",
@@ -1098,7 +1098,7 @@
       ],
       [
        "medicine",
-       1
+       2
       ],
       [
        "gold_pickaxe",

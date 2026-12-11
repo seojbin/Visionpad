@@ -493,9 +493,9 @@ class Farming(CareMinigame, FarmMarket, FarmDrawing, Feature):
         e.clear_hover()
         result = e.consume_time("plant")
         if result["night"]:
-            return e.night_response(f"{e.get_seed_label(seed_id)} planted.")
+            return e.night_response(f"{e.get_seed_label(seed_id)} planted.", sound_events=[{'kind':'one_shot','sound':'soil'}])
         e.render()
-        return e.response(tts=f"{e.get_seed_label(seed_id)} planted. Water, then sleep.", sfx="plant")
+        return e.response(tts=f"{e.get_seed_label(seed_id)} planted. Water, then sleep.", sfx="plant", sound_events=[{'kind':'one_shot','sound':'soil'}])
 
     def water_plot(self, plot_id):
         e = self.engine

@@ -2568,6 +2568,7 @@
         "spatial_gain": 1
       },
       "default_volume": 1.0,
+      "sfx_gain": 1.25,
       "work_gain": {
         "water": 1.0,
         "soil": 1.0,
@@ -3668,6 +3669,7 @@
       ],
       "routine_gain": 0.6,
       "main_gain": 2.0,
+      "healthy_main_gain": 0.75,
       "cat_routine_gain": 1.0
     },
     "names": {

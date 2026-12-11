@@ -6,7 +6,7 @@ const SOUND_CUES = {
     page: [[440,0,0.055,0.055]],
     select: [[520,0,0.055,0.065],[780,0.06,0.065,0.045]],
     plant: [[260,0,0.09,0.11],[390,0.08,0.07,0.06]],
-    complete: [[660,0,0.08,0.085],[880,0.09,0.09,0.075],[1047,0.19,0.14,0.065]],
+    complete: [[660,0,0.08,0.68],[880,0.09,0.09,0.60],[1047,0.19,0.14,0.52]],
     error: [[220,0,0.09,0.085],[165,0.12,0.14,0.07]],
     miss: [[260,0,0.07,0.06],[196,0.17,0.13,0.045]],
     night: [[392,0,0.12,0.06],[294,0.15,0.18,0.05]],
@@ -28,6 +28,7 @@ class GameAudio {
         this.settings = {
             default_volume:0.9,
             master_gain:1.0,
+            sfx_gain:1.0,
             task_spatial:{enabled:true,dry_gain:0,spatial_gain:1,min_gain:0.65,max_gain:1,distance_scale:40,position_scale:10,smoothing_seconds:0.03},
             guidance:{min_gain:0.025,max_gain:0.065,near_interval_ms:350,far_interval_ms:900,distance_scale:50,position_scale:10},
             fishing:{max_gain:0.85,min_gain:0.12,distance_scale:40,position_scale:10,tts_multiplier:1,bgm_multiplier:0.2},
@@ -74,6 +75,7 @@ class GameAudio {
         };
         this.updateTaskPosition();
         this.setVolume(this.settings.default_volume);
+        if(this.sfxMaster)this.sfxMaster.gain.setTargetAtTime(Math.max(0,Number(this.settings.sfx_gain)||0),this.context.currentTime,0.015);
         this.setDucked(this.ducked);
     }
     preload() {
@@ -97,11 +99,12 @@ class GameAudio {
             if (!this.context) {
                 this.context = this.contextFactory();
                 this.master = this.context.createGain(); this.master.connect(this.context.destination);
+                this.sfxMaster = this.context.createGain(); this.sfxMaster.gain.value=Math.max(0,Number(this.settings.sfx_gain)||0); this.sfxMaster.connect(this.master);
                 this.bgmGain = this.context.createGain(); this.bgmGain.connect(this.master);
                 this.createTaskSpatialBus();
                 this.workGain = this.context.createGain(); this.workGain.connect(this.taskInput);
-                this.rewardGain = this.context.createGain(); this.rewardGain.gain.value = this.settings.reward_gain; this.rewardGain.connect(this.master);
-                this.effectsGain = this.context.createGain(); this.effectsGain.connect(this.master);
+                this.rewardGain = this.context.createGain(); this.rewardGain.gain.value = this.settings.reward_gain; this.rewardGain.connect(this.sfxMaster);
+                this.effectsGain = this.context.createGain(); this.effectsGain.connect(this.sfxMaster);
                 this.setVolume(this.volume); this.setDucked(this.ducked);
             }
             if (this.context.state === 'suspended') this.context.resume().catch(() => this.onStatus('Press the sound button to enable audio'));
@@ -123,7 +126,7 @@ class GameAudio {
         if(panner.positionX){set(panner.positionX,position.x);set(panner.positionY,0);set(panner.positionZ,position.z);}
         else panner.setPosition(position.x,0,position.z);
     }
-    createSpatialBus(position=this.lastPosition, destination=this.master) {
+    createSpatialBus(position=this.lastPosition, destination=this.sfxMaster || this.master) {
         const input=this.context.createGain(), gain=this.context.createGain(), dry=this.context.createGain();
         input.connect(dry);dry.connect(destination);
         const panner=typeof this.context.createPanner==='function'?this.context.createPanner():null;
@@ -252,7 +255,7 @@ class GameAudio {
     feedback(name, events=[]) {
         if (!name || !this.enabled || this.suspended) return;
         // Structured events own audible feedback; sfx is a legacy fallback only.
-        if (events.some(e => ['one_shot','one_shot_group','mining_loot','item_destroyed','pet_sound'].includes(e.kind) || (e.kind==='correct' && e.count>0))) return;
+        if (events.some(e => ['one_shot','one_shot_group','mining_loot','item_destroyed','pet_sound','cue'].includes(e.kind) || (e.kind==='correct' && e.count>0))) return;
         if (name.startsWith('hover_')) {this.cue('hover');return;}
         const recorded = new Set(events.flatMap(event => event.kind==='one_shot' ? [event.sound] : event.kind==='one_shot_group' ? event.sounds || [] : []));
         if (name==='travel') {if (!recorded.has('step')) this.oneShot('step');return;}
@@ -417,6 +420,7 @@ class GameAudio {
         const eventPosition=Number.isFinite(state?.pointer?.x) && Number.isFinite(state?.pointer?.y) ? [state.pointer.x,state.pointer.y] : this.lastPosition;
         // Layer 2 only: never stop, restart, pulse, or change gain of layer 1.
         for (const event of events) {
+            if(event.kind==='cue') this.cue(event.sound);
             if(event.kind==='pet_sound') this.oneShot(event.sound,null,false,0,{petId:event.pet_id,pitch:event.pitch});
             if(event.kind==='item_destroyed') {
                 if (event.reward_sound) this.miningLoot({...event, sound:event.reward_sound, impact_sound:'destroy'},eventPosition);
@@ -531,18 +535,23 @@ syncAnimals(state,feedback=null) {
         const speech = this.ducked ? this.settings.bgm_during_tts : 1;
         this.bgmGain.gain.setTargetAtTime(this.settings.bgm_gain[name] * fishing * speech, this.context.currentTime, 0.03);
     }
+    petSoundMatches(name,pet) {
+        return !!pet && (typeof pet.sick!=='boolean' || name.endsWith('_healthy')!==pet.sick);
+    }
     syncPets(state) {
         const pets=state?.pets?.animals||[], cfg=state?.pets?.audio||{};
         const active=!state?.paused&&!state?.sleeping&&!state?.day_ended&&['home','care','pets','pet_detail'].includes(state?.page);
         const allowed=active ? pets.filter(a=>state.page!=='pet_detail'||a.id===state.pets.selected) : [];
         for(const [source,name] of this.oneShotNames){
-            if(source.petId && (!pets.some(a=>a.id===source.petId) || (name.endsWith('_routine') && !allowed.some(a=>a.id===source.petId)))){
+            if(source.petId && (!this.petSoundMatches(name,pets.find(a=>a.id===source.petId)) || ((source.petRoutine || name.endsWith('_routine')) && !allowed.some(a=>a.id===source.petId)))){
                 try{source.stop();}catch{}this.oneShotSources.delete(source);this.oneShotNames.delete(source);
             }
         }
         for(const k of ['dog','cat']){
             this.settings.one_shot_gain[k+'_routine']=(k==='cat'?cfg.cat_routine_gain:cfg.routine_gain)??0.35;
             this.settings.one_shot_gain[k+'_main']=cfg.main_gain??1.3;
+            // New healthy recordings peak near 0 dBFS; do not apply the older, quiet clips' boost.
+            this.settings.one_shot_gain[k+'_healthy']=cfg.healthy_main_gain??0.75;
         }
         const group=allowed.map(a=>a.id).join(',')+':'+(active?state.page:'');
         if(group!==this.petGroup){clearTimeout(this.petTimer);this.petTimer=null;this.petGroup=group;}
@@ -552,11 +561,15 @@ syncAnimals(state,feedback=null) {
             this.petTimer=null;
             const current=this.latestState;
             if(!this.enabled||this.suspended||current?.paused||current?.sleeping||current?.day_ended||this.petGroup!==group)return;
-            const alive=allowed.filter(a=>current?.pets?.animals?.some(p=>p.id===a.id));
+            // Read current health at playback time: medicine may have been given since scheduling.
+            const alive=allowed.map(a=>current?.pets?.animals?.find(p=>p.id===a.id)).filter(Boolean);
             if(alive.length && ![...this.oneShotNames.values()].some(n=>/^(dog|cat)_/.test(n))){
                 this.petIndex=(this.petIndex??-1)+1;
                 const a=alive[this.petIndex%alive.length];
-                this.oneShot(a.species+'_routine',null,false,0,{petId:a.id,pitch:a.pitch});
+                const routineGain=this.settings.one_shot_gain[a.species+'_routine'];
+                const gain=a.sick===false?Math.min(routineGain,this.settings.one_shot_gain[a.species+'_healthy']):routineGain;
+                this.oneShot(a.species+(a.sick===false?'_healthy':'_routine'),null,false,0,
+                    {petId:a.id,pitch:a.pitch,petRoutine:true,gain});
             }
             this.syncPets(current);
         },1000*(range[0]+Math.random()*Math.max(0,range[1]-range[0])));
@@ -583,7 +596,7 @@ syncAnimals(state,feedback=null) {
         // Capture the action point before decoding; later pointer moves must not move this sound.
         position=position ? [...position] : null;
         if (!this.enabled || this.suspended) return;
-        names=[...new Set(names)].filter(n=>['sleep','door','coin','step','pickaxe','break','shine','destroy','splash','chicken_main','chicken_routine','chicken_morning','sheep_main','sheep_routine','feed','dog_main','dog_routine','cat_main','cat_routine','roulette'].includes(n));
+        names=[...new Set(names)].filter(n=>['soil','sleep','door','coin','step','pickaxe','break','shine','destroy','splash','chicken_main','chicken_routine','chicken_morning','sheep_main','sheep_routine','feed','dog_main','dog_routine','cat_main','cat_routine','dog_healthy','cat_healthy','roulette'].includes(n));
         if (!names.length) return;
         this.unlock();
         if (!this.context) return;
@@ -594,12 +607,13 @@ syncAnimals(state,feedback=null) {
         const startAt=this.context.currentTime+0.015;
         return Promise.all(buffers.map((buffer,i)=>{
             if(!buffer)return Promise.resolve();
+            if(options.petId && !this.petSoundMatches(names[i],this.latestState?.pets?.animals?.find(a=>a.id===options.petId)))return Promise.resolve();
             const name=names[i], gain=this.context.createGain();
-            gain.gain.value=this.settings.one_shot_gain[this.settings.one_shot_gain_links[name]||name]??0.8;
+            gain.gain.value=Number.isFinite(options.gain)?Math.max(0,options.gain):(this.settings.one_shot_gain[this.settings.one_shot_gain_links[name]||name]??0.8);
             const spatial=spatialEnabled && ['pickaxe','break','destroy','step','coin'].includes(name) ? this.createSpatialBus(position,this.effectsGain) : null;
             gain.connect(spatial ? spatial.input : this.effectsGain);
             const source=this.context.createBufferSource();source.buffer=buffer;source.connect(gain);
-            if(options.petId){source.petId=options.petId;if(source.playbackRate)source.playbackRate.value=Math.max(0.75,Math.min(1.25,Number(options.pitch)||1));}
+            if(options.petId){source.petId=options.petId;source.petRoutine=!!options.petRoutine;if(source.playbackRate)source.playbackRate.value=Math.max(0.75,Math.min(1.25,Number(options.pitch)||1));}
             if (name==='pickaxe' && source.playbackRate) source.playbackRate.value=1+0.18*Math.max(0,Math.min(1,progress||0));
             this.oneShotSources.add(source);
             this.oneShotNames.set(source,name);
@@ -631,7 +645,7 @@ syncAnimals(state,feedback=null) {
             this.fishingPanner.panningModel='HRTF';
             // Distance loudness is controlled explicitly; panner supplies direction.
             this.fishingPanner.rolloffFactor=0;
-            this.fishingPanner.connect(this.fishingGain);this.fishingGain.connect(this.master);
+            this.fishingPanner.connect(this.fishingGain);this.fishingGain.connect(this.sfxMaster || this.master);
         }
         if (!this.fishingPosition) this.fishingPosition=[state.pointer?.x ?? state.width/2,state.pointer?.y ?? state.height/2];
         this.updateFishingPosition();

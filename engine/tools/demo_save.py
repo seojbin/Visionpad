@@ -71,13 +71,17 @@ def build_engine():
         index = random.randrange(len(pets.cfg()["names"][species]))
         pets.action(f"name:{index}", None)
 
+    # Demo pets always need medicine, independent of the normal adoption defaults.
+    for pet in e.pets:
+        pet["sick"] = True
+
     # Flowers: one seed of each species where the prize draw stores them; the pot stays empty to plant.
     flowers = f["flowers"]
     for species in e.config["flowers"]["species"]:
         flowers.add_seed(species, 1)
     # Prize-draw goods, unused (gold kits not yet applied).
     for key in ROULETTE_ITEMS:
-        e.roulette_goods[key] += 1
+        e.roulette_goods[key] += 2 if key == "medicine" else 1
 
     # Farm: three plots, as after one field expansion.
     e.unlocked_plot_count = 3

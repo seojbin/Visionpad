@@ -29,6 +29,29 @@ class PetTests(unittest.TestCase):
         self.e.roulette_goods['medicine']=1;self.e.perform_action('pet:medicine',{});self.assertFalse(self.e.pets[0]['sick'])
         self.e.perform_action('pet:release',{});self.assertEqual(len(self.e.pets),1)
         self.e.perform_action('pet:release_confirm',{});self.assertEqual(self.e.pets,[])
+
+    def test_health_selects_call_and_medicine_immediately_changes_it(self):
+        for species in ('cat','dog'):
+            with self.subTest(species=species):
+                self.use(species+'_voucher')
+                pet=self.p.selected()
+                self.assertEqual(self.p.sound(pet)['sound'],species+'_healthy')
+                pet['sick']=True
+                self.assertEqual(self.p.sound(pet)['sound'],species+'_main')
+                self.assertTrue(next(a for a in self.p.public()['animals'] if a['id']==pet['id'])['sick'])
+                self.e.roulette_goods['medicine']=1
+                response=self.e.perform_action('pet:medicine',{})
+                self.assertFalse(pet['sick'])
+                self.assertEqual(response['sound_events'][0]['sound'],species+'_healthy')
+                self.assertEqual(response['sound_events'][0]['pitch'],pet['pitch'])
+                self.assertEqual(response['sound_events'][1],{'kind':'cue','sound':'complete'})
+                self.assertEqual(self.e.roulette_goods['medicine'],0)
+                response=self.e.perform_action('pet:medicine',{})
+                self.assertNotIn({'kind':'cue','sound':'complete'},response.get('sound_events',[]))
+                self.e.roulette_goods['medicine']=1
+                response=self.e.perform_action('pet:medicine',{})
+                self.assertNotIn({'kind':'cue','sound':'complete'},response.get('sound_events',[]))
+                self.assertEqual(self.e.roulette_goods['medicine'],1)
     def test_home_menu_and_plant_selection(self):
         self.assertEqual(sum(o.get('action')=='pet:care' for o in self.e.get_objects()),1)
         f=self.e.registry.features['flowers'];f.add_seed('orchid',1)

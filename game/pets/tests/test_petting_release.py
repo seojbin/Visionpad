@@ -26,7 +26,7 @@ class ReleaseTests(unittest.TestCase):
                     self.assertIsNone(f._pet_feedback);self.assertEqual(a[stat],0)
                     clock.return_value=114.1;move(0,0)
                     first=f._pet_feedback['id'];self.assertEqual(a[stat],10)
-                    self.assertEqual(f._pet_feedback['events'][0]['sound'],kind+'_main')
+                    self.assertEqual(f._pet_feedback['events'][0]['sound'],kind+('_healthy' if pet else '_main'))
                     clock.return_value=114.2;move(0,0);self.assertEqual(f._pet_feedback['id'],first)
                     stroke(120,2.5)
                     self.assertEqual(f._pet_feedback['id'],first)

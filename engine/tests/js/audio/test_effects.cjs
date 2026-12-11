@@ -17,6 +17,21 @@ function setup() {
 }
 const care = page => ({page,care:{},cooking:{dragging:false}});
 
+test('global SFX gain boosts effect buses while background music stays separate',()=>{
+    const s=setup();
+    s.audio.configure({sfx_gain:1.25});
+    assert.equal(s.audio.sfxMaster.gain.value,1.25);
+    assert.equal(s.audio.effectsGain.target,s.audio.sfxMaster);
+    assert.equal(s.audio.rewardGain.target,s.audio.sfxMaster);
+    assert.equal(s.audio.taskBus.gain.target,s.audio.sfxMaster);
+    assert.equal(s.audio.bgmGain.target,s.audio.master);
+    s.audio.setDucked(true);
+    assert.equal(s.audio.sfxMaster.gain.value,1.25);
+    s.audio.setEnabled(false);
+    assert.equal(s.audio.master.gain.value,0);
+    s.audio.stopAll();
+});
+
 test('completed physical tasks get confirmation instead of silent suppression',()=>{
     const s=setup(); const cues=[];s.audio.cue=name=>cues.push(name);
     for (const name of ['water','fertilize','harvest','cooking_success']) s.audio.feedback(name);
@@ -83,6 +98,21 @@ test('response routing plays state events and semantic feedback exactly once',()
     s.audio.handle({page:'home'},[{kind:'one_shot',sound:'coin'}],'shop_buy');
     assert.deepEqual(calls,['coin']);
     s.audio.handle({page:'plot_detail'},[],'water');assert.deepEqual(calls,['coin','complete']);
+    calls.length=0;
+    s.audio.handle({page:'pet_detail'},[{kind:'pet_sound',sound:'cat_healthy',pet_id:1,pitch:1},{kind:'cue',sound:'complete'}],'loaded');
+    assert.deepEqual(calls,['cat_healthy','complete']);
+});
+
+test('planting soil recording plays once without a loop or synthetic planting cue',async t=>{
+    const s=setup();t.after(()=>s.audio.stopAll());
+    s.audio.syncBackground=()=>{};
+    s.audio.handle({page:'plot_detail'},[{kind:'one_shot',sound:'soil'}],'plant');
+    await tick();
+    assert.equal(s.sources.length,1);
+    assert.equal(s.sources[0].buffer.name,'soil');
+    assert.equal(s.sources[0].started,true);
+    assert.notEqual(s.sources[0].loop,true);
+    assert.equal(s.tones.length,0);
 });
 
 test('evaluation work starts on movement without a press and silences when idle or away',async t=>{

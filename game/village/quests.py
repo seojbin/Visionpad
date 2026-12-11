@@ -176,7 +176,7 @@ class RowanQuests:
                 if kind == 'coin':
                     e.add_resource('coin',amount); events = [{'kind':'one_shot','sound':'coin'}]
                 else: e.registry.items.get(kind).store.add(e, amount)
-        return v.show_rowan(text, events=events, include_reaction=False)
+        return v.show_rowan(text, events=events or [{'kind':'cue','sound':'complete'}], include_reaction=False)
 
     def prize(self, grade):
         e = self.e

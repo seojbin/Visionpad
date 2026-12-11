@@ -130,6 +130,7 @@ class Flowers(Feature):
 
     def action(self, action, obj):
         e = self.engine
+        events = []
         if e.day_ended: return e.night_only_response()
         if action == 'open':
             self.stop_contact()
@@ -140,6 +141,7 @@ class Flowers(Feature):
             species=action.split(':',1)[1]
             if e.houseplant['stage']!='empty' or self.seed_count(species)<=0:return e.response(tts='Seeds unavailable.')
             self.add_seed(species,-1);e.houseplant=self.empty_houseplant();e.houseplant.update(species=species,stage='sprout');e.set_page('flower_detail')
+            events = [{'kind':'one_shot','sound':'soil'}]
         elif e.current_page != 'flower_detail': return e.response()
         elif action == 'plant':
             if e.houseplant['stage'] != 'empty': return e.response()
@@ -147,7 +149,9 @@ class Flowers(Feature):
             e.flower_seeds -= 1
             e.houseplant = self.empty_houseplant()
             e.houseplant.update(species='morning_glory',stage='sprout')
+            events = [{'kind':'one_shot','sound':'soil'}]
         elif action == 'empty':
+            if e.houseplant['stage'] != 'empty': events = [{'kind':'one_shot','sound':'soil'}]
             self.stop_contact()
             e.houseplant = self.empty_houseplant()
         elif action == 'water':
@@ -158,7 +162,7 @@ class Flowers(Feature):
             return e.response(tts='Keep your hand over the pot to water.')
         e.clear_hover()
         e.render()
-        return e.response(tts=self.description())
+        return e.response(tts=self.description(), sound_events=events)
 
     def pointer(self, x, y):
         """Pointer move/drag on the flower page while watering; otherwise the core handler runs."""

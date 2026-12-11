@@ -11,7 +11,7 @@ from .patterns import ICON_PATTERNS, SCENE_PATTERNS, DETAIL_PATTERNS
 class Pets(Feature):
     name='pets'
     def register(self,r):
-        for name in ('dog_main','dog_routine','cat_main','cat_routine'):r.sound(name,f'audio/{name}.mp3')
+        for name in ('dog_main','dog_routine','cat_main','cat_routine','dog_healthy','cat_healthy'):r.sound(name,f'audio/{name}.mp3')
         r.owns('pets','pet_next_id','pet_selected','pet_contact','pet_pose_until','pet_active','pet_adoption','pet_motion')
         r.on('reset',self.reset)
         r.on('before_state',self.pet_idle)
@@ -100,7 +100,7 @@ class Pets(Feature):
     def release_objects(self):
         a=self.selected()
         return [self.button('confirm','Confirm: '+(a['name'] if a else 'pet'),0,'pet:release_confirm'),self.button('cancel','Keep pet',1,'pet:detail')]
-    def sound(self,a):return dict(kind='pet_sound',sound=a['species']+'_main',pet_id=a['id'],pitch=a['pitch'])
+    def sound(self,a):return dict(kind='pet_sound',sound=a['species']+('_main' if a['sick'] else '_healthy'),pet_id=a['id'],pitch=a['pitch'])
     def adopt(self,species,name=None):
         e=self.engine
         if species not in ('dog','cat'):return False,'Unknown pet.'
@@ -161,6 +161,7 @@ class Pets(Feature):
                 if arg=='treat':a['affection']=min(299,a['affection']+self.cfg()['treat_points']);a['fed_day']=e.day
                 else:a['sick']=False;a['fed_day']=e.day
                 text=a['name']+(' enjoyed the treat.' if arg=='treat' else ' is feeling better.');events=[{'kind':'one_shot','sound':'feed'},self.sound(a)] if arg=='treat' else [self.sound(a)]
+                if arg=='medicine':events.append({'kind':'cue','sound':'complete'})
             elif arg=='gift':
                 if not a['gift']:return e.response(tts='No gift today.')
                 g=a['gift'];e.resources[g['resource']][g['item']]=e.resources[g['resource']].get(g['item'],0)+g['count'];a['gift']=None;text=a['name']+' brought '+g['label']+'.';events=[self.sound(a),{'kind':'correct','count':1}]
@@ -271,4 +272,4 @@ class Pets(Feature):
         return int(any(a['affection']>=200 and not a['sick'] and self.engine.day-a['fed_day']<self.cfg()['hungry_days'] for a in self.engine.pets))*self.cfg()['trusted_harvest_bonus']
     def public(self):
         a=self.selected();e=self.engine;active=self.active()
-        return dict(petting_feedback=self._pet_feedback if self._pet_feedback and time.monotonic()-self._pet_feedback["at"]<2 else None,home_pet=dict(id=active['id'],name=active['name'],species=active['species'],appearance=active.get('appearance',(active['id']-1)%3),pose=self.pose(active),position=self.position(active),pattern=self.rows(active)) if active else None,animals=[dict(id=p['id'],species=p['species'],name=p['name'],appearance=p.get('appearance',(p['id']-1)%3),pitch=p['pitch'],status=self.describe(p)) for p in e.pets],selected=e.pet_selected,detail=dict(species=a['species'],appearance=a.get('appearance',(a['id']-1)%3),position=self.position(a,True),pose=self.pose(a),name=a['name']) if a else None,active=e.pet_active,pose=self.pose(a) if a else None,brush_region=dict(x=self.position(a,True)[0]-18,y=self.position(a,True)[1]-12,width=36,height=24) if a else None,audio=self.cfg()['audio'])
+        return dict(petting_feedback=self._pet_feedback if self._pet_feedback and time.monotonic()-self._pet_feedback["at"]<2 else None,home_pet=dict(id=active['id'],name=active['name'],species=active['species'],appearance=active.get('appearance',(active['id']-1)%3),pose=self.pose(active),position=self.position(active),pattern=self.rows(active)) if active else None,animals=[dict(id=p['id'],species=p['species'],name=p['name'],appearance=p.get('appearance',(p['id']-1)%3),pitch=p['pitch'],sick=bool(p['sick']),status=self.describe(p)) for p in e.pets],selected=e.pet_selected,detail=dict(species=a['species'],appearance=a.get('appearance',(a['id']-1)%3),position=self.position(a,True),pose=self.pose(a),name=a['name']) if a else None,active=e.pet_active,pose=self.pose(a) if a else None,brush_region=dict(x=self.position(a,True)[0]-18,y=self.position(a,True)[1]-12,width=36,height=24) if a else None,audio=self.cfg()['audio'])
