@@ -1,10 +1,11 @@
 """F2 inventory: four tabs over owned items, built from the item registry (engine/items).
 
-The top row of the twelve-slot grid holds the four tabs (TABS); below them the current tab's items
-sit in the grid layout chosen by engine/config/game.json interaction.inventory.grid (GRIDS): "2x4"
-(default) puts eight per page in the shared grid's two lower rows; "2x3" (user test 3 version
-"grid-2x3") puts six per page in their own 19 x 13 frames, one lowered pin between frames and under
-the tabs. A tab is one CATEGORY_STYLE page group (food with gold first; seeds and crops; fish and
+A browser-style tab strip across the top of the pad (rows 0-8) holds the four tabs (TABS): their
+symbols on rows 0-6, one line across the pad on row 8, open under the selected tab, whose two sides
+run down to it. Below the strip the current tab's items sit in the grid layout chosen by
+engine/config/game.json interaction.inventory.grid (GRIDS): "2x4" (default) puts eight per page in
+their own 13 x 13 frames; "2x3" (user test 3 version "grid-2x3") puts six per page in their own
+19 x 13 frames, one lowered pin between frames. A tab is one CATEGORY_STYLE page group (food with gold first; seeds and crops; fish and
 minerals; tools, usable items, supplies and products); categories keep their declaration order inside
 a tab, then each item's `order`. A tab with more items than a page holds continues on its next page. Empty items are hidden; gold is always shown, so the food tab always
 has a page. A tab with nothing to show has no page: its tab stays and says so.
@@ -19,7 +20,8 @@ the tab symbols. The flower seed choice and every other page keep the big drawin
 The item area is framed in the style chosen by engine/config/game.json interaction.inventory.frame_style
 (single, double_side, double_side_out, none, lattice, cross, cross_mid; engine/display/icons.py
 FRAME_STYLES): the item entries' frames, and for lattice and the crosses the lines between the cells
-(drawn by the page's scene). The tabs keep their boxes in every style.
+(drawn by the page's scene). The tab strip (the selected tab's sides and the line) is the same in every
+style.
 
 Engine attributes (save format): inventory_page, inventory_page_count. The grid, the symbol set and the
 frame style are read from the config (inventory_grid, inventory_symbol_set, inventory_frame_style) and
@@ -68,22 +70,30 @@ class Grid:
 
     def area(self):
         """The item area for the frame styles (engine/display/icons.py ItemArea): the cells, kept one
-        pin clear of the tab boxes on the shared grid's top row."""
-        shared = IconGrid()
-        rx, ry = (shared.width - 1) // 2, (shared.height - 1) // 2
-        tabs = tuple((x - rx, y - ry, x + rx, y + ry)
-                     for x, y in (shared.slot(0, column) for column in range(len(TABS))))
-        return ItemArea(self.cells(), keep_clear=tabs)
+        pin clear of the tab strip (rows 0-8 across the pad)."""
+        return ItemArea(self.cells(), keep_clear=(TAB_STRIP,))
 
+
+# The browser-style tab strip (draw_tab): tab symbols centred at TAB_X, TAB_Y (rows 0-6); one line
+# across the pad on TAB_LINE_ROW, open under the selected tab, whose sides (x = centre +- 6) run from
+# row 0 down to the line.
+TAB_X = (7, 22, 37, 52)
+TAB_Y = 3
+TAB_WIDTH, TAB_HEIGHT = 13, 7
+TAB_HIT_WIDTH, TAB_HIT_HEIGHT = 13, 9
+TAB_LINE_ROW = 8
+TAB_STRIP = (0, 0, 59, TAB_LINE_ROW)
 
 # interaction.inventory.grid -> layout. The tabs are the same in every layout.
 GRIDS = {
-    # Two rows of four in the shared grid's second and third rows (the grid places them).
-    "2x4": Grid(positions=((9, 15), (23, 15), (37, 15), (51, 15),
-                           (9, 25), (23, 25), (37, 25), (51, 25)),
-                width=10, height=6, double_height=8, hit_width=13, hit_height=9, columns=4),
-    # User test 3 version "grid-2x3" (commit 402d430): 2 rows x 3 columns under the tabs (tabs: rows
-    # 1-11), frames 19 x 13 at columns x 0-18, 20-38, 40-58 and rows y 13-25, 27-39; symbols centred.
+    # Two rows of four in their own 13 x 13 frames under the tab strip: columns x 1-13, 16-28, 31-43,
+    # 46-58 and rows y 11-23, 26-38 (two lowered rows under the tab line); symbols centred.
+    "2x4": Grid(positions=((7, 17), (22, 17), (37, 17), (52, 17),
+                           (7, 32), (22, 32), (37, 32), (52, 32)),
+                width=13, height=13, double_height=13, hit_width=13, hit_height=13, columns=4,
+                own_frames=True),
+    # User test 3 version "grid-2x3" (commit 402d430): 2 rows x 3 columns under the tab strip, frames
+    # 19 x 13 at columns x 0-18, 20-38, 40-58 and rows y 13-25, 27-39; symbols centred.
     "2x3": Grid(positions=((9, 19), (29, 19), (49, 19),
                            (9, 33), (29, 33), (49, 33)),
                 width=19, height=13, double_height=13, hit_width=17, hit_height=11, columns=3,
@@ -159,7 +169,7 @@ class Inventory(Feature):
         reg.action("inventory_page:", self.turn_page)
         reg.action("inventory_tab:", self.open_tab)
         reg.icon("resource", style=self.icon_style, pattern=self.icon_rows, frame=self.icon_frame)
-        # Tabs sit on the grid's top row but draw themselves (draw_tab): the selected one is open below.
+        # Tabs sit in the tab strip above the items and draw themselves (draw_tab).
         reg.icon("inventory_tab", skip=lambda o: True)
         reg.renderer("inventory_tab", self.draw_tab)
         reg.hover_sfx("inventory_tab", "hover_navigation")
@@ -250,7 +260,7 @@ class Inventory(Feature):
 
     def tab_objects(self, pages, selected):
         objects = []
-        for tab, (label, symbol) in TABS.items():
+        for column, ((tab, (label, symbol)), x) in enumerate(zip(TABS.items(), TAB_X)):
             count = sum(1 for t, _ in pages if t == tab)
             if tab == selected:
                 state = "selected"
@@ -261,6 +271,10 @@ class Inventory(Feature):
             objects.append({
                 "id": f"inventory_tab_{tab}", "type": "inventory_tab", "tab": tab, "symbol": symbol,
                 "selected": tab == selected, "pages": count,
+                "x": x, "y": TAB_Y, "width": TAB_WIDTH, "height": TAB_HEIGHT,
+                "hit_width": TAB_HIT_WIDTH, "hit_height": TAB_HIT_HEIGHT,
+                # Off the shared grid; the companion window's card grid keeps them on its top row.
+                "skip_grid": True, "grid_row": 0, "grid_column": column, "grid_slot": column,
                 "label": label, "tts": f"{label} tab, {state}.", "action": f"inventory_tab:{tab}",
             })
         return objects
@@ -268,7 +282,7 @@ class Inventory(Feature):
     def page_objects(self):
         e = self.engine
         pages, tab, _, _ = self.current()
-        objects = self.tab_objects(pages, tab)       # first on the grid: the top row
+        objects = self.tab_objects(pages, tab)       # the tab strip, first
         grid = self.grid
         for slot, ((item, count), (x, y)) in enumerate(zip(pages[e.inventory_page][1], grid.positions)):
             frame, _ = style_of(item)
@@ -309,22 +323,20 @@ class Inventory(Feature):
                 "tabs": [{"tab": t, "label": label} for t, (label, _) in TABS.items()]}
 
     def draw_tab(self, obj):
-        """A box with the tab symbol; the selected tab's bottom line is open onto the items below
-        (the icon lab's tabs). Tabs keep the grid's two lowered pins between them, so the bottom
-        lines do not join across the gaps (tactile separation rule). The symbol is drawn in the
-        inventory's symbol set, like the items below it."""
+        """Browser-style tabs. Every tab draws its symbol in the inventory's symbol set, like the items
+        below. The selected tab also draws its two sides (x = centre +- 6, from row 0 down to the tab
+        line, no top line) and the tab line across the whole pad (TAB_LINE_ROW), open between its
+        sides onto the items below. The other tabs are their symbols alone, above the line."""
         e = self.engine
         pad = e.dotpad
-        left, right = obj["x"] - obj["width"] // 2, obj["x"] + obj["width"] // 2
-        top, bottom = obj["y"] - obj["height"] // 2, obj["y"] + obj["height"] // 2
-        for x in range(left, right + 1):
-            pad.set_dot(x, top)
-        for y in range(top, bottom + 1):
-            pad.set_dot(left, y)
-            pad.set_dot(right, y)
-        for x in range(left, right + 1):
-            if not (obj["selected"] and left < x < right):
-                pad.set_dot(x, bottom)
+        if obj["selected"]:
+            left, right = obj["x"] - obj["width"] // 2, obj["x"] + obj["width"] // 2
+            for y in range(0, TAB_LINE_ROW + 1):
+                pad.set_dot(left, y)
+                pad.set_dot(right, y)
+            for x in range(pad.width):
+                if not left < x < right:
+                    pad.set_dot(x, TAB_LINE_ROW)
         e.draw_icon_pattern(obj["x"], obj["y"], symbol_rows(obj["symbol"], e.inventory_symbol_set))
 
     def announce(self):

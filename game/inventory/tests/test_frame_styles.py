@@ -137,14 +137,16 @@ class ItemAreaTests(unittest.TestCase):
     def test_gaps_lines_and_crosses_come_from_each_grid(self):
         wide, narrow = GRIDS["2x4"].area(), GRIDS["2x3"].area()
         self.assertEqual(wide.gap_columns, ((14, 15), (29, 30), (44, 45)))
-        self.assertEqual(wide.gap_rows, ((26, 28),))
+        self.assertEqual(wide.gap_rows, ((24, 25),))
         self.assertEqual(narrow.gap_columns, ((19, 19), (39, 39)))
         self.assertEqual(narrow.gap_rows, ((26, 26),))
-        self.assertEqual(wide.cross_points, ((14, 27), (29, 27), (44, 27)))
+        self.assertEqual(wide.cross_points, ((14, 24), (29, 24), (44, 24)))
         self.assertEqual(narrow.cross_points, ((19, 26), (39, 26)))
         self.assertTrue(wide.outward_fits)
         self.assertFalse(narrow.outward_fits)          # 2x3 frames start at x 0
-        self.assertEqual(wide.bounds, (1, 15, 58, 39))
+        self.assertEqual(wide.bounds, (1, 11, 58, 38))
+        self.assertEqual(wide.keep_clear, ((0, 0, 59, 8),))   # the tab strip
+        self.assertEqual(narrow.keep_clear, ((0, 0, 59, 8),))
         self.assertEqual(narrow.bounds, (0, 13, 58, 39))
 
     def test_cross_mid_arm_is_the_longest_that_keeps_clear(self):
@@ -365,24 +367,28 @@ class DoubleSideOutExemptionTests(unittest.TestCase):
             dotpad.draw_line(x0 + 1, y0, x0 + 1, y1)              # a line beside a 9-wide symbol
 
         def near_a_tab(dotpad, area):
-            dotpad.set_dot(7, 12)                                 # right under the first tab's box
+            dotpad.set_dot(7, 9)                                  # touching the tab line (row 8)
 
         inventory.frame_style = FrameStyleDrawing(touching, near_a_tab)
         e.inventory_page = next(i for i, (tab, _) in enumerate(inventory.pages()) if tab == 3)   # fish: 9 wide
         problems = tactile_audit.check(e)
         self.assertTrue(any("draw_icon_pattern" in p and "touches object inventory_" in p for p in problems), problems)
-        self.assertTrue(any("inventory_tab_1" in p for p in problems), problems)
+        self.assertTrue(any("inventory_tab_3" in p for p in problems), problems)   # the selected tab draws the line
+        self.assertFalse(any(f"inventory_tab_{t}" in p for p in problems for t in (1, 2, 4)), problems)
 
 
 class DoubleSideMatchesUsertest2Tests(unittest.TestCase):
     def test_frame_pins_match_the_narrow_frame_on_the_same_slots(self):
         """User test 2's narrow icon frame (usertest/usertest2/data/test2.js) draws the 12 symbols in
-        double_side frames on the shared 13x11 grid; the 2x4 inventory's item slots are that grid's two
-        lower rows. Frame pins only: the symbols there are at most 7x7, so everything outside each cell's
-        central 7x7 is frame."""
+        double_side frames 13x11; the 2x4 inventory's frames are 13x13, the same frame two rows taller:
+        its top and bottom rows, and its doubled-side rows repeated in between. Frame pins only: the
+        symbols there are at most 7x7, so everything outside each cell's central 7x7 is frame."""
         narrow, _, double_side = frozen_narrow()
         self.assertTrue(double_side)
-        frozen = narrow["dots"]
+        cell = narrow["cells"][0]
+        side_row = cell[1]
+        self.assertTrue(all(row == side_row for row in (cell[1], cell[-2])))     # the rows between are sides only
+        stretched = [cell[0]] + [side_row] * 11 + [cell[-1]]
         with tempfile.TemporaryDirectory() as tmp:
             e = engine(tmp, "2x4", FrameStyle.DOUBLE_SIDE, SymbolSet.NARROW)
             for dots, entries in owned_pages(e):
@@ -393,11 +399,12 @@ class DoubleSideMatchesUsertest2Tests(unittest.TestCase):
                 self.fail("no page of eight single-framed items")
         for obj in entries:
             x, y, x0, y0, x1, y1 = icons._box(obj)
+            self.assertEqual((x1 - x0 + 1, y1 - y0 + 1), (13, 13))
             frame_area = [(px, py) for py in range(y0, y1 + 1) for px in range(x0, x1 + 1)
                           if not (abs(px - x) <= 3 and abs(py - y) <= 3)]
             with self.subTest(slot=(x, y)):
                 self.assertEqual([bool(dots[py][px]) for px, py in frame_area],
-                                 [frozen[py][px] == "1" for px, py in frame_area])
+                                 [stretched[py - y0][px - x0] == "1" for px, py in frame_area])
 
 
 if __name__ == "__main__":

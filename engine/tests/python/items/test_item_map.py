@@ -183,8 +183,8 @@ class InventoryPageTests(unittest.TestCase):
                 self.assertEqual(self.pages(), [tab[i:i + size] for tab in tabs for i in range(0, len(tab), size)])
 
     def test_pages_hold_eight_in_two_rows_of_four_under_the_tabs(self):
-        # 2x4: on the shared grid's second and third rows; 2x3: six in their own frames, rows y 19 and 33.
-        for grid, size, rows, columns in (("2x4", 8, {20, 34}, 4), ("2x3", 6, {19, 33}, 3)):
+        # 2x4: eight in their own 13 x 13 frames, rows y 17 and 32; 2x3: six in their own frames, rows y 19 and 33.
+        for grid, size, rows, columns in (("2x4", 8, {17, 32}, 4), ("2x3", 6, {19, 33}, 3)):
             with self.subTest(grid=grid):
                 e = self.use_grid(grid)
                 for item in e.registry.items.all():
@@ -197,7 +197,7 @@ class InventoryPageTests(unittest.TestCase):
                     self.assertLessEqual({y for _, y in slots}, rows)
                     self.assertLessEqual(len({x for x, _ in slots}), columns)
                     self.assertEqual([(o["x"], o["y"]) for o in objects if o["type"] == "inventory_tab"],
-                                     [(7, 6), (22, 6), (37, 6), (52, 6)])  # the top row, in both
+                                     [(7, 3), (22, 3), (37, 3), (52, 3)])  # the tab strip, in both
 
     def test_empty_items_and_empty_groups_are_hidden(self):
         e = self.engine
