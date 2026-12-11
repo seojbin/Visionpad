@@ -1,14 +1,21 @@
 """Build one version into usertest3/versions/<group>/<id>/ (version.json + frames.json), then the index.
 
-    .venv\\Scripts\\python.exe usertest\\usertest3\\tools\\build.py --group display-home --id A --kind capture \\
-        --commit 42e3fa6 --page home --prepare adopt_cat --prepare houseplant_flower --name "메뉴 하단 · 가구 음각"
-    ... --kind transform --from display-home/A --transform outline_furniture --transform menu_top
+    .venv\\Scripts\\python.exe usertest\\usertest3\\tools\\build.py --group map --id current --kind capture \\
+        --commit main --branch main --page pasture --page farm --page home --prepare adopt_cat --name "현재"
+    ... --kind transform --from map/current --transform outline_furniture --transform menu_top
+    ... --group frames --id lattice --kind capture --commit main --branch main \\
+        --setting interaction.inventory.frame_style=lattice --page "inventory, every item owned: Food page 1"
     ... --kind iconset --commit <rev> --symbols seed,crop,fish --frame single
     ... --kind iconset --commit <rev> --symbols-file my_symbols.json --frame double_side
 
 capture    --commit (any rev, stored as the full hash), --page (tactile_audit scenario; repeat for several
            pages), optional --branch (checked: the commit must be on it; versions in development live
-           on ut3/<group>/<id>) and --prepare steps (common/build/runner.py PREPARE)
+           on ut3/<group>/<id>), --prepare steps (common/build/runner.py PREPARE) and --setting
+           PATH=VALUE (repeat for several): a game setting replaced in that commit's
+           engine/config/game.json before its engine starts, for a choice the game makes by
+           setting rather than by branch (interaction.inventory.frame_style=lattice). VALUE is read
+           as JSON when it parses (2, true, "x", [1, 2]) and kept as text otherwise; PATH must exist
+           in that commit's game.json. Stored as source.settings {PATH: value}
 transform  --from <group>/<id>, --transform in order (common/build/transforms.py)
 iconset    --commit, --frame single|double_side|none, --symbols names, or --symbols-file: a JSON list of
            {name, label?, rows?} (rows: a drawing of its own instead of the commit's symbol)
@@ -40,6 +47,7 @@ def parse(argv=None):
     p.add_argument("--branch")
     p.add_argument("--page", action="append")
     p.add_argument("--prepare", action="append", default=[])
+    p.add_argument("--setting", action="append", default=[], metavar="PATH=VALUE")
     p.add_argument("--from", dest="source_from")
     p.add_argument("--transform", action="append")
     p.add_argument("--symbols")
@@ -49,7 +57,24 @@ def parse(argv=None):
     return p.parse_args(argv)
 
 
+def settings_of(pairs):
+    """{path: value} from PATH=VALUE strings; VALUE is JSON when it parses, else the text itself."""
+    settings = {}
+    for pair in pairs:
+        path, sep, text = pair.partition("=")
+        path = path.strip()
+        if not sep or not path:
+            raise SystemExit(f"--setting {pair!r}: use PATH=VALUE, e.g. interaction.inventory.frame_style=lattice")
+        try:
+            settings[path] = json.loads(text)
+        except ValueError:
+            settings[path] = text
+    return settings
+
+
 def source_of(args):
+    if args.setting and args.kind != "capture":
+        raise SystemExit("--setting applies to captures only")
     if args.kind == "capture":
         if not args.commit or not args.page:
             raise SystemExit("capture needs --commit and --page")
@@ -57,6 +82,8 @@ def source_of(args):
                   "page": args.page[0] if len(args.page) == 1 else args.page}
         if args.prepare:
             source["prepare"] = args.prepare
+        if args.setting:
+            source["settings"] = settings_of(args.setting)
         return source
     if args.kind == "transform":
         if not args.source_from or not args.transform:

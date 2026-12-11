@@ -2,12 +2,17 @@
 
     python -I runner.py <snapshot root> <request.json> <frames.json>
 
-request  {"kind": "capture", "page": [scenario names], "prepare": [step names]}
+request  {"kind": "capture", "page": [scenario names], "prepare": [step names], "settings"?: {path: value}}
          {"kind": "iconset", "symbols": [{name, label?, rows?}], "frame": "single"|"double_side"|"none"}
 
 Uses only APIs that every engine since user test 2 has (GameEngine, load_config, tactile_audit.scenarios,
 IconGrid.slot, the shared symbol table), so it runs unchanged on older commits. Saves go to a temporary
 folder; the game's own saves are never read or written.
+
+A capture's `settings` replace values in this commit's engine/config/game.json ("a.b.c": value sets
+config["a"]["b"]["c"]) for the engine and for tactile_audit (whose inventory scenarios follow the
+config's grid). Every path must already be in that game.json; an unknown one stops the build. Without
+settings the config is loaded exactly as before.
 
 A capture seeds `random` with 1 before the engine is built (so what the engine places at start-up, such
 as the day's mine rocks, is the same on every build of every version), seeds it with 1 again, runs the
@@ -58,8 +63,31 @@ def houseplant_flower(e):
 PREPARE = {"adopt_cat": adopt_cat, "houseplant_flower": houseplant_flower}
 
 
+def apply_settings(config, settings):
+    """config with each "a.b.c": value of settings set; SystemExit when a path is not in config."""
+    for path, value in settings.items():
+        node, keys = config, path.split(".")
+        for i, key in enumerate(keys):
+            if not isinstance(node, dict) or key not in node:
+                raise SystemExit(f"unknown setting {path!r}: {'.'.join(keys[:i + 1])} is not in this commit's "
+                                 f"engine/config/game.json")
+            if i == len(keys) - 1:
+                node[key] = value
+            else:
+                node = node[key]
+    return config
+
+
 def capture(request):
     from engine.tools import tactile_audit
+    settings = request.get("settings") or {}
+
+    def game_config():
+        return apply_settings(load_config("game"), settings)
+    if settings:
+        game_config()                          # an unknown path stops here, before any rendering
+        # tactile_audit loads the config itself (inventory pages follow its grid): give it the same one.
+        tactile_audit.load_config = lambda name, root=None: game_config() if name == "game" else load_config(name, root)
     scenarios = dict(tactile_audit.scenarios())
     unknown = [p for p in request["page"] if p not in scenarios]
     if unknown:
@@ -72,7 +100,7 @@ def capture(request):
     with tempfile.TemporaryDirectory(prefix="ut3-capture-") as saves:
         for name in request["page"]:
             random.seed(1)                     # start-up placements (mine rocks) are fixed too
-            e = GameEngine(load_config("game"), save_dir=saves)
+            e = GameEngine(game_config(), save_dir=saves)
             random.seed(1)
             for step in steps:
                 PREPARE[step](e)

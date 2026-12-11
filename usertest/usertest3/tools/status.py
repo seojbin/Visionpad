@@ -1,6 +1,6 @@
 """Change a version's status (the only change a built version allows), then rewrite the index.
 
-    .venv\\Scripts\\python.exe usertest\\usertest3\\tools\\status.py display-home/B chosen
+    .venv\\Scripts\\python.exe usertest\\usertest3\\tools\\status.py map/connected-roads chosen
 
 A chosen capture or transform built from a branch ut3/<group>/<id> can then be merged through a pull
 request; archived versions stay in the library but are not offered in a session by default.

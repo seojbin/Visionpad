@@ -1,7 +1,7 @@
 """Inventory frame styles (engine/items FrameStyle, engine/display/icons.py FRAME_STYLES), chosen by
 engine/config/game.json interaction.inventory.frame_style: the setting, that it changes only the
 inventory's item area, the inner boxes, the lines between cells, the double_side_out exemption, and
-double_side against user test 3's icons/narrow frame."""
+double_side against user test 2's narrow icon frame."""
 import json
 import random
 import tempfile
@@ -19,7 +19,21 @@ from engine.tools import tactile_audit
 from game.inventory.feature import GRIDS, check_frame_fit
 
 ROOT = Path(__file__).resolve().parents[3]
-NARROW_VERSION = ROOT / "usertest" / "usertest3" / "versions" / "icons" / "narrow"
+TEST2 = ROOT / "usertest" / "usertest2" / "data" / "test2.js"
+
+
+def frozen_narrow():
+    """User test 2's narrow icon frame as it was run (usertest/usertest2/data/test2.js, read only; built
+    at 56acdce+, committed as 42e3fa6): {dots, cells, objects}, the 12 symbol names in slot order, and
+    whether every cell has the double_side frame (top and bottom rows, both vertical sides doubled)."""
+    text = TEST2.read_text(encoding="utf-8")
+    data = json.loads(text[text.index("=") + 1:text.rstrip().rindex(";")])
+    narrow = data["icons"]["narrow"]
+    names = [m["symbol"] for m in data["iconMeanings"]]
+    double_side = all(cell[0] == cell[-1] == "1" * len(cell[0])
+                      and all(row[0] == row[1] == row[-2] == row[-1] == "1" for row in cell)
+                      for cell in narrow["cells"])
+    return narrow, names, double_side
 FRAMELESS = (FrameStyle.NONE, FrameStyle.LATTICE, FrameStyle.CROSS, FrameStyle.CROSS_MID)
 
 
@@ -360,14 +374,15 @@ class DoubleSideOutExemptionTests(unittest.TestCase):
         self.assertTrue(any("inventory_tab_1" in p for p in problems), problems)
 
 
-class DoubleSideMatchesUsertest3Tests(unittest.TestCase):
-    def test_frame_pins_match_icons_narrow_on_the_same_slots(self):
-        """usertest3 icons/narrow draws the 12 symbols in double_side frames on the shared 13x11 grid; the
-        2x4 inventory's item slots are that grid's two lower rows. Frame pins only: the symbols there are
-        at most 7x7, so everything outside each cell's central 7x7 is frame."""
-        version = json.loads((NARROW_VERSION / "version.json").read_text(encoding="utf-8"))
-        self.assertEqual(version["source"]["frame"], "double_side")
-        frozen = json.loads((NARROW_VERSION / "frames.json").read_text(encoding="utf-8"))["pages"][0]["dots"]
+class DoubleSideMatchesUsertest2Tests(unittest.TestCase):
+    def test_frame_pins_match_the_narrow_frame_on_the_same_slots(self):
+        """User test 2's narrow icon frame (usertest/usertest2/data/test2.js) draws the 12 symbols in
+        double_side frames on the shared 13x11 grid; the 2x4 inventory's item slots are that grid's two
+        lower rows. Frame pins only: the symbols there are at most 7x7, so everything outside each cell's
+        central 7x7 is frame."""
+        narrow, _, double_side = frozen_narrow()
+        self.assertTrue(double_side)
+        frozen = narrow["dots"]
         with tempfile.TemporaryDirectory() as tmp:
             e = engine(tmp, "2x4", FrameStyle.DOUBLE_SIDE, SymbolSet.NARROW)
             for dots, entries in owned_pages(e):

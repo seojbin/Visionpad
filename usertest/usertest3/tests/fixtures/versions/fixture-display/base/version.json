@@ -1,0 +1,24 @@
+{
+ "id": "base",
+ "group": "fixture-display",
+ "name": "집 (캡처)",
+ "description": "",
+ "kind": "capture",
+ "source": {
+  "branch": "main",
+  "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+  "page": "home",
+  "prepare": [
+   "adopt_cat"
+  ]
+ },
+ "build_options": {
+  "prepare": [
+   "adopt_cat"
+  ]
+ },
+ "created": "2026-12-11T04:02:52+00:00",
+ "status": "candidate",
+ "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+ "frames_sha256": "1c3c46c86a3e95345c918f1b974cc0ec3b373dcf3adf7bd4133c8bc95bc168b2"
+}

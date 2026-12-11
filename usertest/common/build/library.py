@@ -57,8 +57,10 @@ class Library:
     def frames_for(self, kind, source):
         """(frames, commit) for a source; source values are already checked and use full hashes."""
         if kind == "capture":
-            return snapshot.render(source["commit"], {"kind": "capture", "page": schema.pages_of(source),
-                                                      "prepare": source.get("prepare", [])}), source["commit"]
+            request = {"kind": "capture", "page": schema.pages_of(source), "prepare": source.get("prepare", [])}
+            if source.get("settings"):
+                request["settings"] = source["settings"]
+            return snapshot.render(source["commit"], request), source["commit"]
         if kind == "transform":
             group, vid = source["from"].split("/")
             base, frames = self.load(group, vid, frames=True)

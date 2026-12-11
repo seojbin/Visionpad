@@ -1,6 +1,6 @@
 # User test 3 (유저테스트 3차): version library and general A/B test page
 
-Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see the folder above). Any screen can be compared: each one is a **version** in the library, grouped by a label (`display-home`, `icons`, `inventory`, `map`, ...). `config.js` says which groups a session shows and which evaluation blocks apply to each. **Adding a test means building versions and editing `config.js`, not code.**
+Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see the folder above). Any screen can be compared: each one is a **version** in the library, grouped by a label (`map`, `inventory`, ...). `config.js` says which groups a session shows and which evaluation blocks apply to each. **Adding a test means building versions and editing `config.js`, not code.**
 
 ## Version library
 
@@ -12,7 +12,7 @@ Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see t
 
 | kind | source | pins |
 |---|---|---|
-| `capture` | `{branch, commit, page, prepare?}` | `page` (a `tactile_audit` scenario name, or a list for several pages) rendered by **that commit's own engine**: `git archive` of its `engine/` and `game/` in a temporary folder, run in its own process (as `usertest2/tools/build_inventory.py` does). `prepare` steps run first (`common/build/runner.py` `PREPARE`: `adopt_cat`, `houseplant_flower`). `random` is seeded with 1 before the engine is built and again before the steps, so what the engine places at start-up (the day's mine rocks) is the same in every build. |
+| `capture` | `{branch, commit, page, prepare?, settings?}` | `page` (a `tactile_audit` scenario name, or a list for several pages) rendered by **that commit's own engine**: `git archive` of its `engine/` and `game/` in a temporary folder, run in its own process (as `usertest2/tools/build_inventory.py` does). `prepare` steps run first (`common/build/runner.py` `PREPARE`: `adopt_cat`, `houseplant_flower`). `settings` (`--setting PATH=VALUE`, repeatable) replace values in that commit's `engine/config/game.json` before its engine starts, for what the game chooses by setting rather than by branch: `{"interaction.inventory.frame_style": "lattice"}`. The value is read as JSON when it parses, otherwise kept as text; a path that is not in that commit's `game.json` stops the build. A capture without settings loads the config as it is. `random` is seeded with 1 before the engine is built and again before the steps, so what the engine places at start-up (the day's mine rocks) is the same in every build. |
 | `transform` | `{from: "<group>/<id>", transforms: [...]}` | Another page version with pin transforms applied in order (`common/build/transforms.py`, copied from `usertest2/tools/build_test2.py`): `outline_furniture`, `menu_top`. |
 | `iconset` | `{commit, symbols: [{name, label?, rows?}], frame}` | The symbols in the game's 3 × 4 slots (that commit's `IconGrid`), frame `single`, `double_side` or `none`; `rows` replaces a symbol's drawing. Used by the kinds test. |
 | `live` | reserved | A pinned, playable engine. In the schema only; the build refuses it. |
@@ -21,32 +21,38 @@ Open http://localhost:8013/usertest3/ after starting `usertest\server.py` (see t
 
 ### Versions in development: `ut3/<group>/<id>` branches
 
-The game change behind a new version lives on its own branch, `ut3/<group>/<id>` (for example `ut3/display-home/big-bed`), made from `main`. The branch holds only the game change (`game/`, and `engine/` with the owner's approval), never the version files. Captures read the branch's commit through `git archive`, so the branch is never checked out to run the test, and the game on `main` stays as it is. The version files (`usertest3/versions/...`) are committed where usertest3 lives, normally `main` through a pull request. If the version is chosen, its branch is merged into `main` the same way. A branch that was not chosen is kept: its commit is what the version's pins came from.
+The game change behind a new version lives on its own branch, `ut3/<group>/<id>` (for example `ut3/map/connected-roads`), made from `main`. The branch holds only the game change (`game/`, and `engine/` with the owner's approval), never the version files. Captures read the branch's commit through `git archive`, so the branch is never checked out to run the test, and the game on `main` stays as it is. The version files (`usertest3/versions/...`) are committed where usertest3 lives, normally `main` through a pull request. If the version is chosen, its branch is merged into `main` the same way. A branch that was not chosen is kept: its commit is what the version's pins came from.
 
 ### Add a version
 
 1. Make the change on its branch and commit it:
    ```powershell
-   git switch -c ut3/display-home/big-bed main
+   git switch -c ut3/map/big-arrows main
    # edit game/..., then run the game's tests
-   git commit -am "Bigger bed outline for user test 3"
+   git commit -am "Bigger exit arrows for user test 3"
    git switch -        # back to the branch with usertest3
    ```
 2. Build the version. Any rev is stored as the full commit hash, and an existing id is refused (versions are frozen: choose a new id instead of rebuilding):
    ```powershell
    # capture: a tactile_audit scenario (list them with engine\tools\tactile_audit.py); --page repeats for several pages
-   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group display-home --id big-bed --kind capture `
-       --commit ut3/display-home/big-bed --branch ut3/display-home/big-bed --page home `
-       --prepare adopt_cat --prepare houseplant_flower --name "큰 침대" --description "침대 외곽선 확대"
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group map --id big-arrows --kind capture `
+       --commit ut3/map/big-arrows --branch ut3/map/big-arrows `
+       --page pasture --page farm --page home --page village --page mine --page "fishing lake" `
+       --prepare adopt_cat --name "큰 화살표" --description "출구 화살표 확대"
+   # capture with a game setting instead of a branch (repeat --setting for several)
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group frames --id lattice --kind capture `
+       --commit main --branch main --setting interaction.inventory.frame_style=lattice `
+       --page "inventory, every item owned: Food page 1" --name "격자"
    # transform of an existing page version
-   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group display-home --id big-bed-top --kind transform `
-       --from display-home/big-bed --transform menu_top --name "큰 침대 · 메뉴 상단"
-   # icon set (or --symbols-file symbols.json: a list of {name, label, rows})
-   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group icons --id thin --kind iconset `
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group map --id big-arrows-top --kind transform `
+       --from map/big-arrows --transform menu_top --name "큰 화살표 · 메뉴 상단"
+   # icon set, in a group of its own (the kinds block needs every version of its group to be an icon set
+   # with the same symbols); or --symbols-file symbols.json: a list of {name, label, rows}
+   .venv\Scripts\python.exe usertest\usertest3\tools\build.py --group inventory-symbols --id thin --kind iconset `
        --commit main --symbols seed,crop,fish,mineral --frame single
    ```
    `--branch` is checked: the commit must be on that branch (local or `origin/`).
-3. Check it: `.venv\Scripts\python.exe usertest\usertest3\tools\list.py --group display-home`, then open the page and look at it with F1.
+3. Check it: `.venv\Scripts\python.exe usertest\usertest3\tools\list.py --group map`, then open the page and look at it with F1.
 4. Add its id to the group's `versions` in `config.js` (or leave the group on `"candidates"`). Commit `versions/<group>/<id>/`, the rewritten `versions/index.js` and `config.js` together.
 
 ## Run a session
@@ -61,12 +67,12 @@ The game change behind a new version lives on its own branch, `ut3/<group>/<id>`
 When a group's result is decided:
 
 ```powershell
-.venv\Scripts\python.exe usertest\usertest3\tools\status.py display-home/big-bed chosen
-.venv\Scripts\python.exe usertest\usertest3\tools\status.py display-home/bottom-engraved archived     # versions no longer offered
-.venv\Scripts\python.exe usertest\usertest3\tools\list.py --group display-home
+.venv\Scripts\python.exe usertest\usertest3\tools\status.py map/connected-roads chosen
+.venv\Scripts\python.exe usertest\usertest3\tools\status.py map/current archived     # versions no longer offered
+.venv\Scripts\python.exe usertest\usertest3\tools\list.py --group map
 ```
 
-The status is the only thing that changes in a built version (`frames.json` stays frozen). `status.py` rewrites `versions/index.js`; commit both. Archived versions stay in the library and in old CSVs, but a group on `"candidates"` no longer offers them. Then open a pull request that merges the chosen version's branch (`ut3/display-home/big-bed`) into `main`.
+The status is the only thing that changes in a built version (`frames.json` stays frozen). `status.py` rewrites `versions/index.js`; commit both. Archived versions stay in the library and in old CSVs, but a group on `"candidates"` no longer offers them. Then open a pull request that merges the chosen version's branch (`ut3/map/connected-roads`) into `main`.
 
 ## Test page in detail
 
@@ -87,7 +93,11 @@ The status is the only thing that changes in a built version (`frames.json` stay
 
 `map` (first group): the six location pages (`pasture`, `farm`, `home`, `village`, `mine`, `fishing lake`, the order of the F1 map, `--prepare adopt_cat`). `current` is `main`; `connected-roads` is `ut3/map/connected-roads`: roads that carry on from one scene to the next, with exit arrows on the pad edge (see that branch's `game/*/README.md`). The tasks start on the page they name (`home`, `village`).
 
-`tools/usertest2_versions.py` rebuilt user test 2's display versions A–D (village and home: a capture plus three transforms) and its three icon frames (iconsets) at `42e3fa6`. `usertest2/data/test2.js` records `56acdce+` (built with uncommitted changes, committed next as `42e3fa6`). `tests/test_versions.py` checks that these versions match `test2.js` pin for pin, which shows the library can express an earlier test.
+`frames` (second group): the inventory frame styles of PR #13 (`interaction.inventory.frame_style`) on the same commit (`main` at `251e522`), the same grid (`2x4`) and the same symbols (`big`), so the frame is the only difference: `single` (the game's current frame), `double-side-out`, `none`, `lattice`, `cross`, `cross-mid`, each a capture with `--setting interaction.inventory.frame_style=<style>` of the nine inventory pages with every item owned (as below). `double_side` is left out: the game refuses it with big symbols in the 2x4 grid (the doubled sides leave too little room for the 9-pin crop and fish). Every style passed `engine/tools/tactile_audit.py --frame-style <style>` with 0 problems before it was built. The tasks start on the page that holds their target (Salmon: Fish and minerals page 1; Pickaxe: Tools page 2), so their time is the search within one page, not the paging, which is the same in every version.
+
+`inventory` (last group): every inventory page with every item owned (`owned_inventory_pages` in `engine/tools/tactile_audit.py`, in tab order). `grid-2x4` is `main`; `grid-2x3` is `ut3/inventory/grid-2x3`.
+
+The library holds only user test 3's own versions. The transform and icon set kinds are tested on the small library in `tests/fixtures/versions/` (a `home` capture, a transform of it, and three icon sets), which is not shown in a session.
 
 ## Tests
 

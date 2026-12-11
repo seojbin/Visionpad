@@ -2,8 +2,10 @@
 
     {id, group, name, description, kind, source, build_options, created, status, commit, frames_sha256}
 
-kind     capture    source = {branch, commit, page, prepare?}: pages rendered by that commit's engine
-                    (page: a tactile_audit scenario name, or a list of them for several pages)
+kind     capture    source = {branch, commit, page, prepare?, settings?}: pages rendered by that
+                    commit's engine (page: a tactile_audit scenario name, or a list of them for several
+                    pages; settings: {"interaction.inventory.frame_style": "lattice", ...}, game.json
+                    values replaced before the engine starts)
          transform  source = {from: "<group>/<id>", transforms: [...]}: pin transforms of another version
          iconset    source = {commit, symbols: [...], frame: single|double_side|none}: symbols in the
                     game's slots, for the kinds test
@@ -24,6 +26,7 @@ FIELDS = ("id", "group", "name", "description", "kind", "source", "build_options
           "commit", "frames_sha256")
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]*\Z")
 FULL_HASH = re.compile(r"[0-9a-f]{40}\Z")
+SETTING = re.compile(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*\Z")
 
 
 class VersionError(ValueError):
@@ -58,6 +61,9 @@ def check(version):
         pages = source.get("page")
         if not (isinstance(pages, str) and pages) and not (isinstance(pages, list) and pages and all(isinstance(p, str) for p in pages)):
             raise VersionError("capture source.page must be a tactile_audit scenario name or a list of them")
+        settings = source.get("settings", {})
+        if not isinstance(settings, dict) or not all(isinstance(k, str) and SETTING.match(k) for k in settings):
+            raise VersionError("capture source.settings must be {dotted.path: value}, e.g. {\"interaction.inventory.frame_style\": \"lattice\"}")
     elif kind == "transform":
         if not re.match(r"[a-z0-9_-]+/[a-z0-9_-]+\Z", source.get("from") or ""):
             raise VersionError("transform source.from must be <group>/<id>")

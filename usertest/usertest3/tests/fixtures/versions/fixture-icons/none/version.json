@@ -1,0 +1,30 @@
+{
+ "id": "none",
+ "group": "fixture-icons",
+ "name": "없음",
+ "description": "",
+ "kind": "iconset",
+ "source": {
+  "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+  "symbols": [
+   {
+    "name": "seed"
+   },
+   {
+    "name": "crop"
+   },
+   {
+    "name": "fish"
+   },
+   {
+    "name": "mineral"
+   }
+  ],
+  "frame": "none"
+ },
+ "build_options": {},
+ "created": "2026-12-11T04:02:56+00:00",
+ "status": "candidate",
+ "commit": "251e5225252ca52fdf6054359b42cd34ff39074a",
+ "frames_sha256": "716a28a496baed3cb89a24194cecd86966050653a6d4e6f78b207571cc85f3fb"
+}

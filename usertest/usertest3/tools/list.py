@@ -20,7 +20,8 @@ def lines(lib, group=None, status=None):
             current = v["group"]
             out.append(f"{current}")
         source = v["source"]
-        where = {"capture": lambda: f"{source['commit'][:12]} {source['page']}" + (f" on {source['branch']}" if source.get("branch") else ""),
+        where = {"capture": lambda: f"{source['commit'][:12]} {source['page']}" + (f" on {source['branch']}" if source.get("branch") else "")
+                 + "".join(f" {k}={value}" for k, value in source.get("settings", {}).items()),
                  "transform": lambda: f"{source['from']} + {'+'.join(source['transforms'])}",
                  "iconset": lambda: f"{source['commit'][:12]} {len(source['symbols'])} symbols, frame {source['frame']}"}
         detail = where.get(v["kind"], lambda: "")()
