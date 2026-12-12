@@ -60,6 +60,7 @@ class TrackingFrame(BaseModel):
     swipe_enabled: bool = True
     fist_enabled: bool = True
     hand_pose: Literal["unknown", "open", "fist", "pointing"] = "unknown"
+    tracked_hand: Literal["left", "right"] = "right"
     palm_position: TrackingPosition | None = None
     fist_state: Literal["waiting_fist", "waiting_open"] = "waiting_fist"
     gesture_event: SwipeEvent | FistOpenEvent | None = None

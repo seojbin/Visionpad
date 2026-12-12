@@ -68,6 +68,7 @@ class TrackingService:
             "gesture_history": [],
             "fist_enabled": self.settings.fist.enabled,
             "hand_pose": "unknown",
+            "tracked_hand": self.settings.tracking.preferred_hand,
             "palm_position": None,
             "fist_state": "waiting_fist",
         }
@@ -104,6 +105,14 @@ class TrackingService:
         if event:
             self._record_gesture(event)
         return event
+
+    def set_tracked_hand(self, hand: str):
+        """Track the left or the right hand from the next frame on."""
+        with self.lock:
+            self.settings.tracking.preferred_hand = hand
+            # A gesture half made with the other hand must not complete.
+            self._reset_gestures()
+            self.data["tracked_hand"] = hand
 
     def set_swipe_enabled(self, enabled: bool):
         with self.lock:

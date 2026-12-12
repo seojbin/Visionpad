@@ -224,6 +224,7 @@
       <button id="camera-refresh" type="button">목록 새로고침</button>
       <button data-action="/calibration/reset">다시 보정</button>
       <button id="region-start">배열 영역 설정</button>
+      <button id="hand-toggle" aria-label="추적할 손 바꾸기">추적 손: 오른손</button>
       <label class="zoom"
         >확대
         <input id="zoom" type="range" min="1" max="4" step="0.1" value="1" />
@@ -444,6 +445,7 @@
           draw(current);
           drawSwipe(current);
           drawFist(current);
+          drawTrackedHand(current);
           state.textContent =
             current.error ||
             `${current.camera} · 보정: ${current.calibration_status} · 마커: ${current.marker_ids.join(", ")} · ${current.reason || "추적 중"}`;
@@ -606,6 +608,25 @@
       draw(null);
       poll();
       preview();
+      let trackedHand = "right";
+      function drawTrackedHand(data) {
+        trackedHand = data.tracked_hand || "right";
+        document.querySelector("#hand-toggle").textContent =
+          "추적 손: " + (trackedHand === "left" ? "왼손" : "오른손");
+      }
+      document.querySelector("#hand-toggle").onclick = async () => {
+        try {
+          const r = await fetch("/tracking/hand", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hand: trackedHand === "left" ? "right" : "left" }),
+          });
+          if (!r.ok) throw Error(r.status);
+          drawTrackedHand(await r.json());
+        } catch (e) {
+          state.textContent = String(e);
+        }
+      };
       document.querySelector("#swipe-toggle").onclick = async () => {
         try {
           const r = await fetch("/gestures/swipe", {

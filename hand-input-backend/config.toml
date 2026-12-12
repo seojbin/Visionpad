@@ -23,6 +23,12 @@ min_detection_confidence = 0.5
 min_tracking_confidence = 0.5
 min_handedness_score = 0.7
 swap_handedness = false
+# Fingertip up to this fraction of the array size outside it is pinned to the edge.
+edge_margin = 0.15
+# Keep the last position this long (ms) when the hand drops out briefly.
+hold_ms = 300
+# Keep following the same hand while its fingertip moves less than this per frame (px).
+continuity_px = 80.0
 
 [calibration]
 dictionary = "DICT_4X4_50"

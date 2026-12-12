@@ -101,6 +101,14 @@ class TrackingSettings(StrictModel):
     min_tracking_confidence: float = Field(default=0.5, ge=0, le=1)
     min_handedness_score: float = Field(default=0.7, ge=0, le=1)
     swap_handedness: bool = False
+    # A fingertip this far outside the array (fraction of the array's width or
+    # height) still tracks, pinned to the nearest edge; farther out is lost.
+    edge_margin: float = Field(default=0.15, ge=0, le=1, allow_inf_nan=False)
+    # Keep the last position this long when the hand drops out for a few frames.
+    hold_ms: int = Field(default=300, ge=0)
+    # The tracked hand keeps being followed while its fingertip moves less than
+    # this (camera pixels) per frame, even if its left/right label flickers.
+    continuity_px: float = Field(default=80, ge=0, allow_inf_nan=False)
 
 
 class SwipeSettings(StrictModel):

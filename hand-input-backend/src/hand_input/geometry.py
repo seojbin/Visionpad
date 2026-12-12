@@ -103,7 +103,8 @@ class PadMapper:
         self.version += 1
         self.reason = "locked"
 
-    def map_point(self, point) -> dict | None:
+    def region_uv(self, point) -> tuple[float, float] | None:
+        """Camera point in active-region coordinates (0..1 inside), or None."""
         if self.matrix is None or point is None:
             return None
         mapped = cv2.perspectiveTransform(np.float32([[point]]), self.matrix)[0, 0]
@@ -111,10 +112,27 @@ class PadMapper:
             self.region_points(), np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])
         )
         u, v = cv2.perspectiveTransform(np.float32([[mapped]]), active_transform)[0, 0]
-        # Permit floating-point roundoff at exact corner coordinates only.
-        if not np.isfinite([u, v]).all() or not (
-            -1e-6 <= u <= 1 + 1e-6 and -1e-6 <= v <= 1 + 1e-6
-        ):
+        if not np.isfinite([u, v]).all():
+            return None
+        return float(u), float(v)
+
+    def region_distance(self, point) -> float:
+        """How far outside the active region a point lies (0 inside, in region units)."""
+        uv = self.region_uv(point)
+        if uv is None:
+            return float("inf")
+        dx, dy = (max(-c, 0.0, c - 1) for c in uv)
+        return float(np.hypot(dx, dy))
+
+    def map_point(self, point, margin: float = 0.0) -> dict | None:
+        """Pad position; within `margin` outside the region it is pinned to the edge."""
+        uv = self.region_uv(point)
+        if uv is None:
+            return None
+        u, v = uv
+        # Permit floating-point roundoff at exact corner coordinates.
+        low, high = -margin - 1e-6, 1 + margin + 1e-6
+        if not (low <= u <= high and low <= v <= high):
             return None
         u, v = float(np.clip(u, 0, 1)), float(np.clip(v, 0, 1))
         x, y = u * (self.pad.width - 1), v * (self.pad.height - 1)

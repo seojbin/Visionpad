@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
@@ -22,6 +23,10 @@ class RegionRequest(BaseModel):
 
 class SwipeToggleRequest(BaseModel):
     enabled: bool
+
+
+class TrackedHandRequest(BaseModel):
+    hand: Literal["left", "right"]
 
 
 class CameraSelectRequest(BaseModel):
@@ -66,6 +71,11 @@ def create_app(settings: Settings | None = None, choice_file=None) -> FastAPI:
     @app.post("/gestures/swipe")
     async def toggle_swipe(request: SwipeToggleRequest):
         service.set_swipe_enabled(request.enabled)
+        return service.snapshot()
+
+    @app.post("/tracking/hand")
+    async def tracked_hand(request: TrackedHandRequest):
+        service.set_tracked_hand(request.hand)
         return service.snapshot()
 
     @app.get("/")
