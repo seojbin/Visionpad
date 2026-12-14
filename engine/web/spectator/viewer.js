@@ -14,7 +14,7 @@ import {
 const base = new URL(".", import.meta.url);
 const css = document.createElement("link");
 css.rel = "stylesheet";
-css.href = new URL("viewer.css?v=strip-7", base);
+css.href = new URL("viewer.css?v=strip-12", base);
 document.head.append(css);
 const root = document.createElement("section");
 root.className = "dotdew-observer";
@@ -87,6 +87,9 @@ function focused(id) {
   const hover = state?.hover_object;
   if (!hover || !id) return false;
   if (hover === id) return true;
+  // The home Care button has no object of its own in the scene: it stands for the pet and the
+  // flower pot, so both light up together while the player is on it.
+  if (hover === "pet_care" && (id === "houseplant" || String(id).startsWith("home_pet_"))) return true;
   return HOVER_GROUPS.some((group) => group.includes(id) && group.includes(hover));
 }
 
@@ -427,6 +430,7 @@ function itemSprite(o) {
  if(o.type==='pet_button')return o.id.startsWith('pet_name_')?(state.pet_adoption==='dog'?'dog_voucher':'cat_voucher'):'special_feed';
  if(o.type==='animal_icon')return o.id.replace('animal_','');
  if(o.research_kind==='animal_shelter')return 'wool';
+ if(o.type==='save_slot')return 'calendar';   // a saved day
  const key=itemKey(o);if(assetCatalog.objects[key])return key;
  // Only existing non-item controls retain their fixed interface images.
  if(['research','care_button','save_slot','shop_choice'].includes(o.type))return spriteFor(o);
@@ -484,6 +488,7 @@ function render() {
   }
   if (state.page.startsWith('shop_')) {sceneObjects('shop');prizeShortcut();}
   if(state.page==='home'&&state.pets)petHome();
+  if(state.page==='home'&&state.hover_object==='pet_care')text('Care · pets and plants',30,585,'#ffb45c',22);
   if (["pasture","animal_detail","egg_collect","shearing"].includes(state.page)) pastureView();
   const ph = phase(state);
   ctx.fillStyle = ph.color;
@@ -618,6 +623,9 @@ function menus() {
   const grid = q(".dv-cards");
   grid.replaceChildren();
   const usesSlots=cards.some(o=>Number.isInteger(o.grid_slot));
+  // Slot pages keep the pad's three rows at full height, so a short list sits in the bottom row
+  // as on the pad (icons fill from the bottom row up).
+  root.dataset.slots=usesSlots&&!strip?'true':'';
   grid.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
   // Use actual tactile row/column order, including sparse final rows.
   const xs=[...new Set(cards.map(o=>o.x).filter(Number.isFinite))].sort((a,b)=>a-b);
@@ -648,7 +656,7 @@ function menus() {
       grid.append(card);continue;
     }
     const c=document.createElement('canvas');c.width=c.height=80;
-    const key=itemSprite(o),hasArt=key!==null&&(key.startsWith('arrow_')?arrowArt(key,c.getContext('2d')):sprite(key,0,0,80,80,c.getContext('2d')));
+    const key=itemSprite(o),hasArt=key!==null&&(typeof key==='string'&&key.startsWith('arrow_')?arrowArt(key,c.getContext('2d')):sprite(key,0,0,80,80,c.getContext('2d')));
     const title=document.createElement('strong');title.textContent=o.label||itemKey(o);
     if(hasArt){
       const top=document.createElement('div');top.className='dv-item-top';top.append(c);card.append(top,title);
@@ -657,6 +665,9 @@ function menus() {
       if(description){const small=document.createElement('small');small.textContent=description;card.append(small);}
     }
     else {card.classList.add('dv-placeholder');card.append(title);}
+    if(o.type==='save_slot'&&o.day){
+      const small=document.createElement('small');small.textContent=`Day ${o.day}`;card.append(small);
+    }
     if(state.page==='shop_calendar') {
       const small=document.createElement('small');
       small.textContent=(state.objects||[]).find(item=>item.id===o.id)?.description||'';

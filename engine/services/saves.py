@@ -187,7 +187,7 @@ class SaveMixin:
         for i, slot in enumerate(self._save_slots):
             objects.append({"id": slot["id"], "type": "save_slot", "x": 8+14*(i%4), "y": 5+10*(i//4),
                             "width": 12, "height": 8, "hit_width": 12, "hit_height": 8,
-                            "label": f"Save {i+1}", "tts": f"Save {i+1}. Day {slot['day']}. {slot['created'][:16].replace('T', ' ')} UTC.",
+                            "label": f"Save {i+1}", "day": slot["day"], "tts": f"Save {i+1}. Day {slot['day']}. {slot['created'][:16].replace('T', ' ')} UTC.",
                             "action": "load_slot:"+slot["id"]})
         objects.append(self.back_arrow("load_back", "Back", "close_load"))
         return objects

@@ -30,7 +30,9 @@ class IconGrid:
     def place(self, objects, screen_width=60, screen_height=40, used_columns=None, bottom=False):
         """Return copies; a restricted grid uses the left columns, never resizes cells.
 
-        bottom=True fills the lowest rows instead (the menu row under a scene)."""
+        bottom=True fills from the bottom row up: the first icons take the bottom row, left to right,
+        and the next ones the row above it. A hand resting on the pad's lower edge reaches the icons
+        first (user test 2: lists that started at the top row were hard to select)."""
         columns = self.columns if used_columns is None else used_columns
         if not 1 <= columns <= self.columns:
             raise ValueError('Invalid active column count')
@@ -38,11 +40,11 @@ class IconGrid:
             raise ValueError('Icon page exceeds grid capacity; paginate its items first')
         if screen_width < self.columns * (self.width + self.gap_x) - self.gap_x or screen_height < self.rows * (self.height + 3) - 3:
             raise ValueError('Display is too small for separated icon frames')
-        first_row = self.rows - -(-len(objects) // columns) if bottom and objects else 0
         result = []
         for index, original in enumerate(objects):
             row, col = divmod(index, columns)
-            row += first_row
+            if bottom:
+                row = self.rows - 1 - row
             x, y = self.slot(row, col, screen_width, screen_height)
             obj = dict(original)
             obj.update(x=x, y=y,
@@ -800,7 +802,9 @@ class IconLayout:
         self.grid = grid or IconGrid()
 
     def arrange(self, page, objects, width, height, types=IconRenderer.TYPES, layout_order=None, grid_pages=(),
-                only=None, bottom=False):
+                only=None, bottom=True):
+        """Place a grid page's icons, filling from the bottom row up (IconGrid.place). Every grid page
+        does: the menu row under a scene and lists such as seeds, shop goods or Rowan's crops."""
         objects = [dict(o) for o in objects]
         if page not in self.PAGES and page not in grid_pages: return objects
         chosen = [o for o in objects if o.get('type') in types

@@ -46,12 +46,13 @@ class IconFrameStyleTests(unittest.TestCase):
         e.render()
         dots = e.dotpad.to_list()
         grid = IconGrid()
-        # The guide fills two rows: vertical lines in every column gap over both rows, one row line.
+        # The guide fills the two bottom rows (filled from the bottom up): vertical lines in every
+        # column gap over both rows, one row line between them.
         for x in (14, 29, 44):
-            self.assertTrue(column(dots, x, 1, 25), x)
-        self.assertTrue(all(dots[13][x] for x in range(1, 59)))
-        # No outer border: the edge columns of the first cell stay lowered.
-        x, y = grid.slot(0, 0)
+            self.assertTrue(column(dots, x, 15, 39), x)
+        self.assertTrue(all(dots[27][x] for x in range(1, 59)))
+        # No outer border: the edge columns of the first cell (bottom left) stay lowered.
+        x, y = grid.slot(2, 0)
         self.assertFalse(any(dots[yy][x - 6] for yy in range(y - 5, y + 6)))
 
     def test_lattice_under_a_scene_keeps_to_the_menu_row(self):
@@ -68,8 +69,8 @@ class IconFrameStyleTests(unittest.TestCase):
         e.set_page("guide")
         e.render()
         dots = e.dotpad.to_list()
-        self.assertFalse(column(dots, 14, 1, 25))
-        x, y = IconGrid().slot(0, 0)
+        self.assertFalse(column(dots, 14, 15, 39))
+        x, y = IconGrid().slot(2, 0)
         self.assertTrue(all(dots[yy][x - 6] for yy in range(y - 5, y + 6)))
         self.assertIsNone(e.icons.page_area(e.get_objects()))
 

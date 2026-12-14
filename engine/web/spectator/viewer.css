@@ -402,3 +402,7 @@
 .dotdew-observer[data-layout="strip"] .dv-item-top {min-height:0;}
 .dotdew-observer[data-layout="strip"] .dv-item-top>canvas {width:7cqw;height:7cqw;flex:0 0 7cqw;}
 .dotdew-observer[data-layout="strip"] .dv-card strong {font-size:1.6cqw;}
+
+/* Pages on the twelve-slot grid fill from the bottom row up (engine IconGrid.place): the three rows
+   share the panel height, so a short list sits at the bottom like on the pad. */
+.dotdew-observer[data-slots="true"] .dv-cards {flex:1;align-content:stretch;}

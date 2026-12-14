@@ -149,8 +149,7 @@ class GameEngine(InputDispatch, KeypadUI, SaveMixin, SharedState, FoodEffects, T
                                            self.dotpad.width, self.dotpad.height,
                                            types=self.icons.types, layout_order=self.registry.icon_layout_order,
                                            grid_pages=self.registry.icon_grid_pages(),
-                                           only=self.registry.page_hook(self.current_page, "icon_only"),
-                                           bottom=self.registry.page_hook(self.current_page, "scene") is not None)
+                                           only=self.registry.page_hook(self.current_page, "icon_only"))
         layout = self.registry.page_hook(self.current_page, "layout")
         if layout:
             layout(objects)

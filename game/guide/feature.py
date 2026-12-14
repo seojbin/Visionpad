@@ -36,8 +36,9 @@ TOPICS = (
      "or turn a page."),
     ("layout", "Screen layout",
      "Screen layout.",
-     "Screen layout. The top row holds up to four framed buttons. Under the double line is a map of the "
-     "place with the same things drawn as outlines. Small solid triangles at the edges are exits to "
+     "Screen layout. Above the double line is a map of the place with the same things drawn as "
+     "outlines. Under it, the bottom row holds up to four buttons. Lists such as seeds or shop goods "
+     "start in the bottom row too and fill upward. Small solid triangles at the edges are exits to "
      "other places. In the village, the roads have two edge lines; follow them to the exits."),
     ("symbols", "Symbol key",
      "Symbol key. Select to feel every symbol.",
@@ -230,7 +231,7 @@ class Guide(Feature):
         e = self.engine
         if e.sleep_until is not None:
             return e.response(tts="Sleeping. Please wait.")
-        return self.show("guide", "Guide. Six topics in the top rows. Touch one to hear it, select it to "
+        return self.show("guide", "Guide. Six topics in the bottom rows. Touch one to hear it, select it to "
                                   "learn more. The last one is the symbol key. Press left to go back.")
 
     def topic(self, topic_id):

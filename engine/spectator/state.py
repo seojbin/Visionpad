@@ -10,7 +10,7 @@ def spectator_snapshot(engine, objects):
     fields = ('grid_row', 'grid_column', 'grid_slot', 'id', 'type', 'x', 'y', 'width', 'height', 'label', 'selected',
               'resource_kind', 'recipe_id', 'seed_id', 'ingredient_id', 'choice',
               'item_kind', 'shop_kind', 'item_id', 'count', 'price', 'direction',
-              'research_kind', 'required_count', 'display_quantities', 'quest_available')
+              'research_kind', 'required_count', 'display_quantities', 'quest_available', 'day')
     public_objects = [{k: copy.deepcopy(o[k]) for k in fields if k in o}
                       for o in objects if o.get('type') not in ('arrow', 'route', 'home_hitbox', 'town_hitbox', 'shop_hitbox')]
     for idx, public in enumerate([o for o in public_objects if o.get('type') == 'plot']):
