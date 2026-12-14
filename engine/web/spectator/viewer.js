@@ -14,7 +14,7 @@ import {
 const base = new URL(".", import.meta.url);
 const css = document.createElement("link");
 css.rel = "stylesheet";
-css.href = new URL("viewer.css", base);
+css.href = new URL("viewer.css?v=strip-7", base);
 document.head.append(css);
 const root = document.createElement("section");
 root.className = "dotdew-observer";
@@ -367,12 +367,13 @@ function mini() {
 function detail() {
   const id=state.plot_detail_id,p=state.spectator?.plots?.find(p=>p.id===id);
   environment('soil');
-  ctx.fillStyle='#332214dd';ctx.fillRect(75,337,810,213);
+  // The plot fills the area above STRIP_TOP; Water and Fertilize are the bottom strip (menus()).
+  ctx.fillStyle='#332214dd';ctx.fillRect(75,70,810,310);
 
   for(let i=0;i<10;i++)if(p?.seed_id)
-    sprite(cropImage(p),115+(i%5)*150,365+Math.floor(i/5)*72,70);
-  text(`${id||'Plot'} · ${p?.seed_id||'Empty soil'}`,95,324,'#baff91',20);
-  text(`${p?.watered?'Watered':'Needs water'} · ${p?.fertilized?'Fertilized':'No fertilizer'}`,95,580,'#baff91',18);
+    sprite(cropImage(p),115+(i%5)*150,125+Math.floor(i/5)*115,85);
+  text(`${id||'Plot'} · ${p?.seed_id||'Empty soil'}`,95,108,'#baff91',20);
+  text(`${p?.watered?'Watered':'Needs water'} · ${p?.fertilized?'Fertilized':'No fertilizer'}`,95,368,'#baff91',18);
 }
 
 const renderers=new Set([...Object.keys(TITLES),"background","pasture","animal_detail","egg_collect","shearing"]);
@@ -408,33 +409,50 @@ function itemFrame(o) {
 }
 function itemSprite(o) {
  if(o.type==='pet_icon'){const p=state.pets?.animals?.find(p=>'pet_'+p.id===o.id);if(p)return `pet_${p.species}_${p.appearance||0}`;}
- if(o.type==='pet_button')return ({'pet:home':'chest','flower:open':'plant_nutrient','pet:active':'cat_voucher','pet:feed':'animal_feed','pet:treat':'special_feed','pet:medicine':'medicine'})[o.action]||'dog_voucher';
- if(o.id==='shop_tools_choice')return 'pickaxe';
+ // Each control gets the picture of what it does, from the images in visual-assets.json; the public
+ // state may omit actions, so the id decides. Back and "Let pet go" are arrows, as on the pad.
+ const pet=state.pets?.detail||state.pets?.home_pet, petKey=pet?`pet_${pet.species}_${pet.appearance||0}`:'cat_voucher';
+ const byId={
+  pet_home:'arrow_left', pet_plants:'flower_flower', pet_pets:petKey,
+  pet_give:'special_feed', pet_gift:'carrot', pet_list:pet?.species==='dog'?'pet_cat_0':'pet_dog_0', pet_release:'arrow_down',
+  pet_feed:'animal_feed', pet_treat:'special_feed', pet_medicine:'medicine',
+  animal_feed:(state.pasture?.selected||'chicken')+'_feed', animal_gather:'egg', animal_shear:'scissors',
+  flower_choose:'seed_morning_glory', flower_water:'water', flower_empty:'flower_empty',
+  plot_detail_plant:'seed_'+(state.spectator?.plots?.find(p=>p.id===state.plot_detail_id)?.seed_id||'tomato'),
+  plot_detail_water:'water', plot_detail_fertilizer:'fertilizer',
+  plot_detail_harvest:state.spectator?.plots?.find(p=>p.id===state.plot_detail_id)?.seed_id||'tomato',
+  shop_sell_choice:'coin', shop_buy_choice:'seed_tomato', shop_tools_choice:'pickaxe', shop_calendar:'shop_calendar',
+ };
+ if(byId[o.id])return byId[o.id];
+ if(o.type==='pet_button')return o.id.startsWith('pet_name_')?(state.pet_adoption==='dog'?'dog_voucher':'cat_voucher'):'special_feed';
+ if(o.type==='animal_icon')return o.id.replace('animal_','');
  if(o.research_kind==='animal_shelter')return 'wool';
  const key=itemKey(o);if(assetCatalog.objects[key])return key;
  // Only existing non-item controls retain their fixed interface images.
  if(['research','care_button','save_slot','shop_choice'].includes(o.type))return spriteFor(o);
  return null;
 }
+// A solid triangle on an 80 x 80 card canvas, the same sign the pad uses for back and "let go".
+function arrowArt(key,c) {
+ const pts={arrow_left:[[18,40],[60,14],[60,66]],arrow_down:[[14,22],[66,22],[40,64]]}[key];if(!pts)return false;
+ c.fillStyle='#7a3a10';c.beginPath();c.moveTo(...pts[0]);c.lineTo(...pts[1]);c.lineTo(...pts[2]);c.closePath();c.fill();
+ return true;
+}
 function petSprite(p,x,y,w,h) {
  const key=`pet_${p.species}_${p.appearance||0}${p.pose==='sleeping'?'_sleeping':''}`;
  sprite(key,x,y,w,h);
 }
-function petHome() {
+function petHome(dy=0) {
  const p=state.pets?.home_pet;if(!p)return;
- const x=590+(p.position[0]-42)*16,y=400+(p.position[1]-19)*12;   // anchored to HOME_CENTRE (42, 19) in game/pets
+ const x=590+(p.position[0]-42)*16,y0=400+dy+(p.position[1]-19)*12;   // anchored to HOME_CENTRE (42, 19) in game/pets
+ const y=dy?Math.min(y0,STRIP_TOP-172):y0;   // Care: pet and name stay above the button strip
  petSprite(p,x,y,180,135);outline(x,y,180,135,'home_pet_'+p.id);text(p.name,x,y+150);
 }
 function petDetail() {
  environment('pet_room');const p=state.pets?.detail;
- if(p){const x=300+(p.position[0]-24)*16,y=245+(p.position[1]-13)*12;   // anchored to DETAIL_CENTRE (24, 13)
- petSprite(p,x,y,360,290);outline(x,y,360,290,'pet_body');text(p.name,390,555);}
- for(const o of (state.objects||[]).filter(o=>o.type==='pet_button')) {
-  const x=o.x*16-65,y=o.y*15-45;
-  ctx.fillStyle='#f2dfb5';ctx.fillRect(x,y,130,85);
-  sprite(({give:'special_feed',gift:'extras',list:'cat_voucher',release:'dog_voucher'})[o.action?.split(':')[1]]||'special_feed',x+35,y,60,55);
-  outline(x,y,130,85,o.id);text(o.label,x+5,y+76,'#baff91',14);
- }
+ // The pet stays above STRIP_TOP; its buttons are the bottom strip (menus()).
+ if(p){const x=310+(p.position[0]-24)*16,y=70+(p.position[1]-13)*12;   // anchored to DETAIL_CENTRE (24, 13)
+ petSprite(p,x,y,340,275);outline(x,y,340,275,'pet_body');text(p.name,40,STRIP_TOP-20);}
 }
 function prizeShortcut() {
   if(state.page!=='shop_choice')return;
@@ -448,7 +466,8 @@ function render() {
   if (!state) return;
   if(['pet_detail','pets'].includes(state.page)){petDetail();return;}
   if(['pet_give','pet_names','pet_release'].includes(state.page)){environment('pet_room');return;}
-  if(state.page==='care'){sceneObjects('home');petHome();if(state.flowers)sprite('flower_'+state.flowers.stage,20,355,160,180);return;}
+  // Care: the pet and the pot move up so the bottom strip of buttons covers only floor.
+  if(state.page==='care'){sceneObjects('home');petHome(-165);if(state.flowers)sprite('flower_'+state.flowers.stage,20,STRIP_TOP-185,160,180);return;}
   if(state.page==='flower_detail'){flowerDetail();return;}
   if(fallbackPage()){tactileFallback();return;}
   const pageSpec=assetCatalog.pages[state.page];
@@ -545,9 +564,19 @@ function appendQuantities(card,o) {
     line.append(c,quantityBadge('Needed',cost.required),quantityBadge('Owned',cost.owned));card.append(line);
   }
 }
+// Pages whose Dot Pad layout is a scene on top and one row of buttons under the double divider
+// (rows 27-39). The companion uses the same split: the scene is drawn above STRIP_TOP and the
+// buttons form one strip along the bottom third, so no button covers the scene.
+const STRIP_PAGES=['plot_detail','care','pet_detail','pasture','animal_detail','flower_detail','shop_choice'],
+  STRIP_TOP=400, STRIP_ROW=27, STRIP_COLUMNS=[7,22,37,52];
+function isStrip() {
+  return !!state && STRIP_PAGES.includes(state.page) && !state.rowan_submission;
+}
 function menus() {
+  const strip=isStrip();
+  root.dataset.layout=strip?'strip':'';
   const show =
-    !fallbackPage() && (renderers.has(state.page)||assetCatalog.pages[state.page]?.items===true) && (!SCENES.includes(state.page) || state.rowan_submission) &&
+    strip || !fallbackPage() && (renderers.has(state.page)||assetCatalog.pages[state.page]?.items===true) && (!SCENES.includes(state.page) || state.rowan_submission) &&
     ![
       "pet_detail", "animal_detail", "egg_collect", "shearing",
       "minimap",
@@ -560,7 +589,9 @@ function menus() {
   const menu = q(".dv-menu");
   menu.hidden = !show;
   if (!show) return;
-  const cards = state.rowan_submission ? publicCards(state).filter(o=>o.id.startsWith("rowan_crop_")) : publicCards(state).filter(o=>state.page!=='care'||o.type==='pet_button'),
+  const cards = state.rowan_submission ? publicCards(state).filter(o=>o.id.startsWith("rowan_crop_"))
+    : strip ? publicCards(state).filter(o=>Number(o.y)>=STRIP_ROW)
+    : publicCards(state),
     key = JSON.stringify([
       state.page,
       cards,
@@ -572,8 +603,8 @@ function menus() {
   if (key === menuKey) return;
   menuKey = key;
   root.dataset.page=state.page;
-  menu.style.left=state.page.startsWith('shop_')?'3%':'';
-  menu.style.right=state.page.startsWith('shop_')?'28%':'';
+  menu.style.left=state.page.startsWith('shop_')&&!strip?'3%':'';
+  menu.style.right=state.page.startsWith('shop_')&&!strip?'28%':'';
   q(".dv-menu h3").textContent = state.rowan_submission ? "Give a vegetable" : TITLES[state.page] || state.page_name;
   q(".dv-subtitle").textContent =
     state.page === "inventory"
@@ -591,7 +622,7 @@ function menus() {
   // Use actual tactile row/column order, including sparse final rows.
   const xs=[...new Set(cards.map(o=>o.x).filter(Number.isFinite))].sort((a,b)=>a-b);
   const ys=[...new Set(cards.map(o=>o.y).filter(Number.isFinite))].sort((a,b)=>a-b);
-  grid.style.gridTemplateRows=usesSlots?'repeat(3,minmax(0,1fr))':'';
+  grid.style.gridTemplateRows=strip?'minmax(0,1fr)':usesSlots?'repeat(3,minmax(0,1fr))':'';
   for (const o of cards) {
     const card = document.createElement("article");
     card.className =
@@ -599,7 +630,11 @@ function menus() {
       (focused(o.id) ? " is-focused" : "") +
       (o.selected ? " is-selected" : "");
     card.dataset.objectId = o.id;
-    if(Number.isInteger(o.grid_slot)){
+    if(strip){
+      // Same column as on the pad: the nearest of the four menu slots.
+      const col=STRIP_COLUMNS.reduce((best,cx,i)=>Math.abs(cx-o.x)<Math.abs(STRIP_COLUMNS[best]-o.x)?i:best,0);
+      card.style.gridColumn=String(col+1);card.style.gridRow='1';
+    } else if(Number.isInteger(o.grid_slot)){
       card.style.gridColumn=String(o.grid_column+1);card.style.gridRow=String(o.grid_row+1);
     } else if(['research','inventory','shop_buy','shop_tools','shop_sell','plot_detail'].includes(state.page)&&xs.length&&ys.length){
       card.style.gridColumn=String(xs.indexOf(o.x)+1);card.style.gridRow=String(ys.indexOf(o.y)+1);
@@ -613,7 +648,7 @@ function menus() {
       grid.append(card);continue;
     }
     const c=document.createElement('canvas');c.width=c.height=80;
-    const key=itemSprite(o),hasArt=key!==null&&sprite(key,0,0,80,80,c.getContext('2d'));
+    const key=itemSprite(o),hasArt=key!==null&&(key.startsWith('arrow_')?arrowArt(key,c.getContext('2d')):sprite(key,0,0,80,80,c.getContext('2d')));
     const title=document.createElement('strong');title.textContent=o.label||itemKey(o);
     if(hasArt){
       const top=document.createElement('div');top.className='dv-item-top';top.append(c);card.append(top,title);
@@ -758,35 +793,28 @@ export const ready = assetsReady;
 
 function flowerDetail() {
  const f=state.flowers||{stage:'empty'};
- if(!environment('flower_'+f.stage)) {ctx.fillStyle='#eee4cd';ctx.fillRect(0,0,960,600);sprite('flower_'+f.stage,300,150,360,420);}
- const buttons=(state.spectator?.objects||[]).filter(o=>o.type==='care_button');
- buttons.forEach((o,i)=>{
-  const x=30+i*180;
-  // Light overlay controls leave the botanical scene visible.
-  ctx.fillStyle=focused(o.id)?'#254438ee':'#25443888';ctx.fillRect(x,28,165,64);
-  if(focused(o.id)){ctx.strokeStyle='#ff9c25';ctx.lineWidth=4;ctx.strokeRect(x,28,165,64);}
-  text(o.label,x+12,69,'#baff91',22);
- });
- if(f.watering)text('Hold over the pot · '+Math.round(f.water_progress*100)+'%',300,570,'#baff91',24);
- else text(f.watered?'Watered':f.stage==='withered'?'Withered':f.stage==='empty'?'Empty pot':'Flower pot · '+f.stage,300,570,'#baff91',24);
+ // The pot fits above STRIP_TOP; its care buttons are the bottom strip (menus()).
+ ctx.fillStyle='#eee4cd';ctx.fillRect(0,0,960,600);
+ if(!environment('flower_'+f.stage,180,0,600,STRIP_TOP))sprite('flower_'+f.stage,330,40,300,330);
+ const status=f.watering?'Hold over the pot · '+Math.round(f.water_progress*100)+'%':f.watered?'Watered':f.stage==='withered'?'Withered':f.stage==='empty'?'Empty pot':'Flower pot · '+f.stage;
+ text(status,40,STRIP_TOP-20,'#baff91',22);
 }
 function pastureView() {
  const p=state.pasture;if(!p)return;
  environment('pasture');
- if(!['shearing','egg_collect'].includes(state.page)) {
-  const buttons=(state.objects||[]).filter(o=>['animal_icon','animal_care'].includes(o.type));
-  buttons.forEach((o,i)=>{const x=28+i*190;ctx.fillStyle='#253d31';ctx.fillRect(x,62,175,70);outline(x,62,175,70,focused(o.id));sprite(o.type==='animal_icon'?o.id.replace('animal_',''):o.id==='animal_feed'?'animal_feed':o.id==='animal_shear'?'wool':o.id==='animal_gather'?'egg':p.selected,x+5,65,55,55);text(o.label,x+65,105);});
- }
+ // The pasture and animal care buttons are the bottom strip (menus()); the animals stay above STRIP_TOP.
  const kinds=state.page==='pasture'?['chicken','sheep']:[p.selected];
+ const strip=isStrip();
  for(const k of kinds){const a=p.animals[k];if(!a?.owned)continue;
- const detail=state.page!=='pasture',x=detail?330:a.x*16-70,y=(detail?160:(a.y-13)*18+110)+(p.breath_offset||0)*15;
+ const detail=state.page!=='pasture',x=detail?330:a.x*16-70,y=(detail?(strip?70:160):(a.y-13)*12+110)+(p.breath_offset||0)*15;
  ctx.save();
  if(!detail&&a.facing_left){ctx.translate(2*x+140,0);ctx.scale(-1,1);}
  sprite(k==='sheep'&&!a.ready?'shorn':k,x,y,detail?300:140,detail?260:130);
  ctx.restore();
  if(focused('animal_'+k)||focused('pasture_'+k)||focused('animal_body'))outline(x,y,detail?300:140,detail?260:130,true);
- text(k+' · '+a.status+(a.ready?' · '+(k==='chicken'?'Eggs ready':'Wool ready'):''),detail?300:x,detail?550:y+145);
- if(detail&&a.ready&&k==='chicken'){sprite('egg',430,420,80,80);outline(430,420,80,80,'animal_egg');}
+ text(k+' · '+a.status+(a.ready?' · '+(k==='chicken'?'Eggs ready':'Wool ready'):''),detail?300:x,detail?(strip?385:550):y+145);
+ const egg=strip?[640,240]:[430,420];
+ if(detail&&a.ready&&k==='chicken'){sprite('egg',egg[0],egg[1],80,80);outline(egg[0],egg[1],80,80,'animal_egg');}
  }
  if(state.page==='shearing'){
  const fleece=document.createElement('canvas');fleece.width=WORLD.width;fleece.height=WORLD.height;

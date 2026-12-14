@@ -388,3 +388,17 @@
 .dotdew-observer[data-page="care"] .dv-subtitle {display:none;}
 .dotdew-observer[data-page="care"] .dv-cards {grid-template-columns:repeat(4,minmax(0,1fr));}
 .dotdew-observer[data-page="pets"] .dv-menu {inset:12% 10% 8%;box-shadow:0 0 0 100vmax #10181066;}
+
+/* Scene above, buttons below: on pages whose Dot Pad layout puts one row of buttons under the
+   double divider (plot, care, pet, pasture, animal, flower pot, shop menu), the buttons form one
+   strip across the bottom third and the scene is drawn above it (STRIP_TOP in viewer.js). */
+.dotdew-observer[data-layout="strip"] .dv-menu {inset:auto 0 0 0;height:33.4%;max-height:none;padding:1.4cqw 2.4cqw;border:0;border-top:.55cqw double #ff8c36;border-radius:0;outline:0;background:#15251cf5;box-shadow:none;display:flex;flex-direction:column;justify-content:center;}
+.dotdew-observer[data-layout="strip"] .dv-menu[hidden] {display:none;}
+.dotdew-observer[data-layout="strip"] .dv-menu h3,
+.dotdew-observer[data-layout="strip"] .dv-subtitle {display:none;}
+.dotdew-observer[data-layout="strip"] .dv-cards {flex:1;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-content:stretch;gap:1.6cqw;}
+.dotdew-observer[data-layout="strip"] .dv-card {justify-content:center;align-items:center;text-align:center;}
+.dotdew-observer[data-layout="strip"] .dv-card small {display:none;}
+.dotdew-observer[data-layout="strip"] .dv-item-top {min-height:0;}
+.dotdew-observer[data-layout="strip"] .dv-item-top>canvas {width:7cqw;height:7cqw;flex:0 0 7cqw;}
+.dotdew-observer[data-layout="strip"] .dv-card strong {font-size:1.6cqw;}
