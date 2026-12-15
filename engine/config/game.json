@@ -2599,9 +2599,9 @@
       "correct_max_load_age_ms": 650,
       "max_reward_sources": 2,
       "bgm_gain": {
-        "basic": 0.7,
-        "minigame": 0.4,
-        "shop": 0.7
+        "basic": 0.4,
+        "minigame": 0.2,
+        "shop": 0.4
       },
       "one_shot_gain": {
         "sleep": 1.0,
