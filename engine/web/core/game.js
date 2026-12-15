@@ -58,7 +58,7 @@ function unlockSpeech() { gameAudio.unlock(); return gameSpeech.unlock(); }
 function speak(text, important=true) { return announce(text, important ? "action" : "hover"); }
 gameSpeech.voices().then(info => {
     const ready = info.profiles.every(profile => profile.ready);
-    if(ready)gameSpeech.preload(["Home.","Bed","Research","Kitchen","Care","Pet house."]);
+    if(ready)gameSpeech.preload(["Home.","Bed","Research","Kitchen","Care","Pet house.","pointing - search mode"]);
     document.getElementById("voice-info").textContent = ready
         ? "Consistent English voices · Guide and Rowan"
         : "English voices need setup. Follow the project speech setup guide.";
@@ -94,7 +94,7 @@ function updateStatus() {
     const dragTool = currentState?.drag_tool || "None";
     const buff = currentState?.active_buff || {};
 
-    const pointerModeLabel = pointerPressed ? "PRESS" : detailMode ? "DETAIL" : "POINTER";
+    const pointerModeLabel = pointerPressed ? "PRESS" : detailMode ? "pointing - search mode" : "POINTER";
     document.getElementById("pointer-info").textContent = `${pointerModeLabel} ${pointerX.toFixed(0)} · ${pointerY.toFixed(0)}`;
     document.getElementById("pointer-led")?.classList.toggle("active", pointerPressed || detailMode);
     statusElement.textContent =
@@ -226,6 +226,9 @@ function setDetailMode(enabled) {
     lastDetailAnnouncement = null;
     updateStatus();
     if (detailMode) {
+        // One announcement per false -> true transition, never on tracking
+        // frames or object changes. Action priority lets detail hover wait.
+        announce("pointing - search mode", "action");
         if (pointerInside || document.activeElement === canvas) inspectPointer();
     } else if (currentState) {
         drawDotMatrix(canvas,ctx,currentState.dots,currentState.width,currentState.height);

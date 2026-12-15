@@ -7,7 +7,7 @@ import unittest
 
 from engine.config import load_config
 from engine.core.engine import GameEngine
-from game.inventory.feature import GRIDS, TABS
+from game.inventory.feature import GRIDS, TABS, TAB_ANNOUNCEMENTS
 
 
 def engine_with_grid(grid, save_dir):
@@ -45,7 +45,8 @@ class InventoryTabTests:
             tabs = self.tabs()
             self.assertEqual([t['tab'] for t in tabs if t['selected']], [self.tab_of_page()])
             selected = next(t for t in tabs if t['selected'])
-            self.assertEqual(selected['tts'], f"{selected['label']} tab, selected.")
+            suffix = 'page' if selected['pages'] == 1 else 'pages'
+            self.assertEqual(selected['tts'], f"{selected['label']} tab, selected, {selected['pages']} {suffix}.")
 
     def test_gold_opens_the_food_tab(self):
         items = [o['id'] for o in self.e.get_objects() if o['type'] == 'resource']
@@ -59,21 +60,29 @@ class InventoryTabTests:
                 reply = e.perform_action(f'inventory_tab:{tab}', {})
                 self.assertEqual(self.tab_of_page(), tab)
                 self.assertEqual(e.get_state()['inventory']['tab_page'], 1)
-                self.assertTrue(reply['tts'].startswith(label + '.'))
+                self.assertEqual(reply['tts'], TAB_ANNOUNCEMENTS[tab] if tab != 1 else 'Food. Page 1 of ' + str(e.get_state()['inventory']['tab_pages']) + '.')
 
-    def test_pages_turn_across_tabs_and_name_the_new_tab(self):
+    def test_pages_cross_tabs_with_one_word_and_panel_counts_only_current_tab(self):
         e = self.e
-        seen = []
-        e.inventory_page = 0
-        for _ in range(e.inventory_page_count - 1):
-            before = self.tab_of_page()
-            reply = e.perform_action('inventory_page:1', {})
-            if self.tab_of_page() != before:
-                self.assertTrue(reply['tts'].startswith(TABS[self.tab_of_page()][0] + '.'))
-            else:
+        inv = e.registry.features['inventory']
+        for tab in TABS:
+            e.perform_action(f'inventory_tab:{tab}', {})
+            count = inv.public()['tab_pages']
+            self.assertEqual(inv.panel(), (0, count, None))
+            self.assertEqual(e.lower_panel_state()['pages'], count)
+            for n in range(count - 1):
+                reply = e.perform_action('inventory_page:1', {})
                 self.assertEqual(reply['tts'], 'Next page')
-            seen.append(self.tab_of_page())
-        self.assertEqual(sorted(set(seen) | {1}), [1, 2, 3, 4])
+                self.assertEqual(inv.panel(), (n + 1, count, None))
+                self.assertEqual(self.tab_of_page(), tab)
+            if tab != 4:
+                reply = e.perform_action('inventory_page:1', {})
+                self.assertEqual(self.tab_of_page(), tab + 1)
+                self.assertEqual(reply['tts'], TAB_ANNOUNCEMENTS[tab + 1])
+                self.assertEqual(inv.panel()[0], 0)
+                reply = e.perform_action('inventory_page:-1', {})
+                self.assertEqual(self.tab_of_page(), tab)
+                self.assertEqual(reply['tts'], TAB_ANNOUNCEMENTS[tab])
 
     def test_an_empty_tab_stays_and_says_so(self):
         e = self.e

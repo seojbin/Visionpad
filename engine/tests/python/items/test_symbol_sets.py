@@ -15,6 +15,7 @@ from engine.display.icons import (SMALL_SYMBOLS, SYMBOL_ALIASES, SYMBOL_SETS, SY
                                   symbol_rows)
 from engine.items import SymbolSet, style_of
 from engine.tools import tactile_audit
+from game.inventory.feature import USABLE_SYMBOL
 
 ROOT = Path(__file__).resolve().parents[4]
 TEST2 = ROOT / "usertest" / "usertest2" / "data" / "test2.js"
@@ -144,7 +145,8 @@ class InventoryUsesTheSetTests(unittest.TestCase):
                     rows = spec.pattern or e.icons.PATTERNS.get(spec.symbol, ())
                     with self.subTest(set=symbol_set, item=item.id):
                         self.assertEqual((spec.frame, spec.symbol), (frame, symbol or "material"))
-                        self.assertEqual(rows, symbol_rows(symbol, symbol_set) if symbol else ())
+                        expected = USABLE_SYMBOL if item.select else symbol_rows(symbol, symbol_set) if symbol else ()
+                        self.assertEqual(rows, expected)
 
     def render_all(self, symbol_set):
         """Pins and objects of every tactile_audit scenario, with fixed random draws and clock."""

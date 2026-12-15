@@ -251,7 +251,7 @@ class FramesAndInnerBoxesTests(unittest.TestCase):
         def check(e, dots, obj, frame, symbol, box):
             inside = raised(dots, *box)
             if frame == Frame.DOUBLE or not symbol:
-                self.assertEqual(inside, box_pins(*inner_box(*box)))
+                self.assertEqual(inside, box_pins(*inner_box(*box)) | symbol_pins(e, obj))
             else:
                 self.assertEqual(inside, symbol_pins(e, obj))
         for grid in GRIDS:

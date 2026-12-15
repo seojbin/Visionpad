@@ -10,8 +10,8 @@ minerals; tools, usable items, supplies and products); categories keep their dec
 a tab, then each item's `order`. A tab with more items than a page holds continues on its next page. Empty items are hidden; gold is always shown, so the food tab always
 has a page. A tab with nothing to show has no page: its tab stays and says so.
 
-Pages are numbered across all tabs (inventory_page), so Left/Right and the page buttons under the
-pad still run through every page in order; selecting a tab jumps to its first page.
+Saved pages and Left/Right navigation run across all tabs (inventory_page).
+The lower page bar counts only pages in the selected tab.
 
 Item entries draw their category's symbol from the symbol set chosen by engine/config/game.json
 interaction.inventory.symbol_set (big, narrow or small; engine/display/icons.py SYMBOL_SETS), and so do
@@ -144,6 +144,11 @@ TABS = {
     4: ("Tools", "tool"),
 }
 
+# Compact check: fits even inside the narrowest double-frame inner box,
+# with at least one lowered pin separating the mark from that inner box.
+USABLE_SYMBOL = ("001", "101", "010")
+TAB_ANNOUNCEMENTS = {1: "Food", 2: "Seeds", 3: "Materials", 4: "Tools"}
+
 
 class Inventory(Feature):
     name = "inventory"
@@ -164,7 +169,7 @@ class Inventory(Feature):
         reg.page("inventory", objects=self.page_objects, icon_grid=True,
                  menu_text=lambda: f'Inventory.',
                  on_menu_open=self.first_page, navigate=self.navigate,
-                 panel=lambda: (self.engine.inventory_page, self.engine.inventory_page_count, None),
+                 panel=self.panel,
                  detail=lambda: "Inventory. Select an item to use.", overlay=self.draw_area)
         reg.action("inventory_page:", self.turn_page)
         reg.action("inventory_tab:", self.open_tab)
@@ -185,13 +190,19 @@ class Inventory(Feature):
         return item or obj.get('resource_kind')
 
     def icon_rows(self, obj):
-        """An inventory entry's symbol in the chosen symbol set; () keeps the shared (big) drawing,
-        which every other resource icon (flower seed choice) and the big set use."""
+        """Selectable items share a compact check mark; other items use the chosen symbol set.
+        Other resource screens keep their existing drawings."""
         e = self.engine
         symbol_set = e.inventory_symbol_set
-        if symbol_set == SymbolSet.BIG or e.current_page != "inventory" or not obj['id'].startswith('inventory_'):
+        if e.current_page != "inventory" or not obj['id'].startswith('inventory_'):
             return ()
         item = e.registry.items.get(obj['id'].removeprefix('inventory_'))
+        # Use the same compact check mark for every selectable item (food, kits,
+        # vouchers, medicine, etc.). It also fits inside the double frame.
+        if item is not None and item.select:
+            return USABLE_SYMBOL
+        if symbol_set == SymbolSet.BIG:
+            return ()
         symbol = style_of(item)[1] if item is not None else None
         return symbol_rows(symbol, symbol_set) if symbol else ()
 
@@ -258,12 +269,16 @@ class Inventory(Feature):
         e.inventory_page_count, e.inventory_page = len(pages), index
         return pages, tab, page, count
 
+    def panel(self):
+        _, _, _, page, count = self.locate()
+        return page, count, None
+
     def tab_objects(self, pages, selected):
         objects = []
         for column, ((tab, (label, symbol)), x) in enumerate(zip(TABS.items(), TAB_X)):
             count = sum(1 for t, _ in pages if t == tab)
             if tab == selected:
-                state = "selected"
+                state = f"selected, {count} page" + ("" if count == 1 else "s")
             elif count:
                 state = f"{count} page" + ("" if count == 1 else "s")
             else:
@@ -290,6 +305,8 @@ class Inventory(Feature):
             hint = item.hint(e) if item.hint else ""
             if hint:
                 tts += f". {hint}"
+            if item.select:
+                tts += " Usable item. Select to use."
             entry = {
                 "id": f"inventory_{item.id}", "type": "resource", "count": count,
                 # The companion window (viewer.js) draws its food frame for resource_kind "food";
@@ -320,7 +337,8 @@ class Inventory(Feature):
         pages, index, tab, page, count = self.locate()
         return {"page": index + 1, "pages": len(pages),
                 "tab": tab, "tab_label": TABS[tab][0], "tab_page": page + 1, "tab_pages": count,
-                "tabs": [{"tab": t, "label": label} for t, (label, _) in TABS.items()]}
+                "tabs": [{"tab": t, "label": label, "pages": sum(1 for group, _ in pages if group == t)}
+                         for t, (label, _) in TABS.items()]}
 
     def draw_tab(self, obj):
         """Browser-style tabs. Every tab draws its symbol in the inventory's symbol set, like the items
@@ -342,7 +360,7 @@ class Inventory(Feature):
     def announce(self):
         _, tab, page, count = self.current()
         label = TABS[tab][0]
-        return f"{label}. Page {page + 1} of {count}." if count > 1 else f"{label}."
+        return f"{label}. Page {page + 1} of {count}."
 
     def turn_page(self, arg, obj):
         e = self.engine
@@ -354,8 +372,8 @@ class Inventory(Feature):
         _, after, _, _ = self.current()
         e.clear_hover()
         e.render()
-        tts = self.announce() if after != before else ("Next page" if delta > 0 else "Previous page")
-        return e.response(tts=tts, sfx="open_page")
+        text = TAB_ANNOUNCEMENTS[after] if after != before else ("Next page" if delta > 0 else "Previous page")
+        return e.response(tts=text, sfx="open_page")
 
     def open_tab(self, arg, obj):
         """Select a tab: its first page. A tab with nothing to show says so and stays."""
@@ -372,15 +390,15 @@ class Inventory(Feature):
         e.inventory_page = first
         e.clear_hover()
         e.render()
-        return e.response(tts=self.announce(), sfx="open_page")
+        return e.response(tts=TAB_ANNOUNCEMENTS[tab], sfx="open_page")
 
     def navigate(self, direction):
-        """Turn pages when available; either outer edge returns to the region."""
+        """Turn across tabs; outer inventory edges return to the region as before."""
         e = self.engine
         if e.paused: return e.response(tts='Resume first.')
         self.current()
         delta = -1 if direction=='left' else 1
-        if not 0 <= e.inventory_page+delta < e.inventory_page_count:
+        if not 0 <= e.inventory_page + delta < e.inventory_page_count:
             return e._perform_action('return_scene', {})
         return e._perform_action(f'inventory_page:{delta}', {})
 

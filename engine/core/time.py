@@ -95,7 +95,7 @@ class TimeAndSleep:
             return {"mode": "blank", "label": "Sleeping"}
         panel = self.registry.page_hook(self.current_page, "panel")
         page, pages, braille = panel() if panel else (0, 1, None)
-        if pages > 1:
+        if pages > 1 or self.current_page == "inventory":
             return {"mode": "pages", "page": page + 1, "pages": pages,
                     "label": f"Page {page + 1} of {pages}"}
         if braille:
